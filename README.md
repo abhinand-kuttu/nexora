@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nexora — Phase 1 Foundation
 
-## Getting Started
+**Nexora** is a multi-tenant business operations SaaS platform built with Next.js (App Router), TypeScript, Tailwind CSS, and Supabase (Authentication + PostgreSQL with Row Level Security).
 
-First, run the development server:
+## Phase 1 Scope
+
+- **Authentication**: Owner registration, login, logout, forgot password, reset password, PKCE/OTP `/auth/callback`, and Next.js 16 `proxy.ts` route protection.
+- **Business Onboarding**: Collects Business Name, Owner Name, Email, Phone Number, extensible Business Category (`Car Wash` active for Phase 1), and Business Address via atomic `create_business_with_owner` RPC.
+- **Multi-Tenant Database & RLS**:
+  - `business_categories`
+  - `profiles`
+  - `businesses` (unique tenant UUID)
+  - `business_members` (RBAC roles: `owner`, `admin`, `staff`)
+  - `notification_preferences` (scoped per `business_id`, structured for future WhatsApp daily reports)
+- **Dashboard Foundation**:
+  - Responsive collapsible sidebar + mobile drawer (`Overview`, `Customers`, `Services`, `Bookings`, `Payments`, `Reports`, `Settings`)
+  - Workspace switcher for multi-business owners
+  - Overview summary cards (`Total Customers`, `Today's Revenue`, `Pending Payments`, `Today's Bookings`) with clearly labeled Phase 1 **Demo Data**
+  - Prepared Phase 2 module pages (`Customers`, `Services`, `Bookings`, `Payments`, `Reports`)
+- **Settings**:
+  - **Business Profile** (`/dashboard/settings`)
+  - **Account Details** (`/dashboard/settings/account`)
+  - **Notification Preferences** (`/dashboard/settings/notifications`, including future WhatsApp daily report configuration structure)
+
+---
+
+## Setup Guide
+
+### 1. Install Dependencies
+
+```bash
+npm install
+```
+
+### 2. Configure Environment Variables
+
+Copy `.env.example` to `.env.local` and set your Supabase credentials:
+
+```bash
+cp .env.example .env.local
+```
+
+Required variables:
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_APP_URL` (defaults to `http://localhost:3000`)
+
+> **Security:** Never expose `SUPABASE_SERVICE_ROLE_KEY` in client code or `NEXT_PUBLIC_*` environment variables.
+
+### 3. Apply Supabase SQL Migration
+
+Run the Phase 1 foundation migration in your Supabase SQL Editor or via Supabase CLI:
+
+- Migration file: `supabase/migrations/20261216180000_phase1_foundation.sql`
+
+### 4. Configure Supabase Auth Redirect URLs
+
+In **Supabase Dashboard → Authentication → URL Configuration**, add:
+- Site URL: `http://localhost:3000`
+- Redirect URLs: `http://localhost:3000/auth/callback`
+
+### 5. Run the Development Server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Verification & Testing
 
-## Learn More
+```bash
+npm run lint
+npm run build
+npm test
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See `tests/` for unit, route-protection, validation, and optional live Supabase RLS/auth integration tests (run when `.env.local` and `SUPABASE_SERVICE_ROLE_KEY` are provided).

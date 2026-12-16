@@ -1,0 +1,322 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export type BusinessCategoryStatus = "active" | "coming_soon" | "archived";
+export type BusinessStatus = "active" | "suspended" | "archived";
+export type BusinessMemberRole = "owner" | "admin" | "staff";
+export type BusinessMemberStatus = "active" | "invited" | "disabled";
+export type WhatsAppIntegrationStatus =
+  | "coming_soon"
+  | "pending_verification"
+  | "connected"
+  | "disabled";
+
+export interface Database {
+  public: {
+    Tables: {
+      business_categories: {
+        Row: {
+          id: string;
+          slug: string;
+          name: string;
+          description: string;
+          icon_key: string;
+          status: BusinessCategoryStatus;
+          sort_order: number;
+          metadata: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          slug: string;
+          name: string;
+          description?: string;
+          icon_key?: string;
+          status?: BusinessCategoryStatus;
+          sort_order?: number;
+          metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          slug?: string;
+          name?: string;
+          description?: string;
+          icon_key?: string;
+          status?: BusinessCategoryStatus;
+          sort_order?: number;
+          metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      profiles: {
+        Row: {
+          id: string;
+          full_name: string;
+          email: string;
+          phone: string;
+          avatar_url: string | null;
+          default_business_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          full_name?: string;
+          email: string;
+          phone?: string;
+          avatar_url?: string | null;
+          default_business_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          full_name?: string;
+          email?: string;
+          phone?: string;
+          avatar_url?: string | null;
+          default_business_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fk_profiles_default_business";
+            columns: ["default_business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      businesses: {
+        Row: {
+          id: string;
+          slug: string;
+          name: string;
+          owner_id: string;
+          owner_name: string;
+          email: string;
+          phone: string;
+          category_id: string;
+          address: string;
+          timezone: string;
+          currency: string;
+          status: BusinessStatus;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          slug: string;
+          name: string;
+          owner_id: string;
+          owner_name: string;
+          email: string;
+          phone: string;
+          category_id: string;
+          address: string;
+          timezone?: string;
+          currency?: string;
+          status?: BusinessStatus;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          slug?: string;
+          name?: string;
+          owner_id?: string;
+          owner_name?: string;
+          email?: string;
+          phone?: string;
+          category_id?: string;
+          address?: string;
+          timezone?: string;
+          currency?: string;
+          status?: BusinessStatus;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "businesses_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "business_categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "businesses_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      business_members: {
+        Row: {
+          id: string;
+          business_id: string;
+          user_id: string;
+          role: BusinessMemberRole;
+          status: BusinessMemberStatus;
+          invited_by: string | null;
+          joined_at: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          user_id: string;
+          role?: BusinessMemberRole;
+          status?: BusinessMemberStatus;
+          invited_by?: string | null;
+          joined_at?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          user_id?: string;
+          role?: BusinessMemberRole;
+          status?: BusinessMemberStatus;
+          invited_by?: string | null;
+          joined_at?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "business_members_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "business_members_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notification_preferences: {
+        Row: {
+          id: string;
+          business_id: string;
+          email_booking_alerts: boolean;
+          email_payment_alerts: boolean;
+          email_daily_summary: boolean;
+          whatsapp_daily_report_enabled: boolean;
+          whatsapp_recipient_number: string;
+          whatsapp_report_time: string;
+          whatsapp_report_timezone: string;
+          whatsapp_include_revenue: boolean;
+          whatsapp_include_bookings: boolean;
+          whatsapp_include_pending_payments: boolean;
+          whatsapp_integration_status: WhatsAppIntegrationStatus;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          email_booking_alerts?: boolean;
+          email_payment_alerts?: boolean;
+          email_daily_summary?: boolean;
+          whatsapp_daily_report_enabled?: boolean;
+          whatsapp_recipient_number?: string;
+          whatsapp_report_time?: string;
+          whatsapp_report_timezone?: string;
+          whatsapp_include_revenue?: boolean;
+          whatsapp_include_bookings?: boolean;
+          whatsapp_include_pending_payments?: boolean;
+          whatsapp_integration_status?: WhatsAppIntegrationStatus;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          email_booking_alerts?: boolean;
+          email_payment_alerts?: boolean;
+          email_daily_summary?: boolean;
+          whatsapp_daily_report_enabled?: boolean;
+          whatsapp_recipient_number?: string;
+          whatsapp_report_time?: string;
+          whatsapp_report_timezone?: string;
+          whatsapp_include_revenue?: boolean;
+          whatsapp_include_bookings?: boolean;
+          whatsapp_include_pending_payments?: boolean;
+          whatsapp_integration_status?: WhatsAppIntegrationStatus;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notification_preferences_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: true;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: {
+      create_business_with_owner: {
+        Args: {
+          p_name: string;
+          p_owner_name: string;
+          p_email: string;
+          p_phone: string;
+          p_category_id: string;
+          p_address: string;
+          p_timezone?: string;
+          p_currency?: string;
+        };
+        Returns: Database["public"]["Tables"]["businesses"]["Row"];
+      };
+      is_business_member: {
+        Args: {
+          target_business_id: string;
+        };
+        Returns: boolean;
+      };
+      has_business_role: {
+        Args: {
+          target_business_id: string;
+          allowed_roles: string[];
+        };
+        Returns: boolean;
+      };
+    };
+  };
+}
+
+export type BusinessCategoryRow = Database["public"]["Tables"]["business_categories"]["Row"];
+export type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
+export type BusinessRow = Database["public"]["Tables"]["businesses"]["Row"];
+export type BusinessMemberRow = Database["public"]["Tables"]["business_members"]["Row"];
+export type NotificationPreferencesRow =
+  Database["public"]["Tables"]["notification_preferences"]["Row"];
