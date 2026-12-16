@@ -1,5 +1,6 @@
 import "server-only";
 
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -52,6 +53,7 @@ export async function getAuthenticatedProfileOrNull(): Promise<{
   user: { id: string; email: string };
   profile: ProfileRow;
 } | null> {
+  await io();
   if (!isSupabaseConfigured()) {
     return null;
   }
@@ -198,6 +200,7 @@ export async function getUserMemberships(
 }
 
 export async function getWorkspaceContextOrRedirect(): Promise<WorkspaceContext> {
+  await io();
   if (!isSupabaseConfigured()) {
     redirect("/login?error=supabase_not_configured");
   }

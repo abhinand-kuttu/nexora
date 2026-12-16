@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import type { Metadata } from "next";
-import { ModulePlaceholderView } from "@/components/dashboard/module-placeholder-view";
+import { ReportsView } from "@/components/reports/reports-view";
 import { CardSkeleton } from "@/components/ui/skeleton";
+import { getBusinessDashboardAnalytics } from "@/lib/data/phase2";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
 
 export const metadata: Metadata = {
@@ -9,8 +11,21 @@ export const metadata: Metadata = {
 };
 
 async function ReportsContent() {
+  await io();
   const workspace = await getWorkspaceContextOrRedirect();
-  return <ModulePlaceholderView moduleKey="reports" workspace={workspace} />;
+  const { analytics, migrationPending } = await getBusinessDashboardAnalytics({
+    businessId: workspace.activeBusiness.id,
+    timezone: workspace.activeBusiness.timezone,
+    currency: workspace.activeBusiness.currency,
+  });
+
+  return (
+    <ReportsView
+      workspace={workspace}
+      analytics={analytics}
+      migrationPending={migrationPending}
+    />
+  );
 }
 
 export default function ReportsPage() {

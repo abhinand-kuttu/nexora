@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { io } from "next/cache";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { DashboardShellSkeleton } from "@/components/ui/skeleton";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
@@ -8,6 +9,7 @@ async function AuthenticatedDashboardLayout({
 }: {
   children: ReactNode;
 }) {
+  await io();
   const workspace = await getWorkspaceContextOrRedirect();
   return <DashboardShell workspace={workspace}>{children}</DashboardShell>;
 }

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "npx tsc -p tsconfig.test.json && node --test .tmp-test/tests/phase1-foundation.test.js"
+    "test": "npx tsc -p tsconfig.test.json && node --test .tmp-test/tests/phase1-foundation.test.js .tmp-test/tests/phase2-modules.test.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

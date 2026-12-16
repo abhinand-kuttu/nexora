@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import type { Metadata } from "next";
-import { ModulePlaceholderView } from "@/components/dashboard/module-placeholder-view";
+import { CustomersView } from "@/components/customers/customers-view";
 import { CardSkeleton } from "@/components/ui/skeleton";
+import { getBusinessCustomers } from "@/lib/data/phase2";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
 
 export const metadata: Metadata = {
@@ -9,8 +11,20 @@ export const metadata: Metadata = {
 };
 
 async function CustomersContent() {
+  await io();
   const workspace = await getWorkspaceContextOrRedirect();
-  return <ModulePlaceholderView moduleKey="customers" workspace={workspace} />;
+  const { customers, migrationPending } = await getBusinessCustomers(
+    workspace.activeBusiness.id
+  );
+
+  return (
+    <CustomersView
+      customers={customers}
+      currency={workspace.activeBusiness.currency}
+      role={workspace.activeRole}
+      migrationPending={migrationPending}
+    />
+  );
 }
 
 export default function CustomersPage() {

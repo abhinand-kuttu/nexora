@@ -1,10 +1,16 @@
 import type {
+  BookingRow,
+  BookingStatus,
   BusinessCategoryRow,
   BusinessMemberRole,
   BusinessMemberRow,
   BusinessRow,
+  CustomerRow,
   NotificationPreferencesRow,
+  PaymentMethod,
+  PaymentRow,
   ProfileRow,
+  ServiceRow,
 } from "./database";
 
 export interface BusinessWithCategory extends BusinessRow {
@@ -52,6 +58,67 @@ export interface NavItem {
   icon: SidebarIconName;
   badge?: string;
   description: string;
+}
+
+export interface CustomerWithStats extends CustomerRow {
+  bookingCount: number;
+  lastVisitDate: string | null;
+  totalSpent: number;
+}
+
+export interface BookingWithDetails extends BookingRow {
+  customer: Pick<
+    CustomerRow,
+    "id" | "full_name" | "phone" | "vehicle_number" | "vehicle_model"
+  > | null;
+  service: Pick<ServiceRow, "id" | "name" | "duration_minutes" | "is_active"> | null;
+  payments: PaymentRow[];
+}
+
+export interface PaymentWithDetails extends PaymentRow {
+  booking: {
+    id: string;
+    booking_date: string;
+    booking_time: string;
+    service_name: string;
+    total_amount: number;
+    amount_paid: number;
+    payment_status: BookingRow["payment_status"];
+    status: BookingStatus;
+    customer: Pick<CustomerRow, "id" | "full_name" | "phone" | "vehicle_number"> | null;
+  } | null;
+}
+
+export interface RecentActivityEntry {
+  id: string;
+  type: "booking" | "payment";
+  title: string;
+  subtitle: string;
+  amount: number;
+  timestamp: string;
+  statusLabel: string;
+  tone: "brand" | "success" | "warning" | "danger" | "default";
+  href: string;
+}
+
+export interface DashboardAnalytics {
+  todayIso: string;
+  totalCustomers: number;
+  todaysBookingsCount: number;
+  todaysBookingsBreakdown: Record<BookingStatus, number>;
+  todaysRevenueRecorded: number;
+  todaysMoneyCollected: number;
+  outstandingBalanceTotal: number;
+  outstandingBookingsCount: number;
+  totalRevenueRecordedAllTime: number;
+  totalMoneyCollectedAllTime: number;
+  paymentMethodBreakdown: Record<PaymentMethod, number>;
+  topServices: {
+    serviceName: string;
+    bookingCount: number;
+    revenueRecorded: number;
+  }[];
+  recentActivity: RecentActivityEntry[];
 }
 
 export interface DemoMetricCard {

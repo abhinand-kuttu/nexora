@@ -1,0 +1,183 @@
+import Link from "next/link";
+import { BarChart3, MessageSquare, Sparkles } from "lucide-react";
+import { formatCurrency } from "@/lib/format";
+import type { PaymentMethod } from "@/types/database";
+import type { DashboardAnalytics, WorkspaceContext } from "@/types/nexora";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Phase2MigrationNotice } from "@/components/dashboard/phase2-migration-notice";
+
+const PAYMENT_METHODS: { key: PaymentMethod; label: string }[] = [
+  { key: "cash", label: "Cash" },
+  { key: "upi", label: "UPI" },
+  { key: "card", label: "Card" },
+  { key: "other", label: "Other" },
+];
+
+export function ReportsView({
+  workspace,
+  analytics,
+  migrationPending,
+}: {
+  workspace: WorkspaceContext;
+  analytics: DashboardAnalytics;
+  migrationPending: boolean;
+}) {
+  const currency = workspace.activeBusiness.currency;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-2xl font-semibold tracking-tight text-white">
+              Reports &amp; Financial Summary
+            </h2>
+            <Badge variant="brand">Live Ledger</Badge>
+          </div>
+          <p className="mt-1 text-sm text-slate-400">
+            Clear breakdown between revenue recorded on bookings and cash/digital
+            payments collected.
+          </p>
+        </div>
+
+        <Link
+          href="/dashboard/settings/notifications"
+          className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#121A2D] px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500 transition-colors"
+        >
+          <MessageSquare className="h-3.5 w-3.5 text-indigo-400" />
+          WhatsApp Report Preferences
+        </Link>
+      </div>
+
+      {migrationPending && <Phase2MigrationNotice />}
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs text-slate-400">Today&apos;s Revenue Recorded</p>
+            <p className="mt-1 text-2xl font-semibold text-white tabular-nums">
+              {formatCurrency(analytics.todaysRevenueRecorded, currency)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs text-slate-400">Today&apos;s Money Collected</p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-400 tabular-nums">
+              {formatCurrency(analytics.todaysMoneyCollected, currency)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs text-slate-400">All-Time Revenue Recorded</p>
+            <p className="mt-1 text-2xl font-semibold text-white tabular-nums">
+              {formatCurrency(analytics.totalRevenueRecordedAllTime, currency)}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-5">
+            <p className="text-xs text-slate-400">Outstanding Receivables</p>
+            <p className="mt-1 text-2xl font-semibold text-amber-400 tabular-nums">
+              {formatCurrency(analytics.outstandingBalanceTotal, currency)}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Collections by Payment Method */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Collections by Payment Method</CardTitle>
+            <CardDescription>
+              Actual money collected across Cash, UPI, Card, and Other.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {PAYMENT_METHODS.map((method) => {
+              const amount = analytics.paymentMethodBreakdown[method.key] ?? 0;
+              const pct =
+                analytics.totalMoneyCollectedAllTime > 0
+                  ? Math.round(
+                      (amount / analytics.totalMoneyCollectedAllTime) * 100
+                    )
+                  : 0;
+
+              return (
+                <div key={method.key} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-slate-200">
+                      {method.label}
+                    </span>
+                    <span className="font-mono text-slate-300 tabular-nums">
+                      {formatCurrency(amount, currency)} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-slate-800/90 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+
+        {/* Top Services */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-blue-400" />
+              Top Services by Revenue Recorded
+            </CardTitle>
+            <CardDescription>
+              Active bookings aggregated per service package.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {analytics.topServices.length === 0 ? (
+              <EmptyState
+                icon={<BarChart3 className="h-6 w-6" />}
+                title="No service revenue yet"
+                description="Create bookings for your services to generate live service performance analytics."
+              />
+            ) : (
+              <div className="divide-y divide-slate-800/80">
+                {analytics.topServices.map((svc) => (
+                  <div
+                    key={svc.serviceName}
+                    className="flex items-center justify-between py-3 text-sm"
+                  >
+                    <div>
+                      <p className="font-medium text-slate-100">
+                        {svc.serviceName}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {svc.bookingCount} booking(s)
+                      </p>
+                    </div>
+                    <p className="font-semibold text-white tabular-nums">
+                      {formatCurrency(svc.revenueRecorded, currency)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

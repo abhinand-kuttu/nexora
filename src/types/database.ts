@@ -16,6 +16,16 @@ export type WhatsAppIntegrationStatus =
   | "connected"
   | "disabled";
 
+export type BookingStatus =
+  | "pending"
+  | "confirmed"
+  | "in_progress"
+  | "completed"
+  | "cancelled";
+
+export type PaymentMethod = "cash" | "upi" | "card" | "other";
+export type PaymentStatus = "paid" | "partially_paid" | "unpaid";
+
 export interface Database {
   public: {
     Tables: {
@@ -281,6 +291,267 @@ export interface Database {
           },
         ];
       };
+      customers: {
+        Row: {
+          id: string;
+          business_id: string;
+          full_name: string;
+          phone: string;
+          email: string | null;
+          vehicle_number: string;
+          vehicle_model: string;
+          notes: string;
+          category_fields: Json;
+          is_active: boolean;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          full_name: string;
+          phone: string;
+          email?: string | null;
+          vehicle_number?: string;
+          vehicle_model?: string;
+          notes?: string;
+          category_fields?: Json;
+          is_active?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          full_name?: string;
+          phone?: string;
+          email?: string | null;
+          vehicle_number?: string;
+          vehicle_model?: string;
+          notes?: string;
+          category_fields?: Json;
+          is_active?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customers_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      services: {
+        Row: {
+          id: string;
+          business_id: string;
+          name: string;
+          description: string;
+          price: number;
+          duration_minutes: number;
+          is_active: boolean;
+          category_fields: Json;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          name: string;
+          description?: string;
+          price: number;
+          duration_minutes?: number;
+          is_active?: boolean;
+          category_fields?: Json;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          name?: string;
+          description?: string;
+          price?: number;
+          duration_minutes?: number;
+          is_active?: boolean;
+          category_fields?: Json;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "services_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      bookings: {
+        Row: {
+          id: string;
+          business_id: string;
+          customer_id: string;
+          service_id: string;
+          service_name: string;
+          service_price: number;
+          price_adjustment: number;
+          adjustment_reason: string;
+          total_amount: number;
+          amount_paid: number;
+          payment_status: PaymentStatus;
+          booking_date: string;
+          booking_time: string;
+          status: BookingStatus;
+          notes: string;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          customer_id: string;
+          service_id: string;
+          service_name: string;
+          service_price: number;
+          price_adjustment?: number;
+          adjustment_reason?: string;
+          total_amount?: number;
+          amount_paid?: number;
+          payment_status?: PaymentStatus;
+          booking_date: string;
+          booking_time: string;
+          status?: BookingStatus;
+          notes?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          customer_id?: string;
+          service_id?: string;
+          service_name?: string;
+          service_price?: number;
+          price_adjustment?: number;
+          adjustment_reason?: string;
+          total_amount?: number;
+          amount_paid?: number;
+          payment_status?: PaymentStatus;
+          booking_date?: string;
+          booking_time?: string;
+          status?: BookingStatus;
+          notes?: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bookings_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_bookings_customer_tenant";
+            columns: ["business_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["business_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_bookings_service_tenant";
+            columns: ["business_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["business_id", "id"];
+          },
+        ];
+      };
+      payments: {
+        Row: {
+          id: string;
+          business_id: string;
+          booking_id: string;
+          customer_id: string | null;
+          amount: number;
+          payment_method: PaymentMethod;
+          payment_date: string;
+          reference_number: string;
+          notes: string;
+          idempotency_key: string | null;
+          recorded_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          booking_id: string;
+          customer_id?: string | null;
+          amount: number;
+          payment_method: PaymentMethod;
+          payment_date?: string;
+          reference_number?: string;
+          notes?: string;
+          idempotency_key?: string | null;
+          recorded_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          booking_id?: string;
+          customer_id?: string | null;
+          amount?: number;
+          payment_method?: PaymentMethod;
+          payment_date?: string;
+          reference_number?: string;
+          notes?: string;
+          idempotency_key?: string | null;
+          recorded_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payments_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_payments_booking_tenant";
+            columns: ["business_id", "booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["business_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_payments_customer_tenant";
+            columns: ["business_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["business_id", "id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -320,3 +591,7 @@ export type BusinessRow = Database["public"]["Tables"]["businesses"]["Row"];
 export type BusinessMemberRow = Database["public"]["Tables"]["business_members"]["Row"];
 export type NotificationPreferencesRow =
   Database["public"]["Tables"]["notification_preferences"]["Row"];
+export type CustomerRow = Database["public"]["Tables"]["customers"]["Row"];
+export type ServiceRow = Database["public"]["Tables"]["services"]["Row"];
+export type BookingRow = Database["public"]["Tables"]["bookings"]["Row"];
+export type PaymentRow = Database["public"]["Tables"]["payments"]["Row"];

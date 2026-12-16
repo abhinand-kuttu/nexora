@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import type { Metadata } from "next";
-import { ModulePlaceholderView } from "@/components/dashboard/module-placeholder-view";
+import { PaymentsView } from "@/components/payments/payments-view";
 import { CardSkeleton } from "@/components/ui/skeleton";
+import { getBusinessPayments } from "@/lib/data/phase2";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
 
 export const metadata: Metadata = {
@@ -9,8 +11,22 @@ export const metadata: Metadata = {
 };
 
 async function PaymentsContent() {
+  await io();
   const workspace = await getWorkspaceContextOrRedirect();
-  return <ModulePlaceholderView moduleKey="payments" workspace={workspace} />;
+  const { payments, bookings, migrationPending } = await getBusinessPayments(
+    workspace.activeBusiness.id
+  );
+
+  return (
+    <PaymentsView
+      payments={payments}
+      bookings={bookings}
+      timezone={workspace.activeBusiness.timezone}
+      currency={workspace.activeBusiness.currency}
+      role={workspace.activeRole}
+      migrationPending={migrationPending}
+    />
+  );
 }
 
 export default function PaymentsPage() {
