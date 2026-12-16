@@ -134,22 +134,35 @@ export async function getCustomerProfileDetail(
     };
   }
 
-  const [{ data: bookingRows }, { data: serviceRows }, { data: paymentRows }] =
-    await Promise.all([
-      supabase
-        .from("bookings")
-        .select("*")
-        .eq("business_id", businessId)
-        .eq("customer_id", customerId)
-        .order("booking_date", { ascending: false })
-        .order("booking_time", { ascending: false }),
-      supabase.from("services").select("id, name, duration_minutes, is_active").eq("business_id", businessId),
-      supabase
-        .from("payments")
-        .select("*")
-        .eq("business_id", businessId)
-        .order("payment_date", { ascending: false }),
-    ]);
+  const [bookingsRes, servicesRes, paymentsRes] = await Promise.all([
+    supabase
+      .from("bookings")
+      .select("*")
+      .eq("business_id", businessId)
+      .eq("customer_id", customerId)
+      .order("booking_date", { ascending: false })
+      .order("booking_time", { ascending: false }),
+    supabase
+      .from("services")
+      .select("id, name, duration_minutes, is_active")
+      .eq("business_id", businessId),
+    supabase
+      .from("payments")
+      .select("*")
+      .eq("business_id", businessId)
+      .order("payment_date", { ascending: false }),
+  ]);
+
+  if (bookingsRes.error) {
+    throw new Error(bookingsRes.error.message);
+  }
+  if (paymentsRes.error) {
+    throw new Error(paymentsRes.error.message);
+  }
+
+  const bookingRows = bookingsRes.data;
+  const serviceRows = servicesRes.data;
+  const paymentRows = paymentsRes.data;
 
   const serviceMap = new Map((serviceRows ?? []).map((s) => [s.id, s]));
   const customerBookingIds = new Set((bookingRows ?? []).map((b) => b.id));

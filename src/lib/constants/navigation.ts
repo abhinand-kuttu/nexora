@@ -69,6 +69,12 @@ export const SETTINGS_TABS = [
     id: "notifications",
     label: "Notification Preferences",
     href: "/dashboard/settings/notifications",
-    description: "Email alerts & WhatsApp daily report structure",
+    description: "Email alerts & workspace notification toggles",
+  },
+  {
+    id: "whatsapp",
+    label: "WhatsApp Reports",
+    href: "/dashboard/settings/whatsapp",
+    description: "Automated daily WhatsApp report schedule & delivery",
   },
 ] as const;

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, MessageSquare, Sparkles } from "lucide-react";
+import { BarChart3, History, MessageSquare, Sparkles } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import type { PaymentMethod } from "@/types/database";
 import type { DashboardAnalytics, WorkspaceContext } from "@/types/nexora";
@@ -48,13 +48,22 @@ export function ReportsView({
           </p>
         </div>
 
-        <Link
-          href="/dashboard/settings/notifications"
-          className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#121A2D] px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500 transition-colors"
-        >
-          <MessageSquare className="h-3.5 w-3.5 text-indigo-400" />
-          WhatsApp Report Preferences
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/dashboard/reports/history"
+            className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#121A2D] px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500 transition-colors"
+          >
+            <History className="h-3.5 w-3.5 text-blue-400" />
+            WhatsApp History
+          </Link>
+          <Link
+            href="/dashboard/settings/whatsapp"
+            className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#121A2D] px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500 transition-colors"
+          >
+            <MessageSquare className="h-3.5 w-3.5 text-emerald-400" />
+            WhatsApp Settings
+          </Link>
+        </div>
       </div>
 
       {migrationPending && <Phase2MigrationNotice />}

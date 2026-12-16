@@ -26,6 +26,10 @@ export type BookingStatus =
 export type PaymentMethod = "cash" | "upi" | "card" | "other";
 export type PaymentStatus = "paid" | "partially_paid" | "unpaid";
 
+export type WhatsAppDeliveryStatus = "never" | "pending" | "sent" | "failed";
+export type WhatsAppReportLogStatus = "pending" | "sent" | "failed";
+export type WhatsAppReportTriggerType = "scheduled" | "test" | "retry";
+
 export interface Database {
   public: {
     Tables: {
@@ -552,6 +556,145 @@ export interface Database {
           },
         ];
       };
+      whatsapp_report_settings: {
+        Row: {
+          id: string;
+          business_id: string;
+          enabled: boolean;
+          recipient_number: string;
+          delivery_time: string;
+          timezone: string;
+          consent_granted: boolean;
+          consent_granted_at: string | null;
+          consent_granted_by: string | null;
+          last_delivery_status: WhatsAppDeliveryStatus;
+          last_delivery_at: string | null;
+          last_error: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          enabled?: boolean;
+          recipient_number?: string;
+          delivery_time?: string;
+          timezone?: string;
+          consent_granted?: boolean;
+          consent_granted_at?: string | null;
+          consent_granted_by?: string | null;
+          last_delivery_status?: WhatsAppDeliveryStatus;
+          last_delivery_at?: string | null;
+          last_error?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          enabled?: boolean;
+          recipient_number?: string;
+          delivery_time?: string;
+          timezone?: string;
+          consent_granted?: boolean;
+          consent_granted_at?: string | null;
+          consent_granted_by?: string | null;
+          last_delivery_status?: WhatsAppDeliveryStatus;
+          last_delivery_at?: string | null;
+          last_error?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_report_settings_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: true;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      whatsapp_report_logs: {
+        Row: {
+          id: string;
+          business_id: string;
+          report_date: string;
+          scheduled_for: string | null;
+          recipient_number: string;
+          timezone: string;
+          delivery_time: string;
+          trigger_type: WhatsAppReportTriggerType;
+          status: WhatsAppReportLogStatus;
+          idempotency_key: string;
+          attempt_count: number;
+          max_attempts: number;
+          next_retry_at: string | null;
+          provider_message_id: string | null;
+          error_code: string | null;
+          error_message: string | null;
+          report_payload: Json;
+          sent_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          report_date: string;
+          scheduled_for?: string | null;
+          recipient_number: string;
+          timezone: string;
+          delivery_time: string;
+          trigger_type: WhatsAppReportTriggerType;
+          status: WhatsAppReportLogStatus;
+          idempotency_key: string;
+          attempt_count?: number;
+          max_attempts?: number;
+          next_retry_at?: string | null;
+          provider_message_id?: string | null;
+          error_code?: string | null;
+          error_message?: string | null;
+          report_payload?: Json;
+          sent_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          report_date?: string;
+          scheduled_for?: string | null;
+          recipient_number?: string;
+          timezone?: string;
+          delivery_time?: string;
+          trigger_type?: WhatsAppReportTriggerType;
+          status?: WhatsAppReportLogStatus;
+          idempotency_key?: string;
+          attempt_count?: number;
+          max_attempts?: number;
+          next_retry_at?: string | null;
+          provider_message_id?: string | null;
+          error_code?: string | null;
+          error_message?: string | null;
+          report_payload?: Json;
+          sent_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_report_logs_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -595,3 +738,7 @@ export type CustomerRow = Database["public"]["Tables"]["customers"]["Row"];
 export type ServiceRow = Database["public"]["Tables"]["services"]["Row"];
 export type BookingRow = Database["public"]["Tables"]["bookings"]["Row"];
 export type PaymentRow = Database["public"]["Tables"]["payments"]["Row"];
+export type WhatsAppReportSettingsRow =
+  Database["public"]["Tables"]["whatsapp_report_settings"]["Row"];
+export type WhatsAppReportLogRow =
+  Database["public"]["Tables"]["whatsapp_report_logs"]["Row"];

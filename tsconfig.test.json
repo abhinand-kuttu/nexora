@@ -15,6 +15,7 @@
     "src/lib/validation.ts",
     "src/lib/format.ts",
     "src/lib/analytics.ts",
+    "src/lib/whatsapp/report-format.ts",
     "src/lib/supabase/env.ts",
     "src/types/database.ts",
     "src/types/nexora.ts",

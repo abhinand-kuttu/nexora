@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Building2, UserCog } from "lucide-react";
+import { Bell, Building2, MessageSquare, UserCog } from "lucide-react";
 import { SETTINGS_TABS } from "@/lib/constants/navigation";
 
 function TabIcon({ id }: { id: string }) {
@@ -13,6 +13,8 @@ function TabIcon({ id }: { id: string }) {
       return <UserCog className="h-4 w-4 shrink-0" />;
     case "notifications":
       return <Bell className="h-4 w-4 shrink-0" />;
+    case "whatsapp":
+      return <MessageSquare className="h-4 w-4 shrink-0" />;
     default:
       return null;
   }

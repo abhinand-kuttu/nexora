@@ -121,6 +121,29 @@ export interface DashboardAnalytics {
   recentActivity: RecentActivityEntry[];
 }
 
+export interface DailyWhatsAppReportData {
+  businessId: string;
+  businessName: string;
+  currency: string;
+  timezone: string;
+  reportDate: string;
+  totalBookings: number;
+  completedBookings: number;
+  newCustomers: number;
+  totalRevenueCollected: number;
+  totalOutstandingPayments: number;
+  transactionCount: number;
+  paymentMethodBreakdown: Record<PaymentMethod, number>;
+}
+
+export interface WhatsAppConnectionTestData {
+  configured: boolean;
+  displayPhoneNumber?: string;
+  verifiedName?: string;
+  qualityRating?: string;
+  templateName?: string;
+}
+
 export interface DemoMetricCard {
   id: string;
   label: string;

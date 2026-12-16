@@ -1,0 +1,493 @@
+"use client";
+
+import { useActionState, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  CheckCircle2,
+  Clock,
+  Globe,
+  History,
+  MessageSquare,
+  Phone,
+  PlugZap,
+  Save,
+  Send,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
+import {
+  saveWhatsAppSettingsAction,
+  sendTestWhatsAppReportAction,
+  testWhatsAppConnectionAction,
+} from "@/lib/actions/whatsapp";
+import { TIMEZONE_OPTIONS } from "@/lib/constants/options";
+import { formatDailyReportPreviewMessage } from "@/lib/whatsapp/report-format";
+import type {
+  BusinessMemberRole,
+  WhatsAppDeliveryStatus,
+  WhatsAppReportSettingsRow,
+} from "@/types/database";
+import type {
+  ActionResult,
+  BusinessWithCategory,
+  DailyWhatsAppReportData,
+  WhatsAppConnectionTestData,
+} from "@/types/nexora";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+
+function deliveryStatusBadge(status: WhatsAppDeliveryStatus) {
+  switch (status) {
+    case "sent":
+      return (
+        <Badge variant="success">
+          <CheckCircle2 className="h-3 w-3" />
+          Sent
+        </Badge>
+      );
+    case "failed":
+      return (
+        <Badge variant="danger">
+          <XCircle className="h-3 w-3" />
+          Failed
+        </Badge>
+      );
+    case "pending":
+      return <Badge variant="warning">Pending</Badge>;
+    default:
+      return <Badge variant="default">Not sent yet</Badge>;
+  }
+}
+
+export function WhatsAppSettingsForm({
+  business,
+  settings,
+  previewReport,
+  role,
+  metaConfigured,
+  migrationPending,
+}: {
+  business: BusinessWithCategory;
+  settings: WhatsAppReportSettingsRow | null;
+  previewReport: DailyWhatsAppReportData;
+  role: BusinessMemberRole;
+  metaConfigured: boolean;
+  migrationPending: boolean;
+}) {
+  const router = useRouter();
+  const canEdit = role === "owner" || role === "admin";
+
+  const [enabled, setEnabled] = useState(settings?.enabled ?? false);
+  const [recipientNumber, setRecipientNumber] = useState(
+    settings?.recipient_number || business.phone || ""
+  );
+  const [deliveryTime, setDeliveryTime] = useState(
+    settings?.delivery_time ?? "21:00"
+  );
+  const [timezone, setTimezone] = useState(
+    settings?.timezone ?? "Asia/Kolkata"
+  );
+  const [consentGranted, setConsentGranted] = useState(
+    settings?.consent_granted ?? false
+  );
+
+  const [saveState, saveAction, isSaving] = useActionState(
+    async (prev: ActionResult | null, formData: FormData) => {
+      const res = await saveWhatsAppSettingsAction(prev, formData);
+      if (res.success) {
+        router.refresh();
+      }
+      return res;
+    },
+    null
+  );
+
+  const [connectionResult, setConnectionResult] =
+    useState<ActionResult<WhatsAppConnectionTestData> | null>(null);
+  const [testSendResult, setTestSendResult] = useState<ActionResult<{
+    logId: string;
+    messageId?: string;
+  }> | null>(null);
+
+  const [isTestingConnection, startConnectionTest] = useTransition();
+  const [isSendingTest, startTestSend] = useTransition();
+
+  const handleTestConnection = () => {
+    setConnectionResult(null);
+    startConnectionTest(async () => {
+      const res = await testWhatsAppConnectionAction();
+      setConnectionResult(res);
+    });
+  };
+
+  const handleSendTestReport = () => {
+    setTestSendResult(null);
+    startTestSend(async () => {
+      const res = await sendTestWhatsAppReportAction(recipientNumber);
+      setTestSendResult(res);
+      router.refresh();
+    });
+  };
+
+  const lastStatus: WhatsAppDeliveryStatus =
+    settings?.last_delivery_status ?? "never";
+
+  return (
+    <div className="space-y-6">
+      {migrationPending && (
+        <Alert
+          variant="warning"
+          title="Phase 3 database migration pending"
+        >
+          Run{" "}
+          <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
+            supabase/migrations/20261216220000_phase3_whatsapp_reports.sql
+          </code>{" "}
+          and{" "}
+          <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
+            20261216220500_phase3_whatsapp_cron.sql
+          </code>{" "}
+          in Supabase before saving automated WhatsApp settings.
+        </Alert>
+      )}
+
+      {!metaConfigured && (
+        <Alert
+          variant="info"
+          title="Meta WhatsApp Business Cloud API secrets not configured"
+        >
+          Configure{" "}
+          <code className="rounded bg-slate-900 px-1 py-0.5 font-mono text-[11px]">
+            WHATSAPP_ACCESS_TOKEN
+          </code>
+          ,{" "}
+          <code className="rounded bg-slate-900 px-1 py-0.5 font-mono text-[11px]">
+            WHATSAPP_PHONE_NUMBER_ID
+          </code>
+          , and{" "}
+          <code className="rounded bg-slate-900 px-1 py-0.5 font-mono text-[11px]">
+            WHATSAPP_TEMPLATE_NAME
+          </code>{" "}
+          in your server environment and Supabase Edge Function secrets to enable
+          live WhatsApp delivery. Credentials are never stored in browser-readable
+          database fields.
+        </Alert>
+      )}
+
+      {!canEdit && (
+        <Alert variant="warning" title="Read-only permissions">
+          Only business owners or admins can configure automated WhatsApp daily
+          reports for <strong>{business.name}</strong>.
+        </Alert>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-5">
+        <form action={saveAction} className="lg:col-span-3 space-y-6">
+          <input type="hidden" name="businessId" value={business.id} />
+
+          {saveState?.error && (
+            <Alert variant="error" title="Could not save WhatsApp settings">
+              {saveState.error}
+            </Alert>
+          )}
+          {saveState?.success && saveState.message && (
+            <Alert variant="success" title="WhatsApp settings updated">
+              {saveState.message}
+            </Alert>
+          )}
+
+          <Card>
+            <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400">
+                  <MessageSquare className="h-4 w-4" />
+                </span>
+                <div>
+                  <CardTitle>Daily WhatsApp Report Automation</CardTitle>
+                  <CardDescription>
+                    Official Meta WhatsApp Business Cloud API scheduled summaries
+                  </CardDescription>
+                </div>
+              </div>
+              <Badge variant={enabled ? "success" : "default"}>
+                {enabled ? "Automation Active" : "Paused"}
+              </Badge>
+            </CardHeader>
+
+            <CardContent className="space-y-5">
+              <label
+                className={`flex items-start justify-between gap-4 rounded-xl border border-slate-800/80 bg-[#0B1222]/85 p-4 transition-colors ${
+                  !canEdit || migrationPending
+                    ? "opacity-60 cursor-not-allowed"
+                    : "hover:border-slate-700 cursor-pointer"
+                }`}
+              >
+                <div className="space-y-0.5">
+                  <p className="text-sm font-medium text-slate-100">
+                    Enable Daily WhatsApp Reports
+                  </p>
+                  <p className="text-xs leading-relaxed text-slate-400">
+                    Automatically deliver once per local calendar day via Supabase
+                    Cron even when your laptop or browser is closed.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  name="enabled"
+                  checked={enabled}
+                  onChange={(e) => setEnabled(e.target.checked)}
+                  disabled={!canEdit || migrationPending}
+                  className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-900 text-blue-500 focus:ring-blue-500/40 cursor-pointer"
+                />
+              </label>
+
+              <Input
+                label="Owner's WhatsApp Number (E.164 with country code)"
+                name="recipientNumber"
+                type="tel"
+                value={recipientNumber}
+                onChange={(e) => setRecipientNumber(e.target.value)}
+                disabled={!canEdit || migrationPending}
+                placeholder="+91 98765 43210"
+                leftIcon={<Phone className="h-4 w-4" />}
+                hint="Include country code (e.g. +91 for India, +1 for US). Validated before dispatch."
+                error={saveState?.fieldErrors?.recipientNumber?.[0]}
+              />
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Input
+                    label="Delivery Time (24-hour local time)"
+                    name="deliveryTime"
+                    type="time"
+                    value={deliveryTime}
+                    onChange={(e) => setDeliveryTime(e.target.value)}
+                    disabled={!canEdit || migrationPending}
+                    leftIcon={<Clock className="h-4 w-4" />}
+                    hint="Defaults to 9:00 PM (21:00)."
+                    error={saveState?.fieldErrors?.deliveryTime?.[0]}
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { value: "20:00", label: "8:00 PM" },
+                      { value: "21:00", label: "9:00 PM" },
+                      { value: "22:00", label: "10:00 PM" },
+                    ].map((preset) => (
+                      <button
+                        key={preset.value}
+                        type="button"
+                        disabled={!canEdit || migrationPending}
+                        onClick={() => setDeliveryTime(preset.value)}
+                        className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                          deliveryTime === preset.value
+                            ? "border-blue-500/60 bg-blue-500/20 text-blue-200"
+                            : "border-slate-800 bg-[#0A1120] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <Select
+                  label="Report Timezone"
+                  name="timezone"
+                  value={timezone}
+                  onChange={(e) => setTimezone(e.target.value)}
+                  disabled={!canEdit || migrationPending}
+                  options={TIMEZONE_OPTIONS.map((tz) => ({
+                    value: tz.value,
+                    label: tz.label,
+                  }))}
+                  hint="DST shifts are adjusted automatically."
+                  error={saveState?.fieldErrors?.timezone?.[0]}
+                />
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-[#091020] p-4 space-y-2">
+                <label
+                  className={`flex items-start gap-3 ${
+                    !canEdit || migrationPending
+                      ? "opacity-60 cursor-not-allowed"
+                      : "cursor-pointer"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    name="consentGranted"
+                    checked={consentGranted}
+                    onChange={(e) => setConsentGranted(e.target.checked)}
+                    disabled={!canEdit || migrationPending}
+                    className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500/40 cursor-pointer"
+                  />
+                  <div className="space-y-1 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-100">
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                      Explicit Owner Consent Required
+                    </span>
+                    <p className="text-slate-400 leading-relaxed">
+                      I authorize Nexora to send automated daily business summary
+                      messages to the WhatsApp number above via Meta&apos;s
+                      official WhatsApp Business Cloud API.
+                    </p>
+                    {settings?.consent_granted && settings.consent_granted_at && (
+                      <p className="font-mono text-[11px] text-emerald-400">
+                        Consent recorded:{" "}
+                        {new Date(settings.consent_granted_at).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                </label>
+                {saveState?.fieldErrors?.consentGranted?.[0] && (
+                  <p className="text-xs text-rose-400" role="alert">
+                    {saveState.fieldErrors.consentGranted[0]}
+                  </p>
+                )}
+              </div>
+            </CardContent>
+
+            <CardFooter className="flex-wrap gap-3">
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span>Last Delivery:</span>
+                {deliveryStatusBadge(lastStatus)}
+                {settings?.last_delivery_at && (
+                  <span className="font-mono text-[11px] text-slate-500">
+                    {new Date(settings.last_delivery_at).toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                disabled={!canEdit || migrationPending}
+                isLoading={isSaving}
+                loadingText="Saving..."
+              >
+                <Save className="h-4 w-4" />
+                Save WhatsApp Settings
+              </Button>
+            </CardFooter>
+          </Card>
+
+          {settings?.last_delivery_status === "failed" && settings.last_error && (
+            <Alert variant="error" title="Last delivery failed">
+              {settings.last_error}
+            </Alert>
+          )}
+        </form>
+
+        {/* Connection Testing & Live Report Preview */}
+        <div className="lg:col-span-2 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Meta Cloud API Diagnostics</CardTitle>
+              <CardDescription>
+                Verify provider connectivity and send a live test report
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {connectionResult && (
+                <Alert
+                  variant={connectionResult.success ? "success" : "error"}
+                  title={
+                    connectionResult.success
+                      ? "WhatsApp Connection Verified"
+                      : "Connection Check Failed"
+                  }
+                >
+                  {connectionResult.success
+                    ? connectionResult.message
+                    : connectionResult.error}
+                </Alert>
+              )}
+
+              {testSendResult && (
+                <Alert
+                  variant={testSendResult.success ? "success" : "error"}
+                  title={
+                    testSendResult.success
+                      ? "Test Report Sent"
+                      : "Test Report Delivery Failed"
+                  }
+                >
+                  {testSendResult.success
+                    ? testSendResult.message
+                    : testSendResult.error}
+                </Alert>
+              )}
+
+              <div className="grid gap-2.5">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleTestConnection}
+                  disabled={!canEdit}
+                  isLoading={isTestingConnection}
+                  loadingText="Checking Meta API..."
+                >
+                  <PlugZap className="h-4 w-4" />
+                  Test WhatsApp Connection
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={handleSendTestReport}
+                  disabled={!canEdit || migrationPending}
+                  isLoading={isSendingTest}
+                  loadingText="Dispatching test report..."
+                >
+                  <Send className="h-4 w-4" />
+                  Send Test Report
+                </Button>
+
+                <Link
+                  href="/dashboard/reports/history"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-700/80 bg-[#121A2D] px-4 text-sm font-medium text-slate-200 hover:border-slate-500 transition-colors"
+                >
+                  <History className="h-4 w-4 text-blue-400" />
+                  View Report History
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle>Today&apos;s Live Report Preview</CardTitle>
+                  <CardDescription>
+                    Calculated directly from collected payments &amp; bookings
+                  </CardDescription>
+                </div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-400">
+                  <Globe className="h-3 w-3 text-blue-400" />
+                  {previewReport.timezone}
+                </span>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <pre className="whitespace-pre-wrap rounded-xl border border-slate-800 bg-[#080E1A] p-3.5 font-mono text-[11px] leading-relaxed text-slate-300">
+                {formatDailyReportPreviewMessage(previewReport)}
+              </pre>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

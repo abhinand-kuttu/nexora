@@ -1,0 +1,288 @@
+import "server-only";
+
+import { normalizeWhatsAppPhone } from "@/lib/validation";
+import {
+  buildWhatsAppTemplateParameters,
+  isRetryableMetaFailure,
+} from "./report-format";
+import type {
+  DailyWhatsAppReportData,
+  WhatsAppConnectionTestData,
+} from "@/types/nexora";
+
+export interface WhatsAppProviderConfig {
+  configured: boolean;
+  missingVars: string[];
+  accessToken: string;
+  phoneNumberId: string;
+  templateName: string;
+  templateLanguage: string;
+  apiVersion: string;
+}
+
+export interface WhatsAppSendResult {
+  ok: boolean;
+  messageId?: string;
+  errorCode?: string;
+  errorMessage?: string;
+  retryable: boolean;
+  attempts: number;
+}
+
+export function getWhatsAppProviderConfig(): WhatsAppProviderConfig {
+  const accessToken = (process.env.WHATSAPP_ACCESS_TOKEN ?? "").trim();
+  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID ?? "").trim();
+  const templateName =
+    (process.env.WHATSAPP_TEMPLATE_NAME ?? "").trim() ||
+    "nexora_daily_business_report";
+  const templateLanguage =
+    (process.env.WHATSAPP_TEMPLATE_LANGUAGE ?? "").trim() || "en_US";
+  const apiVersion =
+    (process.env.WHATSAPP_API_VERSION ?? "").trim() || "v21.0";
+
+  const missingVars: string[] = [];
+  if (!accessToken) missingVars.push("WHATSAPP_ACCESS_TOKEN");
+  if (!phoneNumberId) missingVars.push("WHATSAPP_PHONE_NUMBER_ID");
+
+  return {
+    configured: missingVars.length === 0,
+    missingVars,
+    accessToken,
+    phoneNumberId,
+    templateName,
+    templateLanguage,
+    apiVersion,
+  };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function toMetaRecipientDigits(rawPhone: string): string | null {
+  const e164 = normalizeWhatsAppPhone(rawPhone);
+  if (!e164) return null;
+  return e164.slice(1);
+}
+
+export async function testWhatsAppCloudConnection(): Promise<{
+  success: boolean;
+  message?: string;
+  error?: string;
+  data: WhatsAppConnectionTestData;
+}> {
+  const cfg = getWhatsAppProviderConfig();
+  if (!cfg.configured) {
+    return {
+      success: false,
+      error: `Meta WhatsApp Cloud API credentials are not configured on the server. Missing: ${cfg.missingVars.join(", ")}.`,
+      data: {
+        configured: false,
+        templateName: cfg.templateName,
+      },
+    };
+  }
+
+  const endpoint = `https://graph.facebook.com/${encodeURIComponent(
+    cfg.apiVersion
+  )}/${encodeURIComponent(
+    cfg.phoneNumberId
+  )}?fields=display_phone_number,verified_name,quality_rating`;
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${cfg.accessToken}`,
+      },
+      cache: "no-store",
+    });
+
+    const json = (await response.json().catch(() => ({}))) as {
+      display_phone_number?: string;
+      verified_name?: string;
+      quality_rating?: string;
+      error?: { code?: number; message?: string };
+    };
+
+    if (!response.ok) {
+      return {
+        success: false,
+        error:
+          json.error?.message ||
+          `Meta Graph API rejected connection check (HTTP ${response.status}).`,
+        data: {
+          configured: true,
+          templateName: cfg.templateName,
+        },
+      };
+    }
+
+    return {
+      success: true,
+      message: `Connected to Meta WhatsApp Business number ${json.display_phone_number ?? cfg.phoneNumberId}.`,
+      data: {
+        configured: true,
+        displayPhoneNumber: json.display_phone_number,
+        verifiedName: json.verified_name,
+        qualityRating: json.quality_rating,
+        templateName: cfg.templateName,
+      },
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error
+          ? `Network error contacting Meta Graph API: ${err.message}`
+          : "Network error contacting Meta Graph API.",
+      data: {
+        configured: true,
+        templateName: cfg.templateName,
+      },
+    };
+  }
+}
+
+export async function sendWhatsAppTemplateReport({
+  recipientNumber,
+  report,
+  maxRetries = 2,
+}: {
+  recipientNumber: string;
+  report: DailyWhatsAppReportData;
+  maxRetries?: number;
+}): Promise<WhatsAppSendResult> {
+  const recipientDigits = toMetaRecipientDigits(recipientNumber);
+  if (!recipientDigits) {
+    return {
+      ok: false,
+      errorCode: "INVALID_PHONE",
+      errorMessage:
+        "Recipient WhatsApp number is invalid. Provide a valid E.164 phone number with country code.",
+      retryable: false,
+      attempts: 1,
+    };
+  }
+
+  const cfg = getWhatsAppProviderConfig();
+  if (!cfg.configured) {
+    return {
+      ok: false,
+      errorCode: "WHATSAPP_NOT_CONFIGURED",
+      errorMessage: `Meta WhatsApp Cloud API credentials are missing (${cfg.missingVars.join(", ")}). Configure server secrets before sending messages.`,
+      retryable: true,
+      attempts: 1,
+    };
+  }
+
+  const endpoint = `https://graph.facebook.com/${encodeURIComponent(
+    cfg.apiVersion
+  )}/${encodeURIComponent(cfg.phoneNumberId)}/messages`;
+
+  const parameters = buildWhatsAppTemplateParameters(report).map((text) => ({
+    type: "text",
+    text,
+  }));
+
+  const payload = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: recipientDigits,
+    type: "template",
+    template: {
+      name: cfg.templateName,
+      language: { code: cfg.templateLanguage },
+      components: [
+        {
+          type: "body",
+          parameters,
+        },
+      ],
+    },
+  };
+
+  let attempt = 0;
+  let lastErrorCode = "UNKNOWN";
+  let lastErrorMessage = "Failed to send WhatsApp message.";
+  let retryable = false;
+
+  while (attempt <= maxRetries) {
+    attempt += 1;
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${cfg.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+      });
+
+      const json = (await response.json().catch(() => ({}))) as {
+        messages?: Array<{ id?: string }>;
+        error?: {
+          code?: number;
+          error_subcode?: number;
+          message?: string;
+        };
+      };
+
+      const messageId = json.messages?.[0]?.id;
+      if (response.ok && messageId) {
+        return {
+          ok: true,
+          messageId,
+          retryable: false,
+          attempts: attempt,
+        };
+      }
+
+      lastErrorCode = String(
+        json.error?.error_subcode ?? json.error?.code ?? `HTTP_${response.status}`
+      );
+      lastErrorMessage =
+        json.error?.message ||
+        `Meta WhatsApp API returned HTTP ${response.status} without a message ID.`;
+      retryable = isRetryableMetaFailure(response.status, json.error?.code);
+
+      if (!retryable || attempt > maxRetries) {
+        return {
+          ok: false,
+          errorCode: lastErrorCode,
+          errorMessage: lastErrorMessage,
+          retryable,
+          attempts: attempt,
+        };
+      }
+    } catch (err) {
+      lastErrorCode = "NETWORK_ERROR";
+      lastErrorMessage =
+        err instanceof Error
+          ? err.message
+          : "Transient network error calling Meta WhatsApp Cloud API.";
+      retryable = true;
+
+      if (attempt > maxRetries) {
+        return {
+          ok: false,
+          errorCode: lastErrorCode,
+          errorMessage: lastErrorMessage,
+          retryable: true,
+          attempts: attempt,
+        };
+      }
+    }
+
+    await sleep(250 * attempt);
+  }
+
+  return {
+    ok: false,
+    errorCode: lastErrorCode,
+    errorMessage: lastErrorMessage,
+    retryable,
+    attempts: attempt,
+  };
+}

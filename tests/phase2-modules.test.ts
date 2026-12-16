@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { calculateDashboardAnalytics } from "../src/lib/analytics";
+import {
+  calculateDashboardAnalytics,
+  roundMoney,
+} from "../src/lib/analytics";
 import {
   validateBookingAdjustmentInput,
   validateBookingInput,
@@ -124,6 +127,38 @@ describe("Phase 2 Module Validation (Customers, Services, Bookings, Payments)", 
         amount: 60,
         paymentMethod: "card",
         remainingBalance: 60,
+        paymentDate: "2026-12-16",
+      }),
+      null
+    );
+
+    // Sequential two-partial-payments tracking against a $150 booking
+    const totalBookingAmount = 150;
+    const partial1 = 50;
+    const afterPartial1Remaining = roundMoney(totalBookingAmount - partial1);
+    assert.equal(afterPartial1Remaining, 100);
+    assert.equal(
+      validatePaymentInput({
+        bookingId,
+        amount: partial1,
+        paymentMethod: "cash",
+        remainingBalance: totalBookingAmount,
+        paymentDate: "2026-12-16",
+      }),
+      null
+    );
+
+    const partial2 = 40;
+    const totalPaidAfter2 = roundMoney(partial1 + partial2);
+    const afterPartial2Remaining = roundMoney(totalBookingAmount - totalPaidAfter2);
+    assert.equal(totalPaidAfter2, 90);
+    assert.equal(afterPartial2Remaining, 60);
+    assert.equal(
+      validatePaymentInput({
+        bookingId,
+        amount: partial2,
+        paymentMethod: "upi",
+        remainingBalance: afterPartial1Remaining,
         paymentDate: "2026-12-16",
       }),
       null

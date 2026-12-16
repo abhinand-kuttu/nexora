@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import {
   Bell,
   Clock,
@@ -177,14 +178,16 @@ export function NotificationSettingsForm({
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <Alert variant="info" title="Structure Ready — No Live Delivery Yet">
-              Saving these fields stores your WhatsApp daily report configuration
-              in Supabase{" "}
-              <code className="font-mono text-blue-200">
-                notification_preferences
-              </code>
-              . Live WhatsApp messaging provider integration is scheduled for a
-              later phase.
+            <Alert variant="info" title="Live WhatsApp Automation Available">
+              Automated Meta WhatsApp Cloud API delivery, owner consent, delivery
+              time, timezone scheduling, and test sends are now managed in{" "}
+              <Link
+                href="/dashboard/settings/whatsapp"
+                className="font-semibold text-blue-200 underline underline-offset-2 hover:text-white"
+              >
+                Settings → WhatsApp Reports
+              </Link>
+              .
             </Alert>
 
             <CheckboxToggle

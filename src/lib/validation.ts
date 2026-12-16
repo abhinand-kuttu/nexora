@@ -270,3 +270,81 @@ export function validateBookingAdjustmentInput(input: {
 
   return Object.keys(errors).length > 0 ? errors : null;
 }
+
+/**
+ * Normalizes a WhatsApp number to E.164 format (+ followed by 8 to 15 digits).
+ * Returns null if the input does not represent a valid international phone number.
+ */
+export function normalizeWhatsAppPhone(raw: string): string | null {
+  const cleaned = raw.trim().replace(/[\s()-]/g, "");
+  if (!cleaned) return null;
+  const withPlus = cleaned.startsWith("00")
+    ? `+${cleaned.slice(2)}`
+    : cleaned.startsWith("+")
+      ? cleaned
+      : `+${cleaned}`;
+
+  if (!/^\+[1-9]\d{7,14}$/.test(withPlus)) {
+    return null;
+  }
+  return withPlus;
+}
+
+export function isValidWhatsAppPhone(raw: string): boolean {
+  return normalizeWhatsAppPhone(raw) !== null;
+}
+
+export function isValidTimezone(timezone: string): boolean {
+  const trimmed = timezone.trim();
+  if (!trimmed) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: trimmed });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface WhatsAppSettingsInput {
+  enabled: boolean;
+  recipientNumber: string;
+  deliveryTime: string;
+  timezone: string;
+  consentGranted: boolean;
+}
+
+export function validateWhatsAppSettingsInput(
+  input: WhatsAppSettingsInput
+): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+  const trimmedPhone = input.recipientNumber.trim();
+  const normalized = trimmedPhone ? normalizeWhatsAppPhone(trimmedPhone) : null;
+
+  if (trimmedPhone && !normalized) {
+    errors.recipientNumber = [
+      "Enter a valid WhatsApp number with country code (e.g. +91 98765 43210 or +1 555 234 5678).",
+    ];
+  }
+
+  if (input.enabled && !trimmedPhone) {
+    errors.recipientNumber = [
+      "Owner WhatsApp number is required when daily reports are enabled.",
+    ];
+  }
+
+  if (!isValidTime24h(input.deliveryTime)) {
+    errors.deliveryTime = ["Select a valid 24-hour delivery time (HH:MM)."];
+  }
+
+  if (!isValidTimezone(input.timezone)) {
+    errors.timezone = ["Select a valid IANA timezone (e.g. Asia/Kolkata)."];
+  }
+
+  if (input.enabled && !input.consentGranted) {
+    errors.consentGranted = [
+      "Explicit owner consent is required before enabling automated WhatsApp daily reports.",
+    ];
+  }
+
+  return Object.keys(errors).length > 0 ? errors : null;
+}

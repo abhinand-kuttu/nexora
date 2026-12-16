@@ -165,7 +165,6 @@ export function CustomerProfileView({
           <Button
             variant="primary"
             onClick={() => handleOpenRecordPayment()}
-            disabled={!hasPayableBooking}
             leftIcon={<CreditCard className="h-4 w-4" />}
           >
             Record Payment
@@ -496,7 +495,10 @@ export function CustomerProfileView({
 
       <RecordPaymentModal
         open={paymentModalOpen}
-        onClose={() => setPaymentModalOpen(false)}
+        onClose={() => {
+          setPaymentModalOpen(false);
+          setSelectedBookingId(null);
+        }}
         bookings={bookings}
         initialBookingId={selectedBookingId}
         currency={currency}

@@ -29,7 +29,8 @@ export async function recordPaymentAction(
   const workspace = await getWorkspaceContextOrRedirect();
 
   const bookingId = String(formData.get("bookingId") ?? "").trim();
-  const amount = Number(formData.get("amount") ?? NaN);
+  const rawAmount = Number(formData.get("amount") ?? NaN);
+  const amount = Number.isFinite(rawAmount) ? roundMoney(rawAmount) : NaN;
   const paymentMethod = String(formData.get("paymentMethod") ?? "cash").trim() as PaymentMethod;
   const paymentDate = String(formData.get("paymentDate") ?? "").trim();
   const referenceNumber = String(formData.get("referenceNumber") ?? "").trim();
@@ -151,6 +152,7 @@ export async function recordPaymentAction(
   revalidatePath("/dashboard/bookings");
   revalidatePath("/dashboard/payments");
   revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/customers");
   revalidatePath(`/dashboard/customers/${booking.customer_id}`);
   revalidatePath("/dashboard/customers", "layout");
 
@@ -173,6 +175,13 @@ export async function deletePaymentAction(
   }
 
   const supabase = await createServerSupabaseClient();
+  const { data: targetPayment } = await supabase
+    .from("payments")
+    .select("id, customer_id")
+    .eq("id", paymentId)
+    .eq("business_id", workspace.activeBusiness.id)
+    .maybeSingle();
+
   const { error } = await supabase
     .from("payments")
     .delete()
@@ -187,6 +196,10 @@ export async function deletePaymentAction(
   revalidatePath("/dashboard/bookings");
   revalidatePath("/dashboard/payments");
   revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/customers");
+  if (targetPayment?.customer_id) {
+    revalidatePath(`/dashboard/customers/${targetPayment.customer_id}`);
+  }
   revalidatePath("/dashboard/customers", "layout");
   return { success: true, message: "Payment entry removed and booking balance recalculated." };
 }

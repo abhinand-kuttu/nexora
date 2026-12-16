@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { Calendar, CreditCard, DollarSign, Hash } from "lucide-react";
 import { recordPaymentAction } from "@/lib/actions/payments";
 import { roundMoney } from "@/lib/analytics";
@@ -9,6 +9,7 @@ import {
   formatShortDate,
   getTodayIsoInTimezone,
 } from "@/lib/format";
+import type { PaymentMethod } from "@/types/database";
 import type { ActionResult, BookingWithDetails } from "@/types/nexora";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -38,34 +39,106 @@ function RecordPaymentInner({
   onClose: () => void;
   onSaved?: () => void;
 }) {
-  const [selectedBookingId, setSelectedBookingId] = useState<string>(
-    initialBookingId ?? payableBookings[0]?.id ?? ""
-  );
-  const [idempotencyKey] = useState<string>(generateSubmissionKey);
+  const preferredBookingId = useMemo(() => {
+    if (
+      initialBookingId &&
+      payableBookings.some((b) => b.id === initialBookingId)
+    ) {
+      return initialBookingId;
+    }
+    return payableBookings[0]?.id ?? "";
+  }, [initialBookingId, payableBookings]);
 
-  const [state, action, isPending] = useActionState(
-    async (prev: ActionResult | null, formData: FormData) => {
-      const res = await recordPaymentAction(prev, formData);
-      if (res.success) {
-        onSaved?.();
-        onClose();
-      }
-      return res;
-    },
-    null
-  );
+  const [selectedBookingId, setSelectedBookingId] =
+    useState<string>(preferredBookingId);
 
   const activeBooking =
-    payableBookings.find((b) => b.id === selectedBookingId) ?? payableBookings[0];
+    payableBookings.find((b) => b.id === selectedBookingId) ??
+    payableBookings[0];
+
   const remainingBalance = activeBooking
     ? roundMoney(Math.max(0, activeBooking.total_amount - activeBooking.amount_paid))
     : 0;
-  const defaultPaymentDate = getTodayIsoInTimezone(timezone);
+
+  const [amountInput, setAmountInput] = useState<string>(() =>
+    remainingBalance > 0 ? String(remainingBalance) : ""
+  );
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [paymentDate, setPaymentDate] = useState<string>(() =>
+    getTodayIsoInTimezone(timezone)
+  );
+  const [referenceNumber, setReferenceNumber] = useState<string>("");
+  const [notes, setNotes] = useState<string>("");
+  const [idempotencyKey, setIdempotencyKey] = useState<string>(
+    generateSubmissionKey
+  );
+  const [state, setState] = useState<ActionResult | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const submittingRef = useRef(false);
+
+  const handleBookingChange = (nextBookingId: string) => {
+    setSelectedBookingId(nextBookingId);
+    const nextBooking = payableBookings.find((b) => b.id === nextBookingId);
+    const nextRemaining = nextBooking
+      ? roundMoney(Math.max(0, nextBooking.total_amount - nextBooking.amount_paid))
+      : 0;
+    setAmountInput(nextRemaining > 0 ? String(nextRemaining) : "");
+    setState(null);
+    setIdempotencyKey(generateSubmissionKey());
+  };
+
+  const parsedAmount = Number(amountInput);
+  const previewRemaining =
+    Number.isFinite(parsedAmount) && parsedAmount > 0
+      ? roundMoney(Math.max(0, remainingBalance - parsedAmount))
+      : remainingBalance;
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submittingRef.current || isPending || !activeBooking) {
+      return;
+    }
+
+    submittingRef.current = true;
+    setState(null);
+
+    const formData = new FormData();
+    formData.set("bookingId", activeBooking.id);
+    formData.set("amount", amountInput.trim());
+    formData.set("paymentMethod", paymentMethod);
+    formData.set("paymentDate", paymentDate);
+    formData.set("referenceNumber", referenceNumber);
+    formData.set("notes", notes);
+    formData.set("idempotencyKey", idempotencyKey);
+
+    startTransition(async () => {
+      try {
+        const res = await recordPaymentAction(null, formData);
+        if (res.success) {
+          onSaved?.();
+          onClose();
+          return;
+        }
+        setState(res);
+        // Generate a fresh key for the next user retry while preventing concurrent double-submits
+        setIdempotencyKey(generateSubmissionKey());
+      } catch (err) {
+        setState({
+          success: false,
+          error:
+            err instanceof Error
+              ? err.message
+              : "Unexpected error while recording payment. Please try again.",
+        });
+        setIdempotencyKey(generateSubmissionKey());
+      } finally {
+        submittingRef.current = false;
+      }
+    });
+  };
 
   return (
-    <form key={activeBooking?.id ?? "pay"} action={action} className="space-y-4">
-      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
-
+    <form onSubmit={handleSubmit} className="space-y-4">
       {state?.error && (
         <Alert variant="error" title="Could not record payment">
           {state.error}
@@ -76,7 +149,7 @@ function RecordPaymentInner({
         label="Select Booking / Service"
         name="bookingId"
         value={activeBooking?.id ?? ""}
-        onChange={(e) => setSelectedBookingId(e.target.value)}
+        onChange={(e) => handleBookingChange(e.target.value)}
         required
         options={payableBookings.map((b) => {
           const due = roundMoney(Math.max(0, b.total_amount - b.amount_paid));
@@ -119,17 +192,25 @@ function RecordPaymentInner({
           step="0.01"
           min="0.01"
           max={remainingBalance > 0 ? String(remainingBalance) : undefined}
-          defaultValue={remainingBalance > 0 ? String(remainingBalance) : ""}
+          value={amountInput}
+          onChange={(e) => setAmountInput(e.target.value)}
           required
           leftIcon={<DollarSign className="h-4 w-4" />}
-          hint={`Max allowed: ${formatCurrency(remainingBalance, currency)}`}
+          hint={`Max allowed: ${formatCurrency(remainingBalance, currency)}${
+            Number.isFinite(parsedAmount) &&
+            parsedAmount > 0 &&
+            parsedAmount <= remainingBalance
+              ? ` · After payment: ${formatCurrency(previewRemaining, currency)}`
+              : ""
+          }`}
           error={state?.fieldErrors?.amount?.[0]}
         />
 
         <Select
           label="Payment Method"
           name="paymentMethod"
-          defaultValue="cash"
+          value={paymentMethod}
+          onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
           required
           options={[
             { value: "cash", label: "Cash" },
@@ -146,7 +227,8 @@ function RecordPaymentInner({
           label="Payment Date"
           name="paymentDate"
           type="date"
-          defaultValue={defaultPaymentDate}
+          value={paymentDate}
+          onChange={(e) => setPaymentDate(e.target.value)}
           required
           leftIcon={<Calendar className="h-4 w-4" />}
           error={state?.fieldErrors?.paymentDate?.[0]}
@@ -155,6 +237,8 @@ function RecordPaymentInner({
         <Input
           label="Reference Number"
           name="referenceNumber"
+          value={referenceNumber}
+          onChange={(e) => setReferenceNumber(e.target.value)}
           placeholder="UPI ref / receipt # (optional)"
           leftIcon={<Hash className="h-4 w-4" />}
         />
@@ -164,6 +248,8 @@ function RecordPaymentInner({
         label="Notes (Optional)"
         name="notes"
         rows={2}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
         placeholder="Partial deposit, counter settlement, etc."
         error={state?.fieldErrors?.notes?.[0]}
       />
@@ -208,6 +294,10 @@ export function RecordPaymentModal({
     [bookings]
   );
 
+  const modalResetKey = `${initialBookingId ?? "default"}-${payableBookings
+    .map((b) => `${b.id}:${b.total_amount}:${b.amount_paid}`)
+    .join("|")}`;
+
   return (
     <Modal
       open={open}
@@ -219,8 +309,9 @@ export function RecordPaymentModal({
         (payableBookings.length === 0 ? (
           <div className="space-y-4">
             <Alert variant="info" title="No open balances">
-              All active bookings are already fully paid. Create a booking or adjust
-              a booking price to record another payment.
+              All active bookings are already fully paid, or no active booking
+              exists yet. Create a booking or adjust a booking price to record
+              another payment.
             </Alert>
             <div className="flex justify-end">
               <Button type="button" variant="outline" onClick={onClose}>
@@ -230,7 +321,7 @@ export function RecordPaymentModal({
           </div>
         ) : (
           <RecordPaymentInner
-            key={initialBookingId ?? "default"}
+            key={modalResetKey}
             payableBookings={payableBookings}
             initialBookingId={initialBookingId}
             currency={currency}
