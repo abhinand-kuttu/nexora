@@ -19,9 +19,11 @@ import {
 import {
   saveWhatsAppSettingsAction,
   sendTestWhatsAppReportAction,
+  sendWhatsAppSandboxPingAction,
   testWhatsAppConnectionAction,
 } from "@/lib/actions/whatsapp";
 import { TIMEZONE_OPTIONS } from "@/lib/constants/options";
+import { formatDateTimeInTimezone } from "@/lib/format";
 import { formatDailyReportPreviewMessage } from "@/lib/whatsapp/report-format";
 import type {
   BusinessMemberRole,
@@ -120,9 +122,14 @@ export function WhatsAppSettingsForm({
     logId: string;
     messageId?: string;
   }> | null>(null);
+  const [sandboxPingResult, setSandboxPingResult] = useState<ActionResult<{
+    logId: string;
+    messageId?: string;
+  }> | null>(null);
 
   const [isTestingConnection, startConnectionTest] = useTransition();
   const [isSendingTest, startTestSend] = useTransition();
+  const [isSendingSandbox, startSandboxPing] = useTransition();
 
   const handleTestConnection = () => {
     setConnectionResult(null);
@@ -137,6 +144,15 @@ export function WhatsAppSettingsForm({
     startTestSend(async () => {
       const res = await sendTestWhatsAppReportAction(recipientNumber);
       setTestSendResult(res);
+      router.refresh();
+    });
+  };
+
+  const handleSendSandboxPing = () => {
+    setSandboxPingResult(null);
+    startSandboxPing(async () => {
+      const res = await sendWhatsAppSandboxPingAction(recipientNumber);
+      setSandboxPingResult(res);
       router.refresh();
     });
   };
@@ -346,7 +362,10 @@ export function WhatsAppSettingsForm({
                     {settings?.consent_granted && settings.consent_granted_at && (
                       <p className="font-mono text-[11px] text-emerald-400">
                         Consent recorded:{" "}
-                        {new Date(settings.consent_granted_at).toLocaleString()}
+                        {formatDateTimeInTimezone(
+                          settings.consent_granted_at,
+                          timezone
+                        )}
                       </p>
                     )}
                   </div>
@@ -365,7 +384,10 @@ export function WhatsAppSettingsForm({
                 {deliveryStatusBadge(lastStatus)}
                 {settings?.last_delivery_at && (
                   <span className="font-mono text-[11px] text-slate-500">
-                    {new Date(settings.last_delivery_at).toLocaleString()}
+                    {formatDateTimeInTimezone(
+                      settings.last_delivery_at,
+                      timezone
+                    )}
                   </span>
                 )}
               </div>
@@ -429,6 +451,21 @@ export function WhatsAppSettingsForm({
                 </Alert>
               )}
 
+              {sandboxPingResult && (
+                <Alert
+                  variant={sandboxPingResult.success ? "success" : "error"}
+                  title={
+                    sandboxPingResult.success
+                      ? "Sandbox Ping Sent"
+                      : "Sandbox Ping Failed"
+                  }
+                >
+                  {sandboxPingResult.success
+                    ? sandboxPingResult.message
+                    : sandboxPingResult.error}
+                </Alert>
+              )}
+
               <div className="grid gap-2.5">
                 <Button
                   type="button"
@@ -452,6 +489,18 @@ export function WhatsAppSettingsForm({
                 >
                   <Send className="h-4 w-4" />
                   Send Test Report
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleSendSandboxPing}
+                  disabled={!canEdit || migrationPending}
+                  isLoading={isSendingSandbox}
+                  loadingText="Sending hello_world ping..."
+                >
+                  <MessageSquare className="h-4 w-4 text-emerald-400" />
+                  Send Sandbox Ping (hello_world)
                 </Button>
 
                 <Link

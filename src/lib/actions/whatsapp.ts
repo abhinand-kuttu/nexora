@@ -10,11 +10,14 @@ import {
 } from "@/lib/validation";
 import {
   computeNextRetryIso,
+  getLocalClockInTimezone,
 } from "@/lib/whatsapp/report-format";
 import { generateDailyWhatsAppReportForBusiness } from "@/lib/whatsapp/report-service";
 import {
+  sendWhatsAppSandboxPing,
   sendWhatsAppTemplateReport,
   testWhatsAppCloudConnection,
+  type WhatsAppSendResult,
 } from "@/lib/whatsapp/cloud-api";
 import type { Json } from "@/types/database";
 import type {
@@ -148,23 +151,33 @@ export async function testWhatsAppConnectionAction(): Promise<
   };
 }
 
-export async function sendTestWhatsAppReportAction(
-  recipientOverride?: string
-): Promise<ActionResult<{ logId: string; messageId?: string }>> {
-  const workspace = await getWorkspaceContextOrRedirect();
-
-  if (workspace.activeRole !== "owner" && workspace.activeRole !== "admin") {
-    return {
-      success: false,
-      error: "Only business owners or admins can send a test WhatsApp report.",
-    };
-  }
-
+async function executeLoggedDiagnosticSend({
+  businessId,
+  recipientOverride,
+  keyPrefix,
+  reportDate,
+  initialPayload,
+  successLabel,
+  failureLabel,
+  buildPayloadAndSend,
+}: {
+  businessId: string;
+  recipientOverride?: string;
+  keyPrefix: string;
+  reportDate: (timezone: string) => string;
+  initialPayload: Json;
+  successLabel: string;
+  failureLabel: string;
+  buildPayloadAndSend: (
+    normalizedPhone: string,
+    timezone: string
+  ) => Promise<{ payload: Json; result: WhatsAppSendResult }>;
+}): Promise<ActionResult<{ logId: string; messageId?: string }>> {
   const supabase = await createServerSupabaseClient();
   const { data: settings, error: settingsError } = await supabase
     .from("whatsapp_report_settings")
     .select("*")
-    .eq("business_id", workspace.activeBusiness.id)
+    .eq("business_id", businessId)
     .maybeSingle();
 
   if (settingsError) {
@@ -175,7 +188,7 @@ export async function sendTestWhatsAppReportAction(
     return {
       success: false,
       error:
-        "Save your WhatsApp settings with explicit owner consent enabled before sending a test report.",
+        "Save your WhatsApp settings with explicit owner consent enabled before sending a test message.",
     };
   }
 
@@ -189,29 +202,23 @@ export async function sendTestWhatsAppReportAction(
     };
   }
 
-  const report = await generateDailyWhatsAppReportForBusiness({
-    businessId: workspace.activeBusiness.id,
-    businessName: workspace.activeBusiness.name,
-    currency: workspace.activeBusiness.currency,
-    timezone: settings.timezone || "Asia/Kolkata",
-  });
-
-  const idempotencyKey = `test:${workspace.activeBusiness.id}:${Date.now()}:${crypto.randomUUID()}`;
+  const tz = settings.timezone || "Asia/Kolkata";
+  const idempotencyKey = `${keyPrefix}:${businessId}:${Date.now()}:${crypto.randomUUID()}`;
   const { data: logRow, error: insertError } = await supabase
     .from("whatsapp_report_logs")
     .insert({
-      business_id: workspace.activeBusiness.id,
-      report_date: report.reportDate,
+      business_id: businessId,
+      report_date: reportDate(tz),
       scheduled_for: new Date().toISOString(),
       recipient_number: normalizedPhone,
-      timezone: report.timezone,
+      timezone: tz,
       delivery_time: settings.delivery_time,
       trigger_type: "test",
       status: "pending",
       idempotency_key: idempotencyKey,
       attempt_count: 1,
       max_attempts: 3,
-      report_payload: report as unknown as Json,
+      report_payload: initialPayload,
     })
     .select("id")
     .single();
@@ -223,11 +230,7 @@ export async function sendTestWhatsAppReportAction(
     };
   }
 
-  const sendRes = await sendWhatsAppTemplateReport({
-    recipientNumber: normalizedPhone,
-    report,
-  });
-
+  const { payload, result: sendRes } = await buildPayloadAndSend(normalizedPhone, tz);
   const nowIso = new Date().toISOString();
   const finalStatus = sendRes.ok ? "sent" : "failed";
 
@@ -239,23 +242,24 @@ export async function sendTestWhatsAppReportAction(
         attempt_count: sendRes.attempts,
         provider_message_id: sendRes.messageId ?? null,
         error_code: sendRes.ok ? null : (sendRes.errorCode ?? "DELIVERY_FAILED"),
-        error_message: sendRes.ok ? null : (sendRes.errorMessage ?? "Delivery failed."),
+        error_message: sendRes.ok ? null : (sendRes.errorMessage ?? failureLabel),
         next_retry_at:
           !sendRes.ok && sendRes.retryable
             ? computeNextRetryIso(sendRes.attempts)
             : null,
+        report_payload: payload,
         sent_at: sendRes.ok ? nowIso : null,
       })
       .eq("id", logRow.id)
-      .eq("business_id", workspace.activeBusiness.id),
+      .eq("business_id", businessId),
     supabase
       .from("whatsapp_report_settings")
       .update({
         last_delivery_status: finalStatus,
         last_delivery_at: nowIso,
-        last_error: sendRes.ok ? null : (sendRes.errorMessage ?? "Delivery failed."),
+        last_error: sendRes.ok ? null : (sendRes.errorMessage ?? failureLabel),
       })
-      .eq("business_id", workspace.activeBusiness.id),
+      .eq("business_id", businessId),
   ]);
 
   revalidatePath("/dashboard/settings/whatsapp");
@@ -264,16 +268,84 @@ export async function sendTestWhatsAppReportAction(
   if (!sendRes.ok) {
     return {
       success: false,
-      error: sendRes.errorMessage ?? "WhatsApp test report delivery failed.",
+      error: sendRes.errorMessage ?? failureLabel,
       data: { logId: logRow.id },
     };
   }
 
   return {
     success: true,
-    message: `Test report confirmed by Meta WhatsApp Cloud API (Message ID: ${sendRes.messageId}).`,
+    message: `${successLabel} (Message ID: ${sendRes.messageId}).`,
     data: { logId: logRow.id, messageId: sendRes.messageId },
   };
+}
+
+export async function sendTestWhatsAppReportAction(
+  recipientOverride?: string
+): Promise<ActionResult<{ logId: string; messageId?: string }>> {
+  const workspace = await getWorkspaceContextOrRedirect();
+
+  if (workspace.activeRole !== "owner" && workspace.activeRole !== "admin") {
+    return {
+      success: false,
+      error: "Only business owners or admins can send a test WhatsApp report.",
+    };
+  }
+
+  return executeLoggedDiagnosticSend({
+    businessId: workspace.activeBusiness.id,
+    recipientOverride,
+    keyPrefix: "test",
+    reportDate: (tz) => getLocalClockInTimezone(new Date(), tz).dateIso,
+    initialPayload: { trigger: "test_report" },
+    successLabel: "Test report confirmed by Meta WhatsApp Cloud API",
+    failureLabel: "WhatsApp test report delivery failed.",
+    buildPayloadAndSend: async (normalizedPhone, tz) => {
+      const report = await generateDailyWhatsAppReportForBusiness({
+        businessId: workspace.activeBusiness.id,
+        businessName: workspace.activeBusiness.name,
+        currency: workspace.activeBusiness.currency,
+        timezone: tz,
+      });
+      const result = await sendWhatsAppTemplateReport({
+        recipientNumber: normalizedPhone,
+        report,
+      });
+      return { payload: report as unknown as Json, result };
+    },
+  });
+}
+
+export async function sendWhatsAppSandboxPingAction(
+  recipientOverride?: string
+): Promise<ActionResult<{ logId: string; messageId?: string }>> {
+  const workspace = await getWorkspaceContextOrRedirect();
+
+  if (workspace.activeRole !== "owner" && workspace.activeRole !== "admin") {
+    return {
+      success: false,
+      error: "Only business owners or admins can send a WhatsApp sandbox ping.",
+    };
+  }
+
+  const sandboxPayload: Json = {
+    mode: "hello_world_sandbox_ping",
+    template: "hello_world",
+  };
+
+  return executeLoggedDiagnosticSend({
+    businessId: workspace.activeBusiness.id,
+    recipientOverride,
+    keyPrefix: "sandbox",
+    reportDate: (tz) => getLocalClockInTimezone(new Date(), tz).dateIso,
+    initialPayload: sandboxPayload,
+    successLabel: "Sandbox ping (hello_world) delivered via Meta WhatsApp Cloud API",
+    failureLabel: "WhatsApp sandbox ping failed.",
+    buildPayloadAndSend: async (normalizedPhone) => ({
+      payload: sandboxPayload,
+      result: await sendWhatsAppSandboxPing(normalizedPhone),
+    }),
+  });
 }
 
 export async function retryWhatsAppReportLogAction(
@@ -337,20 +409,34 @@ export async function retryWhatsAppReportLogAction(
     };
   }
 
-  const report: DailyWhatsAppReportData =
-    await generateDailyWhatsAppReportForBusiness({
-      businessId: workspace.activeBusiness.id,
-      businessName: workspace.activeBusiness.name,
-      currency: workspace.activeBusiness.currency,
-      timezone: logRow.timezone,
-      reportDate: logRow.report_date,
-    });
+  const isSandboxPing =
+    typeof logRow.report_payload === "object" &&
+    logRow.report_payload !== null &&
+    !Array.isArray(logRow.report_payload) &&
+    (logRow.report_payload as Record<string, unknown>).mode ===
+      "hello_world_sandbox_ping";
 
-  const sendRes = await sendWhatsAppTemplateReport({
-    recipientNumber: logRow.recipient_number,
-    report,
-    maxRetries: 1,
-  });
+  let updatedPayload: Json = logRow.report_payload;
+  let sendRes: WhatsAppSendResult;
+
+  if (isSandboxPing) {
+    sendRes = await sendWhatsAppSandboxPing(logRow.recipient_number);
+  } else {
+    const report: DailyWhatsAppReportData =
+      await generateDailyWhatsAppReportForBusiness({
+        businessId: workspace.activeBusiness.id,
+        businessName: workspace.activeBusiness.name,
+        currency: workspace.activeBusiness.currency,
+        timezone: logRow.timezone,
+        reportDate: logRow.report_date,
+      });
+    updatedPayload = report as unknown as Json;
+    sendRes = await sendWhatsAppTemplateReport({
+      recipientNumber: logRow.recipient_number,
+      report,
+      maxRetries: 1,
+    });
+  }
 
   const nextAttempts = logRow.attempt_count + 1;
   const nowIso = new Date().toISOString();
@@ -369,7 +455,7 @@ export async function retryWhatsAppReportLogAction(
           !sendRes.ok && sendRes.retryable && nextAttempts < logRow.max_attempts
             ? computeNextRetryIso(nextAttempts)
             : null,
-        report_payload: report as unknown as Json,
+        report_payload: updatedPayload,
         sent_at: sendRes.ok ? nowIso : null,
       })
       .eq("id", logRow.id)

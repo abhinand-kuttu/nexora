@@ -278,11 +278,12 @@ export function validateBookingAdjustmentInput(input: {
 export function normalizeWhatsAppPhone(raw: string): string | null {
   const cleaned = raw.trim().replace(/[\s()-]/g, "");
   if (!cleaned) return null;
+  if (!cleaned.startsWith("+") && !cleaned.startsWith("00")) {
+    return null;
+  }
   const withPlus = cleaned.startsWith("00")
     ? `+${cleaned.slice(2)}`
-    : cleaned.startsWith("+")
-      ? cleaned
-      : `+${cleaned}`;
+    : cleaned;
 
   if (!/^\+[1-9]\d{7,14}$/.test(withPlus)) {
     return null;

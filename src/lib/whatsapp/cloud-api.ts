@@ -87,7 +87,7 @@ export async function testWhatsAppCloudConnection(): Promise<{
     cfg.apiVersion
   )}/${encodeURIComponent(
     cfg.phoneNumberId
-  )}?fields=display_phone_number,verified_name,quality_rating`;
+  )}?fields=display_phone_number,verified_name,quality_rating,health_status`;
 
   try {
     const response = await fetch(endpoint, {
@@ -102,6 +102,17 @@ export async function testWhatsAppCloudConnection(): Promise<{
       display_phone_number?: string;
       verified_name?: string;
       quality_rating?: string;
+      health_status?: {
+        can_send_message?: string;
+        entities?: Array<{
+          entity_type?: string;
+          can_send_message?: string;
+          errors?: Array<{
+            error_code?: number;
+            error_description?: string;
+          }>;
+        }>;
+      };
       error?: { code?: number; message?: string };
     };
 
@@ -113,6 +124,32 @@ export async function testWhatsAppCloudConnection(): Promise<{
           `Meta Graph API rejected connection check (HTTP ${response.status}).`,
         data: {
           configured: true,
+          templateName: cfg.templateName,
+        },
+      };
+    }
+
+    if (json.health_status?.can_send_message === "BLOCKED") {
+      const blockingReasons = (json.health_status.entities ?? [])
+        .filter((e) => e.can_send_message === "BLOCKED")
+        .flatMap((e) =>
+          (e.errors ?? []).map((err) =>
+            err.error_code
+              ? `[#${err.error_code}] ${err.error_description ?? "Blocked"}`
+              : (err.error_description ?? "Blocked")
+          )
+        );
+
+      return {
+        success: false,
+        error: `Token works for ${json.display_phone_number ?? cfg.phoneNumberId}, but Meta has BLOCKED outbound messaging on this account: ${
+          blockingReasons.join(" | ") || "Business account locked / incomplete."
+        }`,
+        data: {
+          configured: true,
+          displayPhoneNumber: json.display_phone_number,
+          verifiedName: json.verified_name,
+          qualityRating: json.quality_rating,
           templateName: cfg.templateName,
         },
       };
@@ -144,13 +181,17 @@ export async function testWhatsAppCloudConnection(): Promise<{
   }
 }
 
-export async function sendWhatsAppTemplateReport({
+async function dispatchMetaTemplate({
   recipientNumber,
-  report,
+  templateName,
+  templateLanguage,
+  bodyParameters,
   maxRetries = 2,
 }: {
   recipientNumber: string;
-  report: DailyWhatsAppReportData;
+  templateName: string;
+  templateLanguage: string;
+  bodyParameters: string[];
   maxRetries?: number;
 }): Promise<WhatsAppSendResult> {
   const recipientDigits = toMetaRecipientDigits(recipientNumber);
@@ -180,26 +221,25 @@ export async function sendWhatsAppTemplateReport({
     cfg.apiVersion
   )}/${encodeURIComponent(cfg.phoneNumberId)}/messages`;
 
-  const parameters = buildWhatsAppTemplateParameters(report).map((text) => ({
-    type: "text",
-    text,
-  }));
+  const templatePayload: Record<string, unknown> = {
+    name: templateName,
+    language: { code: templateLanguage },
+  };
+  if (bodyParameters.length > 0) {
+    templatePayload.components = [
+      {
+        type: "body",
+        parameters: bodyParameters.map((text) => ({ type: "text", text })),
+      },
+    ];
+  }
 
   const payload = {
     messaging_product: "whatsapp",
     recipient_type: "individual",
     to: recipientDigits,
     type: "template",
-    template: {
-      name: cfg.templateName,
-      language: { code: cfg.templateLanguage },
-      components: [
-        {
-          type: "body",
-          parameters,
-        },
-      ],
-    },
+    template: templatePayload,
   };
 
   let attempt = 0;
@@ -242,9 +282,13 @@ export async function sendWhatsAppTemplateReport({
       lastErrorCode = String(
         json.error?.error_subcode ?? json.error?.code ?? `HTTP_${response.status}`
       );
-      lastErrorMessage =
+      const rawMetaMessage =
         json.error?.message ||
         `Meta WhatsApp API returned HTTP ${response.status} without a message ID.`;
+      lastErrorMessage =
+        lastErrorCode === "132001" || json.error?.code === 132001
+          ? `Meta error (#132001): Template "${templateName}" (${templateLanguage}) is not approved yet in Meta WhatsApp Manager (currently Pending review or awaiting Meta Business Verification).`
+          : rawMetaMessage;
       retryable = isRetryableMetaFailure(response.status, json.error?.code);
 
       if (!retryable || attempt > maxRetries) {
@@ -285,4 +329,35 @@ export async function sendWhatsAppTemplateReport({
     retryable,
     attempts: attempt,
   };
+}
+
+export async function sendWhatsAppTemplateReport({
+  recipientNumber,
+  report,
+  maxRetries = 2,
+}: {
+  recipientNumber: string;
+  report: DailyWhatsAppReportData;
+  maxRetries?: number;
+}): Promise<WhatsAppSendResult> {
+  const cfg = getWhatsAppProviderConfig();
+  return dispatchMetaTemplate({
+    recipientNumber,
+    templateName: cfg.templateName,
+    templateLanguage: cfg.templateLanguage,
+    bodyParameters: buildWhatsAppTemplateParameters(report),
+    maxRetries,
+  });
+}
+
+export async function sendWhatsAppSandboxPing(
+  recipientNumber: string
+): Promise<WhatsAppSendResult> {
+  return dispatchMetaTemplate({
+    recipientNumber,
+    templateName: "hello_world",
+    templateLanguage: "en_US",
+    bodyParameters: [],
+    maxRetries: 1,
+  });
 }

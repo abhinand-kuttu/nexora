@@ -110,11 +110,8 @@ function parseTimeToMinutes(hhmm: string): number | null {
 function normalizePhoneDigits(raw: string): string | null {
   const cleaned = raw.trim().replace(/[\s()-]/g, "");
   if (!cleaned) return null;
-  const withPlus = cleaned.startsWith("00")
-    ? `+${cleaned.slice(2)}`
-    : cleaned.startsWith("+")
-      ? cleaned
-      : `+${cleaned}`;
+  if (!cleaned.startsWith("+") && !cleaned.startsWith("00")) return null;
+  const withPlus = cleaned.startsWith("00") ? `+${cleaned.slice(2)}` : cleaned;
   if (!/^\+[1-9]\d{7,14}$/.test(withPlus)) return null;
   return withPlus.slice(1);
 }

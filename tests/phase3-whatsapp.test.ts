@@ -34,9 +34,10 @@ function walkFiles(dir: string): string[] {
 }
 
 describe("Phase 3 WhatsApp Settings & Consent Validation", () => {
-  it("normalizes E.164 WhatsApp numbers and rejects malformed numbers", () => {
+  it("normalizes E.164 WhatsApp numbers and rejects malformed or prefixless numbers", () => {
     assert.equal(normalizeWhatsAppPhone("+91 98765 43210"), "+919876543210");
     assert.equal(normalizeWhatsAppPhone("001 (555) 234-5678"), "+15552345678");
+    assert.equal(normalizeWhatsAppPhone("6282311313"), null);
     assert.equal(normalizeWhatsAppPhone("12345"), null);
     assert.equal(normalizeWhatsAppPhone("not-a-phone"), null);
   });

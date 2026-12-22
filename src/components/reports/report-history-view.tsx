@@ -15,7 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { retryWhatsAppReportLogAction } from "@/lib/actions/whatsapp";
-import { formatShortDate } from "@/lib/format";
+import { formatDateTimeInTimezone, formatShortDate } from "@/lib/format";
 import type {
   BusinessMemberRole,
   WhatsAppReportLogRow,
@@ -328,8 +328,8 @@ export function ReportHistoryView({
                         </span>
                         <span className="text-[11px] text-slate-500">
                           {log.sent_at
-                            ? `Sent ${new Date(log.sent_at).toLocaleString()}`
-                            : `Logged ${new Date(log.created_at).toLocaleString()}`}
+                            ? `Sent ${formatDateTimeInTimezone(log.sent_at, log.timezone)}`
+                            : `Logged ${formatDateTimeInTimezone(log.created_at, log.timezone)}`}
                         </span>
                       </td>
 
