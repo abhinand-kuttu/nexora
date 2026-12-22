@@ -6,7 +6,7 @@ import { CardSkeleton } from "@/components/ui/skeleton";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
 import { getWhatsAppProviderConfig } from "@/lib/whatsapp/cloud-api";
 import {
-  generateDailyWhatsAppReportForBusiness,
+  generateWeeklyWhatsAppReportForBusiness,
   getWhatsAppSettingsForBusiness,
 } from "@/lib/whatsapp/report-service";
 
@@ -24,7 +24,7 @@ async function WhatsAppSettingsContent() {
   ]);
 
   const effectiveTimezone = settings?.timezone ?? "Asia/Kolkata";
-  const previewReport = await generateDailyWhatsAppReportForBusiness({
+  const previewReport = await generateWeeklyWhatsAppReportForBusiness({
     businessId: workspace.activeBusiness.id,
     businessName: workspace.activeBusiness.name,
     currency: workspace.activeBusiness.currency,

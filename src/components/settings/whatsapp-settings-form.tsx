@@ -22,7 +22,7 @@ import {
   sendWhatsAppSandboxPingAction,
   testWhatsAppConnectionAction,
 } from "@/lib/actions/whatsapp";
-import { TIMEZONE_OPTIONS } from "@/lib/constants/options";
+import { TIMEZONE_OPTIONS, WEEKDAY_OPTIONS } from "@/lib/constants/options";
 import { formatDateTimeInTimezone } from "@/lib/format";
 import { formatDailyReportPreviewMessage } from "@/lib/whatsapp/report-format";
 import type {
@@ -94,6 +94,9 @@ export function WhatsAppSettingsForm({
   const [enabled, setEnabled] = useState(settings?.enabled ?? false);
   const [recipientNumber, setRecipientNumber] = useState(
     settings?.recipient_number || business.phone || ""
+  );
+  const [deliveryDayOfWeek, setDeliveryDayOfWeek] = useState<number>(
+    settings?.delivery_day_of_week ?? 0
   );
   const [deliveryTime, setDeliveryTime] = useState(
     settings?.delivery_time ?? "21:00"
@@ -231,9 +234,10 @@ export function WhatsAppSettingsForm({
                   <MessageSquare className="h-4 w-4" />
                 </span>
                 <div>
-                  <CardTitle>Daily WhatsApp Report Automation</CardTitle>
+                  <CardTitle>Weekly WhatsApp Owner Report</CardTitle>
                   <CardDescription>
-                    Official Meta WhatsApp Business Cloud API scheduled summaries
+                    Automated weekly 7-day summary delivered to the owner via Meta
+                    WhatsApp Business Cloud API
                   </CardDescription>
                 </div>
               </div>
@@ -252,11 +256,11 @@ export function WhatsAppSettingsForm({
               >
                 <div className="space-y-0.5">
                   <p className="text-sm font-medium text-slate-100">
-                    Enable Daily WhatsApp Reports
+                    Enable Weekly WhatsApp Reports
                   </p>
                   <p className="text-xs leading-relaxed text-slate-400">
-                    Automatically deliver once per local calendar day via Supabase
-                    Cron even when your laptop or browser is closed.
+                    Automatically deliver once per week (7-day owner summary) via
+                    Supabase Cron even when your laptop or browser is closed.
                   </p>
                 </div>
                 <input
@@ -280,6 +284,20 @@ export function WhatsAppSettingsForm({
                 leftIcon={<Phone className="h-4 w-4" />}
                 hint="Include country code (e.g. +91 for India, +1 for US). Validated before dispatch."
                 error={saveState?.fieldErrors?.recipientNumber?.[0]}
+              />
+
+              <Select
+                label="Weekly Delivery Day"
+                name="deliveryDayOfWeek"
+                value={String(deliveryDayOfWeek)}
+                onChange={(e) => setDeliveryDayOfWeek(Number(e.target.value))}
+                disabled={!canEdit || migrationPending}
+                options={WEEKDAY_OPTIONS.map((day) => ({
+                  value: String(day.value),
+                  label: `Every ${day.label}`,
+                }))}
+                hint="Covers the 7-day period ending on the selected delivery day (defaults to Sunday)."
+                error={saveState?.fieldErrors?.deliveryDayOfWeek?.[0]}
               />
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -355,8 +373,8 @@ export function WhatsAppSettingsForm({
                       Explicit Owner Consent Required
                     </span>
                     <p className="text-slate-400 leading-relaxed">
-                      I authorize Nexora to send automated daily business summary
-                      messages to the WhatsApp number above via Meta&apos;s
+                      I authorize Nexora to send automated weekly owner business
+                      summary messages to the WhatsApp number above via Meta&apos;s
                       official WhatsApp Business Cloud API.
                     </p>
                     {settings?.consent_granted && settings.consent_granted_at && (
@@ -518,7 +536,7 @@ export function WhatsAppSettingsForm({
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <CardTitle>Today&apos;s Live Report Preview</CardTitle>
+                  <CardTitle>Weekly Report Preview (Last 7 Days)</CardTitle>
                   <CardDescription>
                     Calculated directly from collected payments &amp; bookings
                   </CardDescription>

@@ -127,6 +127,8 @@ export interface DailyWhatsAppReportData {
   currency: string;
   timezone: string;
   reportDate: string;
+  periodStart?: string;
+  frequency?: "weekly" | "daily";
   totalBookings: number;
   completedBookings: number;
   newCustomers: number;

@@ -309,6 +309,7 @@ export function isValidTimezone(timezone: string): boolean {
 export interface WhatsAppSettingsInput {
   enabled: boolean;
   recipientNumber: string;
+  deliveryDayOfWeek?: number;
   deliveryTime: string;
   timezone: string;
   consentGranted: boolean;
@@ -329,8 +330,17 @@ export function validateWhatsAppSettingsInput(
 
   if (input.enabled && !trimmedPhone) {
     errors.recipientNumber = [
-      "Owner WhatsApp number is required when daily reports are enabled.",
+      "Owner WhatsApp number is required when weekly reports are enabled.",
     ];
+  }
+
+  if (
+    input.deliveryDayOfWeek !== undefined &&
+    (!Number.isInteger(input.deliveryDayOfWeek) ||
+      input.deliveryDayOfWeek < 0 ||
+      input.deliveryDayOfWeek > 6)
+  ) {
+    errors.deliveryDayOfWeek = ["Select a valid delivery day (Sunday–Saturday)."];
   }
 
   if (!isValidTime24h(input.deliveryTime)) {
@@ -343,7 +353,7 @@ export function validateWhatsAppSettingsInput(
 
   if (input.enabled && !input.consentGranted) {
     errors.consentGranted = [
-      "Explicit owner consent is required before enabling automated WhatsApp daily reports.",
+      "Explicit owner consent is required before enabling automated WhatsApp weekly reports.",
     ];
   }
 

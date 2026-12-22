@@ -1,6 +1,10 @@
 import { roundMoney } from "../analytics";
 import { formatCurrency, formatShortDate, toDateIsoInTimezone } from "../format";
-import type { BookingStatus, PaymentMethod } from "../../types/database";
+import type {
+  BookingStatus,
+  PaymentMethod,
+  WhatsAppReportFrequency,
+} from "../../types/database";
 import type { DailyWhatsAppReportData } from "../../types/nexora";
 
 export interface ReportBookingRecord {
@@ -27,10 +31,21 @@ export interface LocalClockParts {
   dateIso: string; // YYYY-MM-DD in target timezone
   timeHHMM: string; // HH:MM (24-hour) in target timezone
   minutesOfDay: number;
+  dayOfWeek: number; // 0 = Sunday .. 6 = Saturday
 }
 
+const WEEKDAY_INDEX: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
 /**
- * Resolves exact local calendar date and 24-hour clock in an IANA timezone.
+ * Resolves exact local calendar date, weekday, and 24-hour clock in an IANA timezone.
  * Using Intl.DateTimeFormat ensures daylight-saving shifts (DST) are handled automatically.
  */
 export function getLocalClockInTimezone(
@@ -45,6 +60,7 @@ export function getLocalClockInTimezone(
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    weekday: "short",
     hourCycle: "h23",
   });
 
@@ -58,14 +74,18 @@ export function getLocalClockInTimezone(
   let hour = Number(getPart("hour"));
   if (hour === 24) hour = 0;
   const minute = Number(getPart("minute"));
+  const weekdayShort = getPart("weekday");
+  const dateIso = `${year}-${month}-${day}`;
+  const fallbackDay = new Date(`${dateIso}T12:00:00Z`).getUTCDay();
 
   const hh = String(hour).padStart(2, "0");
   const mm = String(minute).padStart(2, "0");
 
   return {
-    dateIso: `${year}-${month}-${day}`,
+    dateIso,
     timeHHMM: `${hh}:${mm}`,
     minutesOfDay: hour * 60 + minute,
+    dayOfWeek: WEEKDAY_INDEX[weekdayShort] ?? fallbackDay,
   };
 }
 
@@ -76,9 +96,25 @@ export function parseTimeToMinutes(timeHHMM: string): number | null {
 }
 
 /**
+ * Returns the inclusive 7-day window [periodStart .. periodEnd] ending on `endDateIso`.
+ */
+export function getWeeklyDateRange(endDateIso: string): {
+  periodStart: string;
+  periodEnd: string;
+} {
+  const endUtc = new Date(`${endDateIso}T00:00:00Z`);
+  if (Number.isNaN(endUtc.getTime())) {
+    return { periodStart: endDateIso, periodEnd: endDateIso };
+  }
+  const startUtc = new Date(endUtc.getTime() - 6 * 86_400_000);
+  return {
+    periodStart: startUtc.toISOString().slice(0, 10),
+    periodEnd: endDateIso,
+  };
+}
+
+/**
  * Determines whether a scheduled daily report is currently due in the business's local timezone.
- * Allows same-day delivery at or after the configured delivery_time so transient cron delays
- * are still picked up cleanly without crossing into the next calendar day.
  */
 export function isDailyReportDueNow(
   now: Date,
@@ -96,11 +132,34 @@ export function isDailyReportDueNow(
   };
 }
 
+/**
+ * Determines whether a scheduled weekly owner report is due on the configured day of week & local time.
+ */
+export function isWeeklyReportDueNow(
+  now: Date,
+  timezone: string,
+  deliveryDayOfWeek: number,
+  deliveryTimeHHMM: string
+): { due: boolean; localClock: LocalClockParts } {
+  const localClock = getLocalClockInTimezone(now, timezone);
+  const targetMinutes = parseTimeToMinutes(deliveryTimeHHMM);
+  if (targetMinutes === null) {
+    return { due: false, localClock };
+  }
+  return {
+    due:
+      localClock.dayOfWeek === deliveryDayOfWeek &&
+      localClock.minutesOfDay >= targetMinutes,
+    localClock,
+  };
+}
+
 export function buildScheduledReportIdempotencyKey(
   businessId: string,
-  reportDateIso: string
+  reportDateIso: string,
+  frequency: WhatsAppReportFrequency = "daily"
 ): string {
-  return `daily:${businessId}:${reportDateIso}`;
+  return `${frequency}:${businessId}:${reportDateIso}`;
 }
 
 export function calculateDailyWhatsAppReport({
@@ -109,6 +168,8 @@ export function calculateDailyWhatsAppReport({
   currency,
   timezone,
   reportDate,
+  periodStart,
+  frequency,
   bookings,
   customers,
   payments,
@@ -118,10 +179,19 @@ export function calculateDailyWhatsAppReport({
   currency: string;
   timezone: string;
   reportDate: string;
+  periodStart?: string;
+  frequency?: WhatsAppReportFrequency;
   bookings: ReportBookingRecord[];
   customers: ReportCustomerRecord[];
   payments: ReportPaymentRecord[];
 }): DailyWhatsAppReportData {
+  const effectiveStart = periodStart ?? reportDate;
+  const effectiveFrequency =
+    frequency ?? (effectiveStart !== reportDate ? "weekly" : "daily");
+
+  const inRange = (dateIso: string) =>
+    Boolean(dateIso) && dateIso >= effectiveStart && dateIso <= reportDate;
+
   let totalBookings = 0;
   let completedBookings = 0;
   let totalOutstandingPayments = 0;
@@ -131,7 +201,7 @@ export function calculateDailyWhatsAppReport({
       continue;
     }
 
-    if (booking.booking_date === reportDate) {
+    if (inRange(booking.booking_date)) {
       totalBookings += 1;
       if (booking.status === "completed") {
         completedBookings += 1;
@@ -148,13 +218,13 @@ export function calculateDailyWhatsAppReport({
 
   let newCustomers = 0;
   for (const customer of customers) {
-    if (toDateIsoInTimezone(customer.created_at, timezone) === reportDate) {
+    if (inRange(toDateIsoInTimezone(customer.created_at, timezone))) {
       newCustomers += 1;
     }
   }
 
   // IMPORTANT: Revenue collected reflects ONLY successful payment transactions
-  // recorded on `reportDate` in the business's timezone — never unpaid booking totals.
+  // recorded within [effectiveStart .. reportDate] in the business's timezone.
   let totalRevenueCollected = 0;
   let transactionCount = 0;
   const paymentMethodBreakdown: Record<PaymentMethod, number> = {
@@ -165,7 +235,7 @@ export function calculateDailyWhatsAppReport({
   };
 
   for (const payment of payments) {
-    if (toDateIsoInTimezone(payment.payment_date, timezone) !== reportDate) {
+    if (!inRange(toDateIsoInTimezone(payment.payment_date, timezone))) {
       continue;
     }
     const amt = Number(payment.amount) || 0;
@@ -182,6 +252,8 @@ export function calculateDailyWhatsAppReport({
     currency,
     timezone,
     reportDate,
+    periodStart: effectiveStart,
+    frequency: effectiveFrequency,
     totalBookings,
     completedBookings,
     newCustomers,
@@ -190,6 +262,24 @@ export function calculateDailyWhatsAppReport({
     transactionCount,
     paymentMethodBreakdown,
   };
+}
+
+export function calculateWeeklyWhatsAppReport(args: {
+  businessId: string;
+  businessName: string;
+  currency: string;
+  timezone: string;
+  reportDate: string;
+  bookings: ReportBookingRecord[];
+  customers: ReportCustomerRecord[];
+  payments: ReportPaymentRecord[];
+}): DailyWhatsAppReportData {
+  const { periodStart } = getWeeklyDateRange(args.reportDate);
+  return calculateDailyWhatsAppReport({
+    ...args,
+    periodStart,
+    frequency: "weekly",
+  });
 }
 
 export function formatPaymentBreakdownSummary(
@@ -204,6 +294,13 @@ export function formatPaymentBreakdownSummary(
   ].join(" | ");
 }
 
+export function formatReportPeriodLabel(report: DailyWhatsAppReportData): string {
+  if (report.periodStart && report.periodStart !== report.reportDate) {
+    return `${formatShortDate(report.periodStart)} – ${formatShortDate(report.reportDate)}`;
+  }
+  return formatShortDate(report.reportDate);
+}
+
 /**
  * Returns the 9 positional template parameters expected by the approved
  * Meta WhatsApp template (e.g. `nexora_daily_business_report`).
@@ -213,7 +310,7 @@ export function buildWhatsAppTemplateParameters(
 ): string[] {
   return [
     report.businessName,
-    formatShortDate(report.reportDate),
+    formatReportPeriodLabel(report),
     String(report.totalBookings),
     String(report.completedBookings),
     String(report.newCustomers),
@@ -228,9 +325,19 @@ export function formatDailyReportPreviewMessage(
   report: DailyWhatsAppReportData
 ): string {
   const c = report.currency;
+  const isWeekly =
+    report.frequency === "weekly" ||
+    (Boolean(report.periodStart) && report.periodStart !== report.reportDate);
+  const heading = isWeekly
+    ? `Nexora Weekly Owner Report — ${report.businessName}`
+    : `Nexora Daily Business Report — ${report.businessName}`;
+  const dateLine = isWeekly
+    ? `Period (7 days): ${formatReportPeriodLabel(report)} (${report.timezone})`
+    : `Date: ${formatShortDate(report.reportDate)} (${report.timezone})`;
+
   return [
-    `Nexora Daily Business Report — ${report.businessName}`,
-    `Date: ${formatShortDate(report.reportDate)} (${report.timezone})`,
+    heading,
+    dateLine,
     `Bookings: ${report.totalBookings} total | ${report.completedBookings} completed`,
     `New Customers: ${report.newCustomers}`,
     `Revenue Collected: ${formatCurrency(report.totalRevenueCollected, c)} (${report.transactionCount} txn)`,

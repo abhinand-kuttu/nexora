@@ -23,6 +23,8 @@ interface DailyReportPayload {
   currency: string;
   timezone: string;
   reportDate: string;
+  periodStart: string;
+  frequency: "weekly" | "daily";
   totalBookings: number;
   completedBookings: number;
   newCustomers: number;
@@ -76,6 +78,16 @@ function toDateIsoInTimezone(isoTimestamp: string, timezone = "Asia/Kolkata"): s
   }
 }
 
+const WEEKDAY_INDEX: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
 function getLocalClockInTimezone(now: Date, timezone: string) {
   const safeTz = timezone || "Asia/Kolkata";
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -85,6 +97,7 @@ function getLocalClockInTimezone(now: Date, timezone: string) {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    weekday: "short",
     hourCycle: "h23",
   });
 
@@ -93,12 +106,22 @@ function getLocalClockInTimezone(now: Date, timezone: string) {
   let hour = Number(getPart("hour"));
   if (hour === 24) hour = 0;
   const minute = Number(getPart("minute"));
+  const dateIso = `${getPart("year")}-${getPart("month")}-${getPart("day")}`;
+  const weekdayShort = getPart("weekday");
+  const fallbackDay = new Date(`${dateIso}T12:00:00Z`).getUTCDay();
 
   return {
-    dateIso: `${getPart("year")}-${getPart("month")}-${getPart("day")}`,
+    dateIso,
     timeHHMM: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
     minutesOfDay: hour * 60 + minute,
+    dayOfWeek: WEEKDAY_INDEX[weekdayShort] ?? fallbackDay,
   };
+}
+
+function getWeeklyStartIso(endDateIso: string): string {
+  const endUtc = new Date(`${endDateIso}T00:00:00Z`);
+  if (Number.isNaN(endUtc.getTime())) return endDateIso;
+  return new Date(endUtc.getTime() - 6 * 86_400_000).toISOString().slice(0, 10);
 }
 
 function parseTimeToMinutes(hhmm: string): number | null {
@@ -130,8 +153,11 @@ async function generateReportData(
   supabase: ReturnType<typeof createClient>,
   business: { id: string; name: string; currency: string },
   timezone: string,
-  reportDate: string
+  reportDate: string,
+  periodStart: string,
+  frequency: "weekly" | "daily"
 ): Promise<DailyReportPayload> {
+  const inRange = (d: string) => Boolean(d) && d >= periodStart && d <= reportDate;
   const [bookingsRes, customersRes, paymentsRes] = await Promise.all([
     supabase
       .from("bookings")
@@ -157,7 +183,7 @@ async function generateReportData(
 
   for (const b of bookingsRes.data ?? []) {
     if (b.status === "cancelled") continue;
-    if (b.booking_date === reportDate) {
+    if (inRange(b.booking_date)) {
       totalBookings += 1;
       if (b.status === "completed") completedBookings += 1;
     }
@@ -169,7 +195,7 @@ async function generateReportData(
 
   let newCustomers = 0;
   for (const c of customersRes.data ?? []) {
-    if (toDateIsoInTimezone(c.created_at, timezone) === reportDate) {
+    if (inRange(toDateIsoInTimezone(c.created_at, timezone))) {
       newCustomers += 1;
     }
   }
@@ -184,7 +210,7 @@ async function generateReportData(
   };
 
   for (const p of paymentsRes.data ?? []) {
-    if (toDateIsoInTimezone(p.payment_date, timezone) !== reportDate) continue;
+    if (!inRange(toDateIsoInTimezone(p.payment_date, timezone))) continue;
     const amt = Number(p.amount) || 0;
     totalRevenueCollected = roundMoney(totalRevenueCollected + amt);
     transactionCount += 1;
@@ -198,6 +224,8 @@ async function generateReportData(
     currency: business.currency || "USD",
     timezone,
     reportDate,
+    periodStart,
+    frequency,
     totalBookings,
     completedBookings,
     newCustomers,
@@ -255,9 +283,14 @@ async function sendMetaTemplateReport(
     `Other ${formatCurrency(report.paymentMethodBreakdown.other, report.currency)}`,
   ].join(" | ");
 
+  const periodLabel =
+    report.periodStart && report.periodStart !== report.reportDate
+      ? `${formatShortDate(report.periodStart)} – ${formatShortDate(report.reportDate)}`
+      : formatShortDate(report.reportDate);
+
   const parameters = [
     report.businessName,
-    formatShortDate(report.reportDate),
+    periodLabel,
     String(report.totalBookings),
     String(report.completedBookings),
     String(report.newCustomers),
@@ -362,11 +395,11 @@ Deno.serve(async (req: Request) => {
     failed: 0,
   };
 
-  // 1. Evaluate due scheduled reports per business timezone
+  // 1. Evaluate due scheduled reports per business timezone & weekly schedule
   const { data: settingsRows, error: settingsErr } = await supabase
     .from("whatsapp_report_settings")
     .select(
-      "id, business_id, enabled, recipient_number, delivery_time, timezone, consent_granted, businesses(id, name, currency, status)"
+      "id, business_id, enabled, recipient_number, report_frequency, delivery_day_of_week, delivery_time, timezone, consent_granted, businesses(id, name, currency, status)"
     )
     .eq("enabled", true)
     .eq("consent_granted", true);
@@ -388,19 +421,34 @@ Deno.serve(async (req: Request) => {
     const tz = setting.timezone || "Asia/Kolkata";
     const localClock = getLocalClockInTimezone(now, tz);
     const targetMinutes = parseTimeToMinutes(setting.delivery_time);
+    const frequency: "weekly" | "daily" =
+      setting.report_frequency === "daily" ? "daily" : "weekly";
+    const targetDay =
+      typeof setting.delivery_day_of_week === "number"
+        ? setting.delivery_day_of_week
+        : 0;
 
-    if (targetMinutes === null || localClock.minutesOfDay < targetMinutes) {
+    if (
+      targetMinutes === null ||
+      localClock.minutesOfDay < targetMinutes ||
+      (frequency === "weekly" && localClock.dayOfWeek !== targetDay)
+    ) {
       summary.skippedNotDue += 1;
       continue;
     }
 
-    const idempotencyKey = `daily:${biz.id}:${localClock.dateIso}`;
+    const periodStart =
+      frequency === "weekly"
+        ? getWeeklyStartIso(localClock.dateIso)
+        : localClock.dateIso;
+    const idempotencyKey = `${frequency}:${biz.id}:${localClock.dateIso}`;
 
-    // Atomic idempotent claim: unique index prevents duplicate daily sends
+    // Atomic idempotent claim: unique index prevents duplicate scheduled sends
     const { data: claimedLog, error: claimErr } = await supabase
       .from("whatsapp_report_logs")
       .insert({
         business_id: biz.id,
+        report_period_start: periodStart,
         report_date: localClock.dateIso,
         scheduled_for: now.toISOString(),
         recipient_number: setting.recipient_number,
@@ -425,7 +473,14 @@ Deno.serve(async (req: Request) => {
     }
 
     try {
-      const report = await generateReportData(supabase, biz, tz, localClock.dateIso);
+      const report = await generateReportData(
+        supabase,
+        biz,
+        tz,
+        localClock.dateIso,
+        periodStart,
+        frequency
+      );
       const sendRes = await sendMetaTemplateReport(setting.recipient_number, report);
       const finishedIso = new Date().toISOString();
       const status = sendRes.ok ? "sent" : "failed";
@@ -490,7 +545,7 @@ Deno.serve(async (req: Request) => {
   const { data: dueRetries } = await supabase
     .from("whatsapp_report_logs")
     .select(
-      "id, business_id, report_date, recipient_number, timezone, attempt_count, max_attempts, businesses(id, name, currency, status)"
+      "id, business_id, report_period_start, report_date, recipient_number, timezone, attempt_count, max_attempts, businesses(id, name, currency, status)"
     )
     .eq("status", "failed")
     .not("next_retry_at", "is", null)
@@ -518,11 +573,17 @@ Deno.serve(async (req: Request) => {
 
     const nextAttempts = log.attempt_count + 1;
     try {
+      const retryPeriodStart =
+        log.report_period_start || getWeeklyStartIso(log.report_date);
+      const retryFrequency: "weekly" | "daily" =
+        retryPeriodStart !== log.report_date ? "weekly" : "daily";
       const report = await generateReportData(
         supabase,
         biz,
         log.timezone || "Asia/Kolkata",
-        log.report_date
+        log.report_date,
+        retryPeriodStart,
+        retryFrequency
       );
       const sendRes = await sendMetaTemplateReport(log.recipient_number, report);
       const finishedIso = new Date().toISOString();

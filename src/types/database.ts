@@ -29,6 +29,7 @@ export type PaymentStatus = "paid" | "partially_paid" | "unpaid";
 export type WhatsAppDeliveryStatus = "never" | "pending" | "sent" | "failed";
 export type WhatsAppReportLogStatus = "pending" | "sent" | "failed";
 export type WhatsAppReportTriggerType = "scheduled" | "test" | "retry";
+export type WhatsAppReportFrequency = "weekly" | "daily";
 
 export interface Database {
   public: {
@@ -562,6 +563,8 @@ export interface Database {
           business_id: string;
           enabled: boolean;
           recipient_number: string;
+          report_frequency?: WhatsAppReportFrequency;
+          delivery_day_of_week?: number;
           delivery_time: string;
           timezone: string;
           consent_granted: boolean;
@@ -579,6 +582,8 @@ export interface Database {
           business_id: string;
           enabled?: boolean;
           recipient_number?: string;
+          report_frequency?: WhatsAppReportFrequency;
+          delivery_day_of_week?: number;
           delivery_time?: string;
           timezone?: string;
           consent_granted?: boolean;
@@ -596,6 +601,8 @@ export interface Database {
           business_id?: string;
           enabled?: boolean;
           recipient_number?: string;
+          report_frequency?: WhatsAppReportFrequency;
+          delivery_day_of_week?: number;
           delivery_time?: string;
           timezone?: string;
           consent_granted?: boolean;
@@ -622,6 +629,7 @@ export interface Database {
         Row: {
           id: string;
           business_id: string;
+          report_period_start?: string | null;
           report_date: string;
           scheduled_for: string | null;
           recipient_number: string;
@@ -644,6 +652,7 @@ export interface Database {
         Insert: {
           id?: string;
           business_id: string;
+          report_period_start?: string | null;
           report_date: string;
           scheduled_for?: string | null;
           recipient_number: string;
@@ -666,6 +675,7 @@ export interface Database {
         Update: {
           id?: string;
           business_id?: string;
+          report_period_start?: string | null;
           report_date?: string;
           scheduled_for?: string | null;
           recipient_number?: string;

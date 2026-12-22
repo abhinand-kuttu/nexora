@@ -11,8 +11,12 @@ import {
 import {
   computeNextRetryIso,
   getLocalClockInTimezone,
+  getWeeklyDateRange,
 } from "@/lib/whatsapp/report-format";
-import { generateDailyWhatsAppReportForBusiness } from "@/lib/whatsapp/report-service";
+import {
+  generateDailyWhatsAppReportForBusiness,
+  generateWeeklyWhatsAppReportForBusiness,
+} from "@/lib/whatsapp/report-service";
 import {
   sendWhatsAppSandboxPing,
   sendWhatsAppTemplateReport,
@@ -49,6 +53,9 @@ export async function saveWhatsAppSettingsAction(
 
   const enabled = formData.get("enabled") === "on";
   const recipientNumberRaw = String(formData.get("recipientNumber") ?? "").trim();
+  const deliveryDayOfWeek = Number(
+    formData.get("deliveryDayOfWeek") ?? 0
+  );
   const deliveryTime =
     String(formData.get("deliveryTime") ?? "21:00").trim() || "21:00";
   const timezone =
@@ -58,6 +65,7 @@ export async function saveWhatsAppSettingsAction(
   const fieldErrors = validateWhatsAppSettingsInput({
     enabled,
     recipientNumber: recipientNumberRaw,
+    deliveryDayOfWeek,
     deliveryTime,
     timezone,
     consentGranted,
@@ -94,11 +102,13 @@ export async function saveWhatsAppSettingsAction(
         : workspace.user.id)
     : null;
 
-  const { error } = await supabase.from("whatsapp_report_settings").upsert(
+  let { error } = await supabase.from("whatsapp_report_settings").upsert(
     {
       business_id: businessId,
       enabled,
       recipient_number: normalizedPhone,
+      report_frequency: "weekly",
+      delivery_day_of_week: deliveryDayOfWeek,
       delivery_time: deliveryTime,
       timezone,
       consent_granted: consentGranted,
@@ -108,6 +118,27 @@ export async function saveWhatsAppSettingsAction(
     },
     { onConflict: "business_id" }
   );
+
+  if (
+    error &&
+    (error.code === "PGRST204" || error.message?.includes("schema cache"))
+  ) {
+    const fallback = await supabase.from("whatsapp_report_settings").upsert(
+      {
+        business_id: businessId,
+        enabled,
+        recipient_number: normalizedPhone,
+        delivery_time: deliveryTime,
+        timezone,
+        consent_granted: consentGranted,
+        consent_granted_at: consentTimestamp,
+        consent_granted_by: consentUserId,
+        updated_by: workspace.user.id,
+      },
+      { onConflict: "business_id" }
+    );
+    error = fallback.error;
+  }
 
   if (error) {
     return {
@@ -122,11 +153,22 @@ export async function saveWhatsAppSettingsAction(
   revalidatePath("/dashboard/settings/whatsapp");
   revalidatePath("/dashboard/reports/history");
 
+  const dayNames = [
+    "Sundays",
+    "Mondays",
+    "Tuesdays",
+    "Wednesdays",
+    "Thursdays",
+    "Fridays",
+    "Saturdays",
+  ];
+  const dayLabel = dayNames[deliveryDayOfWeek] ?? "Sundays";
+
   return {
     success: true,
     message: enabled
-      ? `WhatsApp daily reports scheduled for ${deliveryTime} (${timezone}).`
-      : "WhatsApp report settings saved (automated delivery disabled).",
+      ? `Weekly WhatsApp owner reports scheduled for ${dayLabel} at ${deliveryTime} (${timezone}).`
+      : "WhatsApp weekly report settings saved (automated delivery disabled).",
   };
 }
 
@@ -203,12 +245,14 @@ async function executeLoggedDiagnosticSend({
   }
 
   const tz = settings.timezone || "Asia/Kolkata";
+  const targetDate = reportDate(tz);
   const idempotencyKey = `${keyPrefix}:${businessId}:${Date.now()}:${crypto.randomUUID()}`;
-  const { data: logRow, error: insertError } = await supabase
+  let { data: logRow, error: insertError } = await supabase
     .from("whatsapp_report_logs")
     .insert({
       business_id: businessId,
-      report_date: reportDate(tz),
+      report_period_start: getWeeklyDateRange(targetDate).periodStart,
+      report_date: targetDate,
       scheduled_for: new Date().toISOString(),
       recipient_number: normalizedPhone,
       timezone: tz,
@@ -222,6 +266,32 @@ async function executeLoggedDiagnosticSend({
     })
     .select("id")
     .single();
+
+  if (
+    insertError &&
+    (insertError.code === "PGRST204" || insertError.message?.includes("schema cache"))
+  ) {
+    const fallback = await supabase
+      .from("whatsapp_report_logs")
+      .insert({
+        business_id: businessId,
+        report_date: targetDate,
+        scheduled_for: new Date().toISOString(),
+        recipient_number: normalizedPhone,
+        timezone: tz,
+        delivery_time: settings.delivery_time,
+        trigger_type: "test",
+        status: "pending",
+        idempotency_key: idempotencyKey,
+        attempt_count: 1,
+        max_attempts: 3,
+        report_payload: initialPayload,
+      })
+      .select("id")
+      .single();
+    logRow = fallback.data;
+    insertError = fallback.error;
+  }
 
   if (insertError || !logRow) {
     return {
@@ -301,7 +371,7 @@ export async function sendTestWhatsAppReportAction(
     successLabel: "Test report confirmed by Meta WhatsApp Cloud API",
     failureLabel: "WhatsApp test report delivery failed.",
     buildPayloadAndSend: async (normalizedPhone, tz) => {
-      const report = await generateDailyWhatsAppReportForBusiness({
+      const report = await generateWeeklyWhatsAppReportForBusiness({
         businessId: workspace.activeBusiness.id,
         businessName: workspace.activeBusiness.name,
         currency: workspace.activeBusiness.currency,
@@ -422,14 +492,31 @@ export async function retryWhatsAppReportLogAction(
   if (isSandboxPing) {
     sendRes = await sendWhatsAppSandboxPing(logRow.recipient_number);
   } else {
-    const report: DailyWhatsAppReportData =
-      await generateDailyWhatsAppReportForBusiness({
-        businessId: workspace.activeBusiness.id,
-        businessName: workspace.activeBusiness.name,
-        currency: workspace.activeBusiness.currency,
-        timezone: logRow.timezone,
-        reportDate: logRow.report_date,
-      });
+    const payloadObj =
+      typeof logRow.report_payload === "object" &&
+      logRow.report_payload !== null &&
+      !Array.isArray(logRow.report_payload)
+        ? (logRow.report_payload as Record<string, unknown>)
+        : {};
+    const isWeekly =
+      Boolean(logRow.report_period_start) ||
+      payloadObj.frequency !== "daily";
+
+    const report: DailyWhatsAppReportData = isWeekly
+      ? await generateWeeklyWhatsAppReportForBusiness({
+          businessId: workspace.activeBusiness.id,
+          businessName: workspace.activeBusiness.name,
+          currency: workspace.activeBusiness.currency,
+          timezone: logRow.timezone,
+          reportDate: logRow.report_date,
+        })
+      : await generateDailyWhatsAppReportForBusiness({
+          businessId: workspace.activeBusiness.id,
+          businessName: workspace.activeBusiness.name,
+          currency: workspace.activeBusiness.currency,
+          timezone: logRow.timezone,
+          reportDate: logRow.report_date,
+        });
     updatedPayload = report as unknown as Json;
     sendRes = await sendWhatsAppTemplateReport({
       recipientNumber: logRow.recipient_number,

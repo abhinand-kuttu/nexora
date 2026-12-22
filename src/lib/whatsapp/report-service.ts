@@ -4,6 +4,7 @@ import { io } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   calculateDailyWhatsAppReport,
+  calculateWeeklyWhatsAppReport,
   getLocalClockInTimezone,
 } from "./report-format";
 import type {
@@ -73,6 +74,29 @@ export async function getWhatsAppReportLogsForBusiness(
   return { logs: data ?? [], migrationPending: false };
 }
 
+export async function generateWeeklyWhatsAppReportForBusiness({
+  businessId,
+  businessName,
+  currency,
+  timezone,
+  reportDate,
+}: {
+  businessId: string;
+  businessName: string;
+  currency: string;
+  timezone: string;
+  reportDate?: string;
+}): Promise<DailyWhatsAppReportData> {
+  return generateScopedWhatsAppReportForBusiness({
+    businessId,
+    businessName,
+    currency,
+    timezone,
+    reportDate,
+    weekly: true,
+  });
+}
+
 export async function generateDailyWhatsAppReportForBusiness({
   businessId,
   businessName,
@@ -85,6 +109,31 @@ export async function generateDailyWhatsAppReportForBusiness({
   currency: string;
   timezone: string;
   reportDate?: string;
+}): Promise<DailyWhatsAppReportData> {
+  return generateScopedWhatsAppReportForBusiness({
+    businessId,
+    businessName,
+    currency,
+    timezone,
+    reportDate,
+    weekly: false,
+  });
+}
+
+async function generateScopedWhatsAppReportForBusiness({
+  businessId,
+  businessName,
+  currency,
+  timezone,
+  reportDate,
+  weekly,
+}: {
+  businessId: string;
+  businessName: string;
+  currency: string;
+  timezone: string;
+  reportDate?: string;
+  weekly: boolean;
 }): Promise<DailyWhatsAppReportData> {
   await io();
   const supabase = await createServerSupabaseClient();
@@ -117,7 +166,8 @@ export async function generateDailyWhatsAppReportForBusiness({
     throw new Error(`Failed to load payments for report: ${paymentsRes.error.message}`);
   }
 
-  return calculateDailyWhatsAppReport({
+  const fn = weekly ? calculateWeeklyWhatsAppReport : calculateDailyWhatsAppReport;
+  return fn({
     businessId,
     businessName,
     currency,

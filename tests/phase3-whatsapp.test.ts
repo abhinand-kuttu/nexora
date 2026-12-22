@@ -11,10 +11,12 @@ import {
   buildScheduledReportIdempotencyKey,
   buildWhatsAppTemplateParameters,
   calculateDailyWhatsAppReport,
+  calculateWeeklyWhatsAppReport,
   computeNextRetryIso,
   getLocalClockInTimezone,
   isDailyReportDueNow,
   isRetryableMetaFailure,
+  isWeeklyReportDueNow,
 } from "../src/lib/whatsapp/report-format";
 
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
@@ -143,6 +145,20 @@ describe("Phase 3 Timezone, DST & Schedule Evaluation", () => {
       buildScheduledReportIdempotencyKey(bizA, "2026-12-17")
     );
   });
+
+  it("evaluates weekly delivery day & time in Asia/Kolkata without triggering on other days", () => {
+    // 2026-12-20 is a Sunday. 2026-12-20T15:30:00Z = 21:00 IST on Sunday (dayOfWeek = 0)
+    const sunday9pmIst = new Date("2026-12-20T15:30:00.000Z");
+    const dueSunday = isWeeklyReportDueNow(sunday9pmIst, "Asia/Kolkata", 0, "21:00");
+    assert.equal(dueSunday.localClock.dayOfWeek, 0);
+    assert.equal(dueSunday.due, true);
+
+    // Must NOT trigger for Monday (1) on Sunday night
+    assert.equal(
+      isWeeklyReportDueNow(sunday9pmIst, "Asia/Kolkata", 1, "21:00").due,
+      false
+    );
+  });
 });
 
 describe("Phase 3 Daily Report Calculation & Template Payload", () => {
@@ -254,6 +270,76 @@ describe("Phase 3 Daily Report Calculation & Template Payload", () => {
       "2026-12-16T16:00:00.000Z"
     );
   });
+
+  it("aggregates 7-day weekly bookings, customers, and collected payments only within the week window", () => {
+    // Week window ending 2026-12-22 spans 2026-12-16 .. 2026-12-22 inclusive
+    const weekly = calculateWeeklyWhatsAppReport({
+      businessId: "11111111-1111-4111-8111-111111111111",
+      businessName: "Apex Auto Spa",
+      currency: "INR",
+      timezone: "Asia/Kolkata",
+      reportDate: "2026-12-22",
+      bookings: [
+        {
+          id: "w1",
+          booking_date: "2026-12-16", // Start of week -> included
+          status: "completed",
+          total_amount: 1000,
+          amount_paid: 1000,
+        },
+        {
+          id: "w2",
+          booking_date: "2026-12-22", // End of week -> included
+          status: "confirmed",
+          total_amount: 500,
+          amount_paid: 200,
+        },
+        {
+          id: "old",
+          booking_date: "2026-12-15", // Prior week -> excluded from weekly bookings
+          status: "completed",
+          total_amount: 800,
+          amount_paid: 500,
+        },
+      ],
+      customers: [
+        { id: "c1", created_at: "2026-12-18T10:00:00.000Z" },
+        { id: "c-old", created_at: "2026-12-14T10:00:00.000Z" },
+      ],
+      payments: [
+        {
+          id: "p1",
+          amount: 1000,
+          payment_method: "upi",
+          payment_date: "2026-12-16T12:00:00.000Z",
+        },
+        {
+          id: "p2",
+          amount: 200,
+          payment_method: "cash",
+          payment_date: "2026-12-22T11:00:00.000Z",
+        },
+        {
+          id: "p-old",
+          amount: 500,
+          payment_method: "card",
+          payment_date: "2026-12-15T10:00:00.000Z",
+        },
+      ],
+    });
+
+    assert.equal(weekly.periodStart, "2026-12-16");
+    assert.equal(weekly.frequency, "weekly");
+    assert.equal(weekly.totalBookings, 2);
+    assert.equal(weekly.completedBookings, 1);
+    assert.equal(weekly.newCustomers, 1);
+    assert.equal(weekly.totalRevenueCollected, 1200);
+    assert.equal(weekly.totalOutstandingPayments, 600);
+    assert.equal(weekly.transactionCount, 2);
+    assert.equal(weekly.paymentMethodBreakdown.upi, 1000);
+    assert.equal(weekly.paymentMethodBreakdown.cash, 200);
+    assert.equal(weekly.paymentMethodBreakdown.card, 0);
+  });
 });
 
 describe("Phase 3 SQL RLS, Cron & Security Audit", () => {
@@ -291,6 +377,17 @@ describe("Phase 3 SQL RLS, Cron & Security Audit", () => {
     assert.ok(cronSql.includes("pg_cron"));
     assert.ok(cronSql.includes("cron.schedule"));
     assert.ok(cronSql.includes("* * * * *"));
+
+    const weeklyPath = path.join(
+      PROJECT_ROOT,
+      "supabase",
+      "migrations",
+      "20261222163500_phase3_weekly_reports.sql"
+    );
+    const weeklySql = fs.readFileSync(weeklyPath, "utf8");
+    assert.ok(weeklySql.includes("delivery_day_of_week"));
+    assert.ok(weeklySql.includes("report_frequency"));
+    assert.ok(weeklySql.includes("report_period_start"));
 
     // Verify no WhatsApp token is ever referenced in client components or NEXT_PUBLIC_
     const files = walkFiles(path.join(PROJECT_ROOT, "src"));

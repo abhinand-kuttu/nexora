@@ -75,6 +75,6 @@ export const SETTINGS_TABS = [
     id: "whatsapp",
     label: "WhatsApp Reports",
     href: "/dashboard/settings/whatsapp",
-    description: "Automated daily WhatsApp report schedule & delivery",
+    description: "Automated weekly WhatsApp owner report schedule & delivery",
   },
 ] as const;

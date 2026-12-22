@@ -309,7 +309,10 @@ export function ReportHistoryView({
                       <td className="px-5 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-white">
-                            {formatShortDate(log.report_date)}
+                            {log.report_period_start &&
+                            log.report_period_start !== log.report_date
+                              ? `${formatShortDate(log.report_period_start)} – ${formatShortDate(log.report_date)}`
+                              : formatShortDate(log.report_date)}
                           </span>
                           {triggerBadge(log.trigger_type)}
                         </div>

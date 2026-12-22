@@ -1,6 +1,6 @@
 # Nexora — Meta WhatsApp Business Cloud API & Supabase Cron Setup
 
-Follow these steps to enable live automated WhatsApp daily reports. Nexora never exposes Meta access tokens in client code or stores them in public database tables.
+Follow these steps to enable live automated WhatsApp weekly owner reports. Nexora never exposes Meta access tokens in client code or stores them in public database tables.
 
 ---
 
@@ -12,6 +12,8 @@ Execute these migrations in your Supabase SQL Editor (in order):
    - Creates `whatsapp_report_settings` and `whatsapp_report_logs`, indexes, duplicate-send unique constraints, and RLS policies.
 2. `supabase/migrations/20261216220500_phase3_whatsapp_cron.sql`
    - Enables `pg_cron` and `pg_net` and schedules the minute-by-minute `nexora-whatsapp-daily-reports` cron trigger.
+3. `supabase/migrations/20261222163500_phase3_weekly_reports.sql`
+   - Adds `report_frequency` (`weekly`), `delivery_day_of_week` (`0` = Sunday .. `6` = Saturday), and `report_period_start` for 7-day weekly owner reports.
 
 ---
 
