@@ -34,8 +34,13 @@ import type {
   ActionResult,
   BusinessWithCategory,
   DailyWhatsAppReportData,
+  WhatsAppConnectionSummary,
   WhatsAppConnectionTestData,
 } from "@/types/nexora";
+import {
+  WhatsAppConnectionCard,
+  type WhatsAppQueryFeedback,
+} from "@/components/settings/whatsapp-connection-card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,20 +81,29 @@ function deliveryStatusBadge(status: WhatsAppDeliveryStatus) {
 export function WhatsAppSettingsForm({
   business,
   settings,
+  connection,
   previewReport,
   role,
-  metaConfigured,
   migrationPending,
+  queryFeedback,
 }: {
   business: BusinessWithCategory;
   settings: WhatsAppReportSettingsRow | null;
+  connection: WhatsAppConnectionSummary;
   previewReport: DailyWhatsAppReportData;
   role: BusinessMemberRole;
-  metaConfigured: boolean;
   migrationPending: boolean;
+  queryFeedback?: WhatsAppQueryFeedback;
 }) {
   const router = useRouter();
   const canEdit = role === "owner" || role === "admin";
+
+  const [overrideConnection, setOverrideConnection] =
+    useState<WhatsAppConnectionSummary | null>(null);
+  const activeConnection =
+    overrideConnection && overrideConnection.businessId === connection.businessId
+      ? overrideConnection
+      : connection;
 
   const [enabled, setEnabled] = useState(settings?.enabled ?? false);
   const [recipientNumber, setRecipientNumber] = useState(
@@ -163,6 +177,16 @@ export function WhatsAppSettingsForm({
   const lastStatus: WhatsAppDeliveryStatus =
     settings?.last_delivery_status ?? "never";
 
+  const diagnosticsDisabledReason = !canEdit
+    ? "Only business owners or admins can run WhatsApp diagnostics."
+    : activeConnection.integrationPaused
+      ? "WhatsApp integration is currently paused. Live Meta API checks and test deliveries are disabled."
+      : migrationPending
+        ? "Apply the Phase 3 WhatsApp database migrations before running diagnostics."
+        : activeConnection.status !== "connected"
+          ? "Connect your business's WhatsApp Business Account and select a phone number above before running diagnostics."
+          : null;
+
   return (
     <div className="space-y-6">
       {migrationPending && (
@@ -173,44 +197,41 @@ export function WhatsAppSettingsForm({
           Run{" "}
           <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
             supabase/migrations/20261216220000_phase3_whatsapp_reports.sql
-          </code>{" "}
-          and{" "}
+          </code>
+          ,{" "}
           <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
             20261216220500_phase3_whatsapp_cron.sql
+          </code>
+          , and{" "}
+          <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
+            20261224113000_phase3_multi_tenant_whatsapp_connections.sql
           </code>{" "}
           in Supabase before saving automated WhatsApp settings.
         </Alert>
       )}
 
-      {!metaConfigured && (
-        <Alert
-          variant="info"
-          title="Meta WhatsApp Business Cloud API secrets not configured"
-        >
-          Configure{" "}
-          <code className="rounded bg-slate-900 px-1 py-0.5 font-mono text-[11px]">
-            WHATSAPP_ACCESS_TOKEN
-          </code>
-          ,{" "}
-          <code className="rounded bg-slate-900 px-1 py-0.5 font-mono text-[11px]">
-            WHATSAPP_PHONE_NUMBER_ID
-          </code>
-          , and{" "}
-          <code className="rounded bg-slate-900 px-1 py-0.5 font-mono text-[11px]">
-            WHATSAPP_TEMPLATE_NAME
-          </code>{" "}
-          in your server environment and Supabase Edge Function secrets to enable
-          live WhatsApp delivery. Credentials are never stored in browser-readable
-          database fields.
+      {!canEdit && (
+        <Alert variant="warning" title="Read-only permissions">
+          Only business owners or admins can configure automated weekly
+          WhatsApp reports for <strong>{business.name}</strong>.
         </Alert>
       )}
 
-      {!canEdit && (
-        <Alert variant="warning" title="Read-only permissions">
-          Only business owners or admins can configure automated WhatsApp daily
-          reports for <strong>{business.name}</strong>.
-        </Alert>
-      )}
+      <WhatsAppConnectionCard
+        key={connection.businessId}
+        businessName={business.name}
+        role={role}
+        connection={activeConnection}
+        migrationPending={migrationPending}
+        timezone={timezone}
+        queryFeedback={queryFeedback}
+        onConnectionChange={(updated) => {
+          setOverrideConnection(updated);
+          if (updated.status === "disconnected") {
+            setEnabled(false);
+          }
+        }}
+      />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <form action={saveAction} className="lg:col-span-3 space-y-6">
@@ -262,6 +283,17 @@ export function WhatsAppSettingsForm({
                     Automatically deliver once per week (7-day owner summary) via
                     Supabase Cron even when your laptop or browser is closed.
                   </p>
+                  {activeConnection.integrationPaused ? (
+                    <p className="pt-1 text-[11px] text-amber-300">
+                      Automated delivery cannot be enabled while WhatsApp
+                      integration is paused.
+                    </p>
+                  ) : activeConnection.status !== "connected" ? (
+                    <p className="pt-1 text-[11px] text-blue-300">
+                      Connect a WhatsApp Business Account above before enabling
+                      automated delivery.
+                    </p>
+                  ) : null}
                 </div>
                 <input
                   type="checkbox"
@@ -439,6 +471,18 @@ export function WhatsAppSettingsForm({
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {activeConnection.integrationPaused ? (
+                <Alert variant="warning" title="Diagnostics paused">
+                  Live Meta API checks, test reports, and sandbox pings are
+                  disabled while WhatsApp integration is paused.
+                </Alert>
+              ) : activeConnection.status !== "connected" ? (
+                <Alert variant="info" title="WhatsApp Business not connected">
+                  Connect your business&apos;s WhatsApp Business Account above
+                  before testing connectivity or sending test reports.
+                </Alert>
+              ) : null}
+
               {connectionResult && (
                 <Alert
                   variant={connectionResult.success ? "success" : "error"}
@@ -489,9 +533,10 @@ export function WhatsAppSettingsForm({
                   type="button"
                   variant="secondary"
                   onClick={handleTestConnection}
-                  disabled={!canEdit}
+                  disabled={Boolean(diagnosticsDisabledReason)}
                   isLoading={isTestingConnection}
                   loadingText="Checking Meta API..."
+                  title={diagnosticsDisabledReason ?? undefined}
                 >
                   <PlugZap className="h-4 w-4" />
                   Test WhatsApp Connection
@@ -501,9 +546,10 @@ export function WhatsAppSettingsForm({
                   type="button"
                   variant="primary"
                   onClick={handleSendTestReport}
-                  disabled={!canEdit || migrationPending}
+                  disabled={Boolean(diagnosticsDisabledReason)}
                   isLoading={isSendingTest}
                   loadingText="Dispatching test report..."
+                  title={diagnosticsDisabledReason ?? undefined}
                 >
                   <Send className="h-4 w-4" />
                   Send Test Report
@@ -513,9 +559,10 @@ export function WhatsAppSettingsForm({
                   type="button"
                   variant="outline"
                   onClick={handleSendSandboxPing}
-                  disabled={!canEdit || migrationPending}
+                  disabled={Boolean(diagnosticsDisabledReason)}
                   isLoading={isSendingSandbox}
                   loadingText="Sending hello_world ping..."
+                  title={diagnosticsDisabledReason ?? undefined}
                 >
                   <MessageSquare className="h-4 w-4 text-emerald-400" />
                   Send Sandbox Ping (hello_world)
@@ -548,7 +595,7 @@ export function WhatsAppSettingsForm({
               </div>
             </CardHeader>
             <CardContent>
-              <pre className="whitespace-pre-wrap rounded-xl border border-slate-800 bg-[#080E1A] p-3.5 font-mono text-[11px] leading-relaxed text-slate-300">
+              <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-slate-800 bg-[#080E1A] p-3.5 font-mono text-[11px] leading-relaxed text-slate-300">
                 {formatDailyReportPreviewMessage(previewReport)}
               </pre>
             </CardContent>

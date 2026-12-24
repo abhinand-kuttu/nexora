@@ -30,6 +30,12 @@ export type WhatsAppDeliveryStatus = "never" | "pending" | "sent" | "failed";
 export type WhatsAppReportLogStatus = "pending" | "sent" | "failed";
 export type WhatsAppReportTriggerType = "scheduled" | "test" | "retry";
 export type WhatsAppReportFrequency = "weekly" | "daily";
+export type WhatsAppConnectionStatus =
+  | "disconnected"
+  | "pending_selection"
+  | "connected"
+  | "error";
+export type WhatsAppConnectionMethod = "embedded_signup" | "oauth";
 
 export interface Database {
   public: {
@@ -625,6 +631,102 @@ export interface Database {
           },
         ];
       };
+      whatsapp_connections: {
+        Row: {
+          id: string;
+          business_id: string;
+          status: WhatsAppConnectionStatus;
+          connection_method: WhatsAppConnectionMethod | null;
+          meta_user_id: string | null;
+          waba_id: string | null;
+          waba_name: string | null;
+          phone_number_id: string | null;
+          display_phone_number: string | null;
+          verified_name: string | null;
+          quality_rating: string | null;
+          template_name: string;
+          template_language: string;
+          available_accounts: Json;
+          encrypted_access_token: string | null;
+          token_iv: string | null;
+          token_auth_tag: string | null;
+          token_expires_at: string | null;
+          connected_by: string | null;
+          connected_at: string | null;
+          disconnected_at: string | null;
+          last_error: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          status?: WhatsAppConnectionStatus;
+          connection_method?: WhatsAppConnectionMethod | null;
+          meta_user_id?: string | null;
+          waba_id?: string | null;
+          waba_name?: string | null;
+          phone_number_id?: string | null;
+          display_phone_number?: string | null;
+          verified_name?: string | null;
+          quality_rating?: string | null;
+          template_name?: string;
+          template_language?: string;
+          available_accounts?: Json;
+          encrypted_access_token?: string | null;
+          token_iv?: string | null;
+          token_auth_tag?: string | null;
+          token_expires_at?: string | null;
+          connected_by?: string | null;
+          connected_at?: string | null;
+          disconnected_at?: string | null;
+          last_error?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          status?: WhatsAppConnectionStatus;
+          connection_method?: WhatsAppConnectionMethod | null;
+          meta_user_id?: string | null;
+          waba_id?: string | null;
+          waba_name?: string | null;
+          phone_number_id?: string | null;
+          display_phone_number?: string | null;
+          verified_name?: string | null;
+          quality_rating?: string | null;
+          template_name?: string;
+          template_language?: string;
+          available_accounts?: Json;
+          encrypted_access_token?: string | null;
+          token_iv?: string | null;
+          token_auth_tag?: string | null;
+          token_expires_at?: string | null;
+          connected_by?: string | null;
+          connected_at?: string | null;
+          disconnected_at?: string | null;
+          last_error?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_connections_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: true;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "whatsapp_connections_connected_by_fkey";
+            columns: ["connected_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       whatsapp_report_logs: {
         Row: {
           id: string;
@@ -642,6 +744,8 @@ export interface Database {
           max_attempts: number;
           next_retry_at: string | null;
           provider_message_id: string | null;
+          waba_id?: string | null;
+          phone_number_id?: string | null;
           error_code: string | null;
           error_message: string | null;
           report_payload: Json;
@@ -665,6 +769,8 @@ export interface Database {
           max_attempts?: number;
           next_retry_at?: string | null;
           provider_message_id?: string | null;
+          waba_id?: string | null;
+          phone_number_id?: string | null;
           error_code?: string | null;
           error_message?: string | null;
           report_payload?: Json;
@@ -688,6 +794,8 @@ export interface Database {
           max_attempts?: number;
           next_retry_at?: string | null;
           provider_message_id?: string | null;
+          waba_id?: string | null;
+          phone_number_id?: string | null;
           error_code?: string | null;
           error_message?: string | null;
           report_payload?: Json;
@@ -752,3 +860,5 @@ export type WhatsAppReportSettingsRow =
   Database["public"]["Tables"]["whatsapp_report_settings"]["Row"];
 export type WhatsAppReportLogRow =
   Database["public"]["Tables"]["whatsapp_report_logs"]["Row"];
+export type WhatsAppConnectionRow =
+  Database["public"]["Tables"]["whatsapp_connections"]["Row"];

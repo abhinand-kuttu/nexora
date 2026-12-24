@@ -4,9 +4,9 @@ import type { Metadata } from "next";
 import { WhatsAppSettingsForm } from "@/components/settings/whatsapp-settings-form";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
-import { getWhatsAppProviderConfig } from "@/lib/whatsapp/cloud-api";
 import {
   generateWeeklyWhatsAppReportForBusiness,
+  getWhatsAppConnectionSummaryForBusiness,
   getWhatsAppSettingsForBusiness,
 } from "@/lib/whatsapp/report-service";
 
@@ -14,15 +14,33 @@ export const metadata: Metadata = {
   title: "WhatsApp Reports Settings",
 };
 
-async function WhatsAppSettingsContent() {
-  await io();
-  const workspace = await getWorkspaceContextOrRedirect();
+function firstQueryParam(
+  value: string | string[] | undefined
+): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
 
-  const [{ settings, migrationPending }, providerCfg] = await Promise.all([
-    getWhatsAppSettingsForBusiness(workspace.activeBusiness.id),
-    Promise.resolve(getWhatsAppProviderConfig()),
+async function WhatsAppSettingsContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  await io();
+  const [workspace, resolvedSearchParams] = await Promise.all([
+    getWorkspaceContextOrRedirect(),
+    searchParams,
   ]);
 
+  const [
+    { settings, migrationPending: settingsMigrationPending },
+    { connection, migrationPending: connectionMigrationPending },
+  ] = await Promise.all([
+    getWhatsAppSettingsForBusiness(workspace.activeBusiness.id),
+    getWhatsAppConnectionSummaryForBusiness(workspace.activeBusiness.id),
+  ]);
+
+  const migrationPending =
+    settingsMigrationPending || connectionMigrationPending;
   const effectiveTimezone = settings?.timezone ?? "Asia/Kolkata";
   const previewReport = await generateWeeklyWhatsAppReportForBusiness({
     businessId: workspace.activeBusiness.id,
@@ -31,22 +49,33 @@ async function WhatsAppSettingsContent() {
     timezone: effectiveTimezone,
   });
 
+  const queryFeedback = {
+    waConnected: firstQueryParam(resolvedSearchParams.wa_connected) === "1",
+    waStatus: firstQueryParam(resolvedSearchParams.wa_status),
+    waError: firstQueryParam(resolvedSearchParams.wa_error),
+  };
+
   return (
     <WhatsAppSettingsForm
       business={workspace.activeBusiness}
       settings={settings}
+      connection={connection}
       previewReport={previewReport}
       role={workspace.activeRole}
-      metaConfigured={providerCfg.configured}
       migrationPending={migrationPending}
+      queryFeedback={queryFeedback}
     />
   );
 }
 
-export default function WhatsAppSettingsPage() {
+export default function WhatsAppSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   return (
     <Suspense fallback={<CardSkeleton />}>
-      <WhatsAppSettingsContent />
+      <WhatsAppSettingsContent searchParams={searchParams} />
     </Suspense>
   );
 }

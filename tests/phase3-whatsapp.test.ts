@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
 import {
   isValidTimezone,
   normalizeWhatsAppPhone,
@@ -18,8 +21,144 @@ import {
   isRetryableMetaFailure,
   isWeeklyReportDueNow,
 } from "../src/lib/whatsapp/report-format";
+import type {
+  WhatsAppDiscoveredPhoneNumber,
+  WhatsAppDiscoveredWaba,
+} from "../src/types/nexora";
 
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
+
+interface WhatsAppCryptoModule {
+  encryptWhatsAppTokenWithSecret: (
+    plainToken: string,
+    secret: string
+  ) => {
+    encryptedAccessToken: string;
+    tokenIv: string;
+    tokenAuthTag: string;
+  };
+  decryptWhatsAppTokenWithSecret: (
+    payload: {
+      encryptedAccessToken: string;
+      tokenIv: string;
+      tokenAuthTag: string;
+    },
+    secret: string
+  ) => string;
+}
+
+interface WhatsAppOAuthStatePayload {
+  nonce: string;
+  businessId: string;
+  userId: string;
+  issuedAt: number;
+}
+
+interface WhatsAppOAuthModule {
+  isWhatsAppIntegrationPaused: () => boolean;
+  createSignedOAuthStateWithSecret: (
+    params: {
+      businessId: string;
+      userId: string;
+      nonce?: string;
+      issuedAt?: number;
+    },
+    secret: string
+  ) => { state: string; payload: WhatsAppOAuthStatePayload };
+  verifySignedOAuthStateWithSecret: (
+    state: string,
+    secret: string,
+    expected: {
+      businessId: string;
+      userId: string;
+      nonce?: string;
+      nowMs?: number;
+      maxAgeMs?: number;
+    }
+  ) => WhatsAppOAuthStatePayload | null;
+  resolveMatchedWhatsAppAccount: (
+    accounts: WhatsAppDiscoveredWaba[],
+    hintWabaId?: string,
+    hintPhoneNumberId?: string
+  ) => {
+    waba: WhatsAppDiscoveredWaba;
+    phone: WhatsAppDiscoveredPhoneNumber;
+  } | null;
+}
+
+/**
+ * Loads server-only TypeScript modules from `src/` for offline unit testing
+ * without modifying `tsconfig.test.json` or bypassing Next.js `server-only` in app builds.
+ */
+function loadServerTsModule<T>(relativePathFromRoot: string): T {
+  const cache = new Map<string, Record<string, unknown>>();
+
+  const loadFile = (absPath: string): Record<string, unknown> => {
+    const normalized = path.normalize(absPath);
+    const cached = cache.get(normalized);
+    if (cached) return cached;
+
+    const source = fs.readFileSync(normalized, "utf8");
+    const transpiled = ts.transpileModule(source, {
+      fileName: normalized,
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+        esModuleInterop: true,
+      },
+    });
+
+    const moduleRecord: { exports: Record<string, unknown> } = { exports: {} };
+    cache.set(normalized, moduleRecord.exports);
+
+    const nativeRequire = createRequire(normalized);
+    const localRequire = (specifier: string): unknown => {
+      if (specifier === "server-only") {
+        return {};
+      }
+      if (specifier.startsWith("@/")) {
+        const target = path.join(PROJECT_ROOT, "src", specifier.slice(2));
+        if (fs.existsSync(`${target}.ts`)) return loadFile(`${target}.ts`);
+        if (fs.existsSync(`${target}.tsx`)) return loadFile(`${target}.tsx`);
+        if (fs.existsSync(path.join(target, "index.ts"))) {
+          return loadFile(path.join(target, "index.ts"));
+        }
+      }
+      if (specifier.startsWith("./") || specifier.startsWith("../")) {
+        const target = path.resolve(path.dirname(normalized), specifier);
+        if (fs.existsSync(`${target}.ts`)) return loadFile(`${target}.ts`);
+        if (fs.existsSync(`${target}.tsx`)) return loadFile(`${target}.tsx`);
+        if (fs.existsSync(path.join(target, "index.ts"))) {
+          return loadFile(path.join(target, "index.ts"));
+        }
+      }
+      return nativeRequire(specifier);
+    };
+
+    const fn = vm.runInThisContext(
+      `(function(exports, require, module, __filename, __dirname) {\n${transpiled.outputText}\n})`,
+      { filename: normalized }
+    ) as (
+      exports: Record<string, unknown>,
+      require: (id: string) => unknown,
+      module: { exports: Record<string, unknown> },
+      filename: string,
+      dirname: string
+    ) => void;
+
+    fn(
+      moduleRecord.exports,
+      localRequire,
+      moduleRecord,
+      normalized,
+      path.dirname(normalized)
+    );
+    cache.set(normalized, moduleRecord.exports);
+    return moduleRecord.exports;
+  };
+
+  return loadFile(path.join(PROJECT_ROOT, relativePathFromRoot)) as T;
+}
 
 function walkFiles(dir: string): string[] {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -406,5 +545,512 @@ describe("Phase 3 SQL RLS, Cron & Security Audit", () => {
         );
       }
     }
+  });
+});
+
+describe("Phase 3 Multi-Tenant AES-256-GCM Token Encryption", () => {
+  const cryptoMod = loadServerTsModule<WhatsAppCryptoModule>(
+    "src/lib/whatsapp/crypto.ts"
+  );
+
+  it("encrypts and decrypts tenant Meta access tokens cleanly in round-trip", () => {
+    const plainToken = "EAAGm0PX4ZCpsBA_sample_tenant_token_987654321";
+    const secret = "nexora-test-encryption-secret-32chars-minimum";
+
+    const first = cryptoMod.encryptWhatsAppTokenWithSecret(plainToken, secret);
+    const second = cryptoMod.encryptWhatsAppTokenWithSecret(plainToken, secret);
+
+    assert.ok(first.encryptedAccessToken.length > 0);
+    assert.notEqual(first.encryptedAccessToken, plainToken);
+    assert.equal(Buffer.from(first.tokenIv, "base64").length, 12);
+    assert.equal(Buffer.from(first.tokenAuthTag, "base64").length, 16);
+
+    // Random IV ensures identical plaintext produces distinct ciphertexts
+    assert.notEqual(first.tokenIv, second.tokenIv);
+    assert.notEqual(first.encryptedAccessToken, second.encryptedAccessToken);
+
+    const decrypted = cryptoMod.decryptWhatsAppTokenWithSecret(first, secret);
+    assert.equal(decrypted, plainToken);
+  });
+
+  it("rejects decryption with a different key, tampered auth tag, or tampered ciphertext", () => {
+    const plainToken = "EAAGm0PX4ZCpsBA_tenant_secret_token_abc";
+    const secretA = "tenant-key-alpha-secret";
+    const secretB = "tenant-key-beta-secret";
+
+    const encrypted = cryptoMod.encryptWhatsAppTokenWithSecret(
+      plainToken,
+      secretA
+    );
+
+    // Wrong key
+    assert.throws(() =>
+      cryptoMod.decryptWhatsAppTokenWithSecret(encrypted, secretB)
+    );
+
+    // Tampered auth tag (flip first byte)
+    const tagBuf = Buffer.from(encrypted.tokenAuthTag, "base64");
+    tagBuf[0] ^= 0xff;
+    assert.throws(() =>
+      cryptoMod.decryptWhatsAppTokenWithSecret(
+        { ...encrypted, tokenAuthTag: tagBuf.toString("base64") },
+        secretA
+      )
+    );
+
+    // Tampered ciphertext (flip first byte)
+    const cipherBuf = Buffer.from(encrypted.encryptedAccessToken, "base64");
+    cipherBuf[0] ^= 0xff;
+    assert.throws(() =>
+      cryptoMod.decryptWhatsAppTokenWithSecret(
+        { ...encrypted, encryptedAccessToken: cipherBuf.toString("base64") },
+        secretA
+      )
+    );
+
+    // Tampered IV (flip first byte)
+    const ivBuf = Buffer.from(encrypted.tokenIv, "base64");
+    ivBuf[0] ^= 0xff;
+    assert.throws(() =>
+      cryptoMod.decryptWhatsAppTokenWithSecret(
+        { ...encrypted, tokenIv: ivBuf.toString("base64") },
+        secretA
+      )
+    );
+
+    // Empty token / empty secret / incomplete payload
+    assert.throws(() =>
+      cryptoMod.encryptWhatsAppTokenWithSecret("   ", secretA)
+    );
+    assert.throws(() =>
+      cryptoMod.encryptWhatsAppTokenWithSecret(plainToken, "   ")
+    );
+    assert.throws(() =>
+      cryptoMod.decryptWhatsAppTokenWithSecret(
+        { ...encrypted, tokenAuthTag: "" },
+        secretA
+      )
+    );
+  });
+});
+
+describe("Phase 3 Multi-Tenant OAuth CSRF State Signing & Verification", () => {
+  const oauthMod = loadServerTsModule<WhatsAppOAuthModule>(
+    "src/lib/whatsapp/oauth.ts"
+  );
+  const bizA = "11111111-1111-4111-8111-111111111111";
+  const bizB = "22222222-2222-4222-8222-222222222222";
+  const userA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const userB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const secret = "meta-app-secret-for-hmac-signing";
+
+  it("accepts matching { nonce, businessId, userId } within the TTL window", () => {
+    const issuedAt = 1_760_000_000_000;
+    const nonce = "0123456789abcdef0123456789abcdef";
+
+    const { state, payload } = oauthMod.createSignedOAuthStateWithSecret(
+      { businessId: bizA, userId: userA, nonce, issuedAt },
+      secret
+    );
+
+    assert.equal(payload.businessId, bizA);
+    assert.equal(payload.userId, userA);
+    assert.equal(payload.nonce, nonce);
+    assert.equal(payload.issuedAt, issuedAt);
+
+    const verified = oauthMod.verifySignedOAuthStateWithSecret(state, secret, {
+      businessId: bizA,
+      userId: userA,
+      nonce,
+      nowMs: issuedAt + 60_000,
+    });
+
+    assert.deepEqual(verified, {
+      nonce,
+      businessId: bizA,
+      userId: userA,
+      issuedAt,
+    });
+  });
+
+  it("rejects cross-tenant businessId, wrong userId, wrong nonce, tampered signature, and expired timestamp", () => {
+    const issuedAt = 1_760_000_000_000;
+    const nonce = "fedcba9876543210fedcba9876543210";
+
+    const { state } = oauthMod.createSignedOAuthStateWithSecret(
+      { businessId: bizA, userId: userA, nonce, issuedAt },
+      secret
+    );
+
+    // Cross-tenant businessId mismatch
+    assert.equal(
+      oauthMod.verifySignedOAuthStateWithSecret(state, secret, {
+        businessId: bizB,
+        userId: userA,
+        nonce,
+        nowMs: issuedAt + 1_000,
+      }),
+      null
+    );
+
+    // Wrong userId
+    assert.equal(
+      oauthMod.verifySignedOAuthStateWithSecret(state, secret, {
+        businessId: bizA,
+        userId: userB,
+        nonce,
+        nowMs: issuedAt + 1_000,
+      }),
+      null
+    );
+
+    // Wrong cookie nonce
+    assert.equal(
+      oauthMod.verifySignedOAuthStateWithSecret(state, secret, {
+        businessId: bizA,
+        userId: userA,
+        nonce: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        nowMs: issuedAt + 1_000,
+      }),
+      null
+    );
+
+    // Tampered signature
+    const [encodedPayload, sig] = state.split(".");
+    const tamperedSig = `${sig.slice(0, -1)}${sig.endsWith("A") ? "B" : "A"}`;
+    assert.equal(
+      oauthMod.verifySignedOAuthStateWithSecret(
+        `${encodedPayload}.${tamperedSig}`,
+        secret,
+        {
+          businessId: bizA,
+          userId: userA,
+          nonce,
+          nowMs: issuedAt + 1_000,
+        }
+      ),
+      null
+    );
+
+    // Tampered payload with original signature
+    const forgedPayload = Buffer.from(
+      JSON.stringify({ nonce, businessId: bizB, userId: userA, issuedAt }),
+      "utf8"
+    ).toString("base64url");
+    assert.equal(
+      oauthMod.verifySignedOAuthStateWithSecret(
+        `${forgedPayload}.${sig}`,
+        secret,
+        {
+          businessId: bizB,
+          userId: userA,
+          nonce,
+          nowMs: issuedAt + 1_000,
+        }
+      ),
+      null
+    );
+
+    // Wrong signing secret
+    assert.equal(
+      oauthMod.verifySignedOAuthStateWithSecret(state, "different-secret", {
+        businessId: bizA,
+        userId: userA,
+        nonce,
+        nowMs: issuedAt + 1_000,
+      }),
+      null
+    );
+
+    // Expired timestamp (default 10 minute TTL exceeded)
+    assert.equal(
+      oauthMod.verifySignedOAuthStateWithSecret(state, secret, {
+        businessId: bizA,
+        userId: userA,
+        nonce,
+        nowMs: issuedAt + 10 * 60 * 1000 + 1,
+      }),
+      null
+    );
+
+    // Future clock skew > 60s
+    assert.equal(
+      oauthMod.verifySignedOAuthStateWithSecret(state, secret, {
+        businessId: bizA,
+        userId: userA,
+        nonce,
+        nowMs: issuedAt - 61_000,
+      }),
+      null
+    );
+  });
+});
+
+describe("Phase 3 Multi-Tenant WABA & Phone Asset Matching", () => {
+  const oauthMod = loadServerTsModule<WhatsAppOAuthModule>(
+    "src/lib/whatsapp/oauth.ts"
+  );
+
+  const singleAccount: WhatsAppDiscoveredWaba[] = [
+    {
+      wabaId: "waba-alpha",
+      wabaName: "Alpha Detailers",
+      phoneNumbers: [
+        {
+          phoneNumberId: "phone-alpha-1",
+          displayPhoneNumber: "+1 555 100 0001",
+          verifiedName: "Alpha Detailers",
+          qualityRating: "GREEN",
+        },
+      ],
+    },
+  ];
+
+  const multiAccounts: WhatsAppDiscoveredWaba[] = [
+    {
+      wabaId: "waba-alpha",
+      wabaName: "Alpha Detailers",
+      phoneNumbers: [
+        {
+          phoneNumberId: "phone-alpha-1",
+          displayPhoneNumber: "+1 555 100 0001",
+          verifiedName: "Alpha Main",
+          qualityRating: "GREEN",
+        },
+        {
+          phoneNumberId: "phone-alpha-2",
+          displayPhoneNumber: "+1 555 100 0002",
+          verifiedName: "Alpha Branch",
+          qualityRating: "GREEN",
+        },
+      ],
+    },
+    {
+      wabaId: "waba-beta",
+      wabaName: "Beta Car Wash",
+      phoneNumbers: [
+        {
+          phoneNumberId: "phone-beta-1",
+          displayPhoneNumber: "+1 555 200 0001",
+          verifiedName: "Beta Wash",
+          qualityRating: "YELLOW",
+        },
+      ],
+    },
+  ];
+
+  it("selects exact matching WABA + phone number when hints match discovered assets", () => {
+    const matched = oauthMod.resolveMatchedWhatsAppAccount(
+      multiAccounts,
+      "waba-alpha",
+      "phone-alpha-2"
+    );
+    assert.ok(matched);
+    assert.equal(matched.waba.wabaId, "waba-alpha");
+    assert.equal(matched.phone.phoneNumberId, "phone-alpha-2");
+  });
+
+  it("auto-selects when exactly one WABA and one phone number are authorized", () => {
+    const matched = oauthMod.resolveMatchedWhatsAppAccount(singleAccount);
+    assert.ok(matched);
+    assert.equal(matched.waba.wabaId, "waba-alpha");
+    assert.equal(matched.phone.phoneNumberId, "phone-alpha-1");
+  });
+
+  it("returns null (pending_selection) when multiple accounts/numbers exist without hints", () => {
+    assert.equal(oauthMod.resolveMatchedWhatsAppAccount(multiAccounts), null);
+    assert.equal(
+      oauthMod.resolveMatchedWhatsAppAccount([multiAccounts[0]]),
+      null
+    );
+    assert.equal(oauthMod.resolveMatchedWhatsAppAccount([]), null);
+  });
+
+  it("never selects unauthorized foreign WABA or phone IDs", () => {
+    // Foreign IDs against multiple authorized accounts must remain pending_selection (null)
+    assert.equal(
+      oauthMod.resolveMatchedWhatsAppAccount(
+        multiAccounts,
+        "foreign-waba-999",
+        "foreign-phone-999"
+      ),
+      null
+    );
+
+    // Crossed WABA and phone number from different WABAs must not match
+    assert.equal(
+      oauthMod.resolveMatchedWhatsAppAccount(
+        multiAccounts,
+        "waba-alpha",
+        "phone-beta-1"
+      ),
+      null
+    );
+
+    // Foreign IDs against empty discovered accounts must return null
+    assert.equal(
+      oauthMod.resolveMatchedWhatsAppAccount(
+        [],
+        "foreign-waba-999",
+        "foreign-phone-999"
+      ),
+      null
+    );
+
+    // Even when a single authorized account exists, foreign IDs can never be selected
+    const singleFallback = oauthMod.resolveMatchedWhatsAppAccount(
+      singleAccount,
+      "foreign-waba-999",
+      "foreign-phone-999"
+    );
+    if (singleFallback !== null) {
+      assert.notEqual(singleFallback.waba.wabaId, "foreign-waba-999");
+      assert.notEqual(singleFallback.phone.phoneNumberId, "foreign-phone-999");
+      assert.equal(singleFallback.waba.wabaId, "waba-alpha");
+      assert.equal(singleFallback.phone.phoneNumberId, "phone-alpha-1");
+    }
+  });
+});
+
+describe("Phase 3 Paused Integration Guard & Multi-Tenant Security Audit", () => {
+  const oauthMod = loadServerTsModule<WhatsAppOAuthModule>(
+    "src/lib/whatsapp/oauth.ts"
+  );
+
+  it("keeps WhatsApp integration paused by default unless WHATSAPP_INTEGRATION_PAUSED is explicitly 'false'", () => {
+    const prev = process.env.WHATSAPP_INTEGRATION_PAUSED;
+    try {
+      delete process.env.WHATSAPP_INTEGRATION_PAUSED;
+      assert.equal(oauthMod.isWhatsAppIntegrationPaused(), true);
+
+      process.env.WHATSAPP_INTEGRATION_PAUSED = "true";
+      assert.equal(oauthMod.isWhatsAppIntegrationPaused(), true);
+
+      process.env.WHATSAPP_INTEGRATION_PAUSED = "";
+      assert.equal(oauthMod.isWhatsAppIntegrationPaused(), true);
+
+      process.env.WHATSAPP_INTEGRATION_PAUSED = "FALSE";
+      assert.equal(oauthMod.isWhatsAppIntegrationPaused(), true);
+
+      process.env.WHATSAPP_INTEGRATION_PAUSED = "false";
+      assert.equal(oauthMod.isWhatsAppIntegrationPaused(), false);
+    } finally {
+      if (prev === undefined) {
+        delete process.env.WHATSAPP_INTEGRATION_PAUSED;
+      } else {
+        process.env.WHATSAPP_INTEGRATION_PAUSED = prev;
+      }
+    }
+  });
+
+  it("enforces RLS, owner/admin policies, and connected asset/token constraints in multi-tenant migration", () => {
+    const migrationPath = path.join(
+      PROJECT_ROOT,
+      "supabase",
+      "migrations",
+      "20261224113000_phase3_multi_tenant_whatsapp_connections.sql"
+    );
+    const sql = fs.readFileSync(migrationPath, "utf8");
+
+    assert.ok(
+      sql.includes(
+        "ALTER TABLE public.whatsapp_connections ENABLE ROW LEVEL SECURITY;"
+      )
+    );
+    assert.ok(
+      sql.includes(
+        "business_id uuid NOT NULL UNIQUE REFERENCES public.businesses(id) ON DELETE CASCADE"
+      )
+    );
+    assert.ok(
+      sql.includes(
+        "public.has_business_role(business_id, ARRAY['owner', 'admin'])"
+      )
+    );
+    for (const op of ["FOR SELECT", "FOR INSERT", "FOR UPDATE", "FOR DELETE"]) {
+      assert.ok(sql.includes(op), `Missing RLS policy operation ${op}`);
+    }
+    assert.ok(sql.includes("chk_whatsapp_connected_requires_credentials"));
+    assert.ok(sql.includes("length(trim(coalesce(waba_id, ''))) > 0"));
+    assert.ok(
+      sql.includes("length(trim(coalesce(phone_number_id, ''))) > 0")
+    );
+    assert.ok(
+      sql.includes("length(trim(coalesce(encrypted_access_token, ''))) > 0")
+    );
+    assert.ok(sql.includes("length(trim(coalesce(token_iv, ''))) > 0"));
+    assert.ok(sql.includes("length(trim(coalesce(token_auth_tag, ''))) > 0"));
+  });
+
+  it("prevents secret/token leaks into src/ or Client Components and blocks shared-token fallback", () => {
+    const srcFiles = walkFiles(path.join(PROJECT_ROOT, "src"));
+    assert.ok(srcFiles.length > 0);
+
+    for (const file of srcFiles) {
+      const content = fs.readFileSync(file, "utf8");
+      assert.equal(
+        content.includes("SUPABASE_SERVICE_ROLE_KEY"),
+        false,
+        `SUPABASE_SERVICE_ROLE_KEY must never appear in ${file}`
+      );
+      assert.equal(
+        content.includes("NEXT_PUBLIC_META_APP_SECRET"),
+        false,
+        `NEXT_PUBLIC_META_APP_SECRET must never appear in ${file}`
+      );
+
+      const isClientComponent = /^["']use client["'];?/m.test(content);
+      if (isClientComponent) {
+        assert.equal(
+          content.includes("process.env.META_APP_SECRET"),
+          false,
+          `Client component must never read META_APP_SECRET (${file})`
+        );
+        assert.equal(
+          content.includes("process.env.WHATSAPP_TOKEN_ENCRYPTION_KEY"),
+          false,
+          `Client component must never read WHATSAPP_TOKEN_ENCRYPTION_KEY (${file})`
+        );
+        for (const secretCol of [
+          "encrypted_access_token",
+          "token_auth_tag",
+          "token_iv",
+        ]) {
+          assert.equal(
+            content.includes(secretCol),
+            false,
+            `Encrypted token field '${secretCol}' must never appear in Client Component (${file})`
+          );
+        }
+      }
+    }
+
+    const cloudApiContent = fs.readFileSync(
+      path.join(PROJECT_ROOT, "src", "lib", "whatsapp", "cloud-api.ts"),
+      "utf8"
+    );
+    assert.ok(cloudApiContent.includes("isWhatsAppIntegrationPaused()"));
+    assert.equal(cloudApiContent.includes("WHATSAPP_ACCESS_TOKEN"), false);
+    assert.equal(cloudApiContent.includes("WHATSAPP_PHONE_NUMBER_ID"), false);
+
+    const edgeFnContent = fs.readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        "supabase",
+        "functions",
+        "send-daily-whatsapp-reports",
+        "index.ts"
+      ),
+      "utf8"
+    );
+    assert.ok(
+      edgeFnContent.includes(
+        'Deno.env.get("WHATSAPP_INTEGRATION_PAUSED") !== "false"'
+      )
+    );
+    assert.ok(edgeFnContent.includes('.from("whatsapp_connections")'));
+    assert.ok(edgeFnContent.includes('.eq("business_id", businessId)'));
+    assert.equal(edgeFnContent.includes("WHATSAPP_ACCESS_TOKEN"), false);
+    assert.equal(edgeFnContent.includes("WHATSAPP_PHONE_NUMBER_ID"), false);
   });
 });

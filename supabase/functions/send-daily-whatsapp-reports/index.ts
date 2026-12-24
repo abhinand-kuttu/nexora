@@ -1,16 +1,17 @@
 // ============================================================================
-// NEXORA — PHASE 3: SCHEDULED DAILY WHATSAPP REPORTS (SUPABASE EDGE FUNCTION)
+// NEXORA — PHASE 3: SCHEDULED MULTI-TENANT WHATSAPP REPORTS (EDGE FUNCTION)
 // ============================================================================
 // Triggered every minute by Supabase Cron (`* * * * *`).
 // Responsibilities:
-//   1. Evaluate enabled businesses using each business's local IANA timezone
+//   1. Honor WHATSAPP_INTEGRATION_PAUSED kill-switch (paused unless === "false").
+//   2. Evaluate enabled businesses using each business's local IANA timezone
 //      (DST-safe via Intl.DateTimeFormat).
-//   2. Enforce at most ONE scheduled report per business per local calendar day
-//      via idempotency key (`daily:{businessId}:{localDate}`) & DB unique index.
-//   3. Compute real revenue collected (from payments), bookings, new customers,
-//      outstanding receivables, and payment method breakdown.
-//   4. Deliver via official Meta WhatsApp Business Cloud API with transient retry.
-//   5. Process eligible automatic retries for previous transient failures.
+//   3. Load ONLY each business's own `whatsapp_connections` row and decrypt its
+//      AES-256-GCM access token with WebCrypto (zero cross-tenant/global fallback).
+//   4. Enforce at most ONE scheduled report per business per local calendar day
+//      via idempotency key & DB unique index.
+//   5. Deliver via official Meta WhatsApp Business Cloud API with transient retry.
+//   6. Process eligible automatic retries for previous transient failures.
 // ============================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
@@ -32,6 +33,28 @@ interface DailyReportPayload {
   totalOutstandingPayments: number;
   transactionCount: number;
   paymentMethodBreakdown: Record<PaymentMethod, number>;
+}
+
+interface TenantWhatsAppCredentials {
+  wabaId: string;
+  phoneNumberId: string;
+  accessToken: string;
+  templateName: string;
+  templateLanguage: string;
+  apiVersion: string;
+}
+
+interface WhatsAppConnectionDbRow {
+  business_id: string;
+  status: string;
+  waba_id: string | null;
+  phone_number_id: string | null;
+  template_name: string | null;
+  template_language: string | null;
+  encrypted_access_token: string | null;
+  token_iv: string | null;
+  token_auth_tag: string | null;
+  token_expires_at: string | null;
 }
 
 function roundMoney(value: number): number {
@@ -149,6 +172,175 @@ function computeNextRetryIso(attemptCount: number): string {
   return new Date(Date.now() + backoffMinutes * 60_000).toISOString();
 }
 
+function timingSafeEqualStrings(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const aBytes = encoder.encode(a);
+  const bBytes = encoder.encode(b);
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  let diff = aBytes.length ^ bBytes.length;
+  for (let i = 0; i < maxLen; i += 1) {
+    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+async function claimDueRetryLog(
+  supabase: ReturnType<typeof createClient>,
+  logId: string,
+  businessId: string,
+  currentAttemptCount: number
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("whatsapp_report_logs")
+    .update({
+      status: "pending",
+      attempt_count: currentAttemptCount + 1,
+      next_retry_at: null,
+    })
+    .eq("id", logId)
+    .eq("business_id", businessId)
+    .eq("status", "failed")
+    .eq("attempt_count", currentAttemptCount)
+    .not("next_retry_at", "is", null)
+    .select("id")
+    .maybeSingle();
+
+  return !error && Boolean(data?.id);
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function decryptTokenWebCrypto(
+  encryptedAccessToken: string,
+  tokenIv: string,
+  tokenAuthTag: string,
+  secret: string
+): Promise<string> {
+  const normalizedSecret = secret.trim();
+  if (!normalizedSecret) {
+    throw new Error("Missing WHATSAPP_TOKEN_ENCRYPTION_KEY.");
+  }
+
+  const keyDigest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(normalizedSecret)
+  );
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    keyDigest,
+    { name: "AES-GCM" },
+    false,
+    ["decrypt"]
+  );
+
+  const iv = base64ToBytes(tokenIv.trim());
+  const ciphertext = base64ToBytes(encryptedAccessToken.trim());
+  const authTag = base64ToBytes(tokenAuthTag.trim());
+
+  if (iv.length !== 12 || authTag.length !== 16) {
+    throw new Error("Invalid encrypted WhatsApp token metadata.");
+  }
+
+  const combined = new Uint8Array(ciphertext.length + authTag.length);
+  combined.set(ciphertext, 0);
+  combined.set(authTag, ciphertext.length);
+
+  const decryptedBuffer = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv, tagLength: 128 },
+    cryptoKey,
+    combined
+  );
+  const plaintext = new TextDecoder().decode(decryptedBuffer).trim();
+  if (!plaintext) {
+    throw new Error("Decrypted WhatsApp token is empty.");
+  }
+  return plaintext;
+}
+
+async function loadTenantCredentials(
+  supabase: ReturnType<typeof createClient>,
+  businessId: string,
+  encryptionKey: string
+): Promise<{ credentials: TenantWhatsAppCredentials | null; error?: string }> {
+  const { data: conn, error } = await supabase
+    .from("whatsapp_connections")
+    .select(
+      "business_id, status, waba_id, phone_number_id, template_name, template_language, encrypted_access_token, token_iv, token_auth_tag, token_expires_at"
+    )
+    .eq("business_id", businessId)
+    .maybeSingle<WhatsAppConnectionDbRow>();
+
+  if (error) {
+    return { credentials: null, error: error.message };
+  }
+
+  if (
+    !conn ||
+    conn.status !== "connected" ||
+    !conn.waba_id ||
+    !conn.phone_number_id ||
+    !conn.encrypted_access_token ||
+    !conn.token_iv ||
+    !conn.token_auth_tag
+  ) {
+    return {
+      credentials: null,
+      error: "Business does not have an active connected WhatsApp Business Account.",
+    };
+  }
+
+  if (conn.token_expires_at) {
+    const expMs = Date.parse(conn.token_expires_at);
+    if (Number.isFinite(expMs) && expMs <= Date.now()) {
+      return {
+        credentials: null,
+        error: "Business Meta WhatsApp access token has expired.",
+      };
+    }
+  }
+
+  try {
+    const accessToken = await decryptTokenWebCrypto(
+      conn.encrypted_access_token,
+      conn.token_iv,
+      conn.token_auth_tag,
+      encryptionKey
+    );
+
+    const defaultTemplateName =
+      (Deno.env.get("WHATSAPP_TEMPLATE_NAME") ?? "").trim() ||
+      "nexora_daily_business_report";
+    const defaultTemplateLanguage =
+      (Deno.env.get("WHATSAPP_TEMPLATE_LANGUAGE") ?? "").trim() || "en_US";
+    const apiVersion =
+      (Deno.env.get("WHATSAPP_API_VERSION") ?? "").trim() || "v21.0";
+
+    return {
+      credentials: {
+        wabaId: conn.waba_id,
+        phoneNumberId: conn.phone_number_id,
+        accessToken,
+        templateName: conn.template_name?.trim() || defaultTemplateName,
+        templateLanguage:
+          conn.template_language?.trim() || defaultTemplateLanguage,
+        apiVersion,
+      },
+    };
+  } catch {
+    return {
+      credentials: null,
+      error: "Failed to decrypt business WhatsApp access token.",
+    };
+  }
+}
+
 async function generateReportData(
   supabase: ReturnType<typeof createClient>,
   business: { id: string; name: string; currency: string },
@@ -238,7 +430,8 @@ async function generateReportData(
 
 async function sendMetaTemplateReport(
   recipientNumber: string,
-  report: DailyReportPayload
+  report: DailyReportPayload,
+  credentials: TenantWhatsAppCredentials
 ): Promise<{
   ok: boolean;
   messageId?: string;
@@ -256,23 +449,12 @@ async function sendMetaTemplateReport(
     };
   }
 
-  const accessToken = (Deno.env.get("WHATSAPP_ACCESS_TOKEN") ?? "").trim();
-  const phoneNumberId = (Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") ?? "").trim();
-  const templateName =
-    (Deno.env.get("WHATSAPP_TEMPLATE_NAME") ?? "").trim() ||
-    "nexora_daily_business_report";
-  const templateLanguage =
-    (Deno.env.get("WHATSAPP_TEMPLATE_LANGUAGE") ?? "").trim() || "en_US";
-  const apiVersion =
-    (Deno.env.get("WHATSAPP_API_VERSION") ?? "").trim() || "v21.0";
-
-  if (!accessToken || !phoneNumberId) {
+  if (!credentials.accessToken || !credentials.phoneNumberId) {
     return {
       ok: false,
-      errorCode: "WHATSAPP_NOT_CONFIGURED",
-      errorMessage:
-        "Missing WHATSAPP_ACCESS_TOKEN or WHATSAPP_PHONE_NUMBER_ID in Edge Function secrets.",
-      retryable: true,
+      errorCode: "WHATSAPP_NOT_CONNECTED",
+      errorMessage: "Business WhatsApp credentials are missing.",
+      retryable: false,
     };
   }
 
@@ -301,14 +483,14 @@ async function sendMetaTemplateReport(
   ].map((text) => ({ type: "text", text }));
 
   const endpoint = `https://graph.facebook.com/${encodeURIComponent(
-    apiVersion
-  )}/${encodeURIComponent(phoneNumberId)}/messages`;
+    credentials.apiVersion
+  )}/${encodeURIComponent(credentials.phoneNumberId)}/messages`;
 
   try {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${accessToken}`,
+        Authorization: `Bearer ${credentials.accessToken}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -317,8 +499,8 @@ async function sendMetaTemplateReport(
         to: digits,
         type: "template",
         template: {
-          name: templateName,
-          language: { code: templateLanguage },
+          name: credentials.templateName,
+          language: { code: credentials.templateLanguage },
           components: [{ type: "body", parameters }],
         },
       }),
@@ -371,14 +553,41 @@ Deno.serve(async (req: Request) => {
     : "";
 
   const authorized =
-    (Boolean(serviceRoleKey) && bearerToken === serviceRoleKey) ||
-    (Boolean(cronSecret) && cronHeader === cronSecret);
+    (Boolean(serviceRoleKey) &&
+      timingSafeEqualStrings(bearerToken, serviceRoleKey)) ||
+    (Boolean(cronSecret) && timingSafeEqualStrings(cronHeader, cronSecret));
 
   if (!authorized || !supabaseUrl || !serviceRoleKey) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { "Content-Type": "application/json" },
     });
+  }
+
+  // Platform-wide kill switch: paused unless explicitly set to "false"
+  if (Deno.env.get("WHATSAPP_INTEGRATION_PAUSED") !== "false") {
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        paused: true,
+        message: "WhatsApp integration is currently paused.",
+      }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  }
+
+  const encryptionKey = (Deno.env.get("WHATSAPP_TOKEN_ENCRYPTION_KEY") ?? "").trim();
+  if (!encryptionKey) {
+    return new Response(
+      JSON.stringify({ error: "Missing WHATSAPP_TOKEN_ENCRYPTION_KEY secret." }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -390,6 +599,7 @@ Deno.serve(async (req: Request) => {
     checkedSettings: 0,
     dispatched: 0,
     skippedNotDue: 0,
+    skippedNotConnected: 0,
     skippedAlreadySentToday: 0,
     retried: 0,
     failed: 0,
@@ -437,6 +647,23 @@ Deno.serve(async (req: Request) => {
       continue;
     }
 
+    // Load strictly this business's own WhatsApp connection & decrypted token
+    const tenantCreds = await loadTenantCredentials(
+      supabase,
+      biz.id,
+      encryptionKey
+    );
+    if (!tenantCreds.credentials) {
+      summary.skippedNotConnected += 1;
+      await supabase
+        .from("whatsapp_report_settings")
+        .update({
+          last_error: tenantCreds.error ?? "WhatsApp Business Account not connected.",
+        })
+        .eq("business_id", biz.id);
+      continue;
+    }
+
     const periodStart =
       frequency === "weekly"
         ? getWeeklyStartIso(localClock.dateIso)
@@ -459,6 +686,8 @@ Deno.serve(async (req: Request) => {
         idempotency_key: idempotencyKey,
         attempt_count: 1,
         max_attempts: 3,
+        waba_id: tenantCreds.credentials.wabaId,
+        phone_number_id: tenantCreds.credentials.phoneNumberId,
       })
       .select("id")
       .single();
@@ -481,7 +710,11 @@ Deno.serve(async (req: Request) => {
         periodStart,
         frequency
       );
-      const sendRes = await sendMetaTemplateReport(setting.recipient_number, report);
+      const sendRes = await sendMetaTemplateReport(
+        setting.recipient_number,
+        report,
+        tenantCreds.credentials
+      );
       const finishedIso = new Date().toISOString();
       const status = sendRes.ok ? "sent" : "failed";
 
@@ -541,7 +774,7 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // 2. Process due retries for temporary failures
+  // 2. Process due retries for temporary failures (strictly per-tenant credentials)
   const { data: dueRetries } = await supabase
     .from("whatsapp_report_logs")
     .select(
@@ -567,7 +800,38 @@ Deno.serve(async (req: Request) => {
       await supabase
         .from("whatsapp_report_logs")
         .update({ next_retry_at: null })
-        .eq("id", log.id);
+        .eq("id", log.id)
+        .eq("business_id", biz.id);
+      continue;
+    }
+
+    const tenantCreds = await loadTenantCredentials(
+      supabase,
+      biz.id,
+      encryptionKey
+    );
+    if (!tenantCreds.credentials) {
+      await supabase
+        .from("whatsapp_report_logs")
+        .update({
+          next_retry_at: null,
+          error_code: "WHATSAPP_NOT_CONNECTED",
+          error_message:
+            tenantCreds.error ?? "WhatsApp Business Account is not connected.",
+        })
+        .eq("id", log.id)
+        .eq("business_id", biz.id);
+      summary.failed += 1;
+      continue;
+    }
+
+    const claimed = await claimDueRetryLog(
+      supabase,
+      log.id,
+      biz.id,
+      log.attempt_count
+    );
+    if (!claimed) {
       continue;
     }
 
@@ -585,7 +849,11 @@ Deno.serve(async (req: Request) => {
         retryPeriodStart,
         retryFrequency
       );
-      const sendRes = await sendMetaTemplateReport(log.recipient_number, report);
+      const sendRes = await sendMetaTemplateReport(
+        log.recipient_number,
+        report,
+        tenantCreds.credentials
+      );
       const finishedIso = new Date().toISOString();
       const status = sendRes.ok ? "sent" : "failed";
 
@@ -596,6 +864,8 @@ Deno.serve(async (req: Request) => {
             status,
             attempt_count: nextAttempts,
             provider_message_id: sendRes.messageId ?? null,
+            waba_id: tenantCreds.credentials.wabaId,
+            phone_number_id: tenantCreds.credentials.phoneNumberId,
             error_code: sendRes.ok ? null : (sendRes.errorCode ?? "RETRY_FAILED"),
             error_message: sendRes.ok ? null : (sendRes.errorMessage ?? "Retry failed."),
             next_retry_at:
@@ -619,7 +889,22 @@ Deno.serve(async (req: Request) => {
 
       if (sendRes.ok) summary.retried += 1;
       else summary.failed += 1;
-    } catch {
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : "Retry processing error";
+      await supabase
+        .from("whatsapp_report_logs")
+        .update({
+          status: "failed",
+          attempt_count: nextAttempts,
+          error_code: "RETRY_ERROR",
+          error_message: errMsg,
+          next_retry_at:
+            nextAttempts < log.max_attempts
+              ? computeNextRetryIso(nextAttempts)
+              : null,
+        })
+        .eq("id", log.id)
+        .eq("business_id", biz.id);
       summary.failed += 1;
     }
   }

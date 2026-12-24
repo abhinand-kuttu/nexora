@@ -11,6 +11,8 @@ import type {
   PaymentRow,
   ProfileRow,
   ServiceRow,
+  WhatsAppConnectionMethod,
+  WhatsAppConnectionStatus,
 } from "./database";
 
 export interface BusinessWithCategory extends BusinessRow {
@@ -140,10 +142,49 @@ export interface DailyWhatsAppReportData {
 
 export interface WhatsAppConnectionTestData {
   configured: boolean;
+  paused?: boolean;
+  wabaId?: string;
+  phoneNumberId?: string;
   displayPhoneNumber?: string;
   verifiedName?: string;
   qualityRating?: string;
   templateName?: string;
+}
+
+export interface WhatsAppDiscoveredPhoneNumber {
+  phoneNumberId: string;
+  displayPhoneNumber: string;
+  verifiedName: string | null;
+  qualityRating: string | null;
+}
+
+export interface WhatsAppDiscoveredWaba {
+  wabaId: string;
+  wabaName: string;
+  phoneNumbers: WhatsAppDiscoveredPhoneNumber[];
+}
+
+export interface WhatsAppConnectionSummary {
+  businessId: string;
+  status: WhatsAppConnectionStatus;
+  connectionMethod: WhatsAppConnectionMethod | null;
+  wabaId: string | null;
+  wabaName: string | null;
+  phoneNumberId: string | null;
+  displayPhoneNumber: string | null;
+  verifiedName: string | null;
+  qualityRating: string | null;
+  templateName: string;
+  templateLanguage: string;
+  availableAccounts: WhatsAppDiscoveredWaba[];
+  tokenExpiresAt: string | null;
+  connectedAt: string | null;
+  disconnectedAt: string | null;
+  lastError: string | null;
+  hasStoredToken: boolean;
+  integrationPaused: boolean;
+  oauthConfigured: boolean;
+  embeddedSignupConfigured: boolean;
 }
 
 export interface DemoMetricCard {
