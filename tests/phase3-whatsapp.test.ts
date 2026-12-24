@@ -17,6 +17,7 @@ import {
   calculateWeeklyWhatsAppReport,
   computeNextRetryIso,
   getLocalClockInTimezone,
+  getWeeklyDateRange,
   isDailyReportDueNow,
   isRetryableMetaFailure,
   isWeeklyReportDueNow,
@@ -411,32 +412,32 @@ describe("Phase 3 Daily Report Calculation & Template Payload", () => {
     );
   });
 
-  it("aggregates 7-day weekly bookings, customers, and collected payments only within the week window", () => {
-    // Week window ending 2026-12-22 spans 2026-12-16 .. 2026-12-22 inclusive
+  it("aggregates Monday–Sunday weekly bookings, customers, and collected payments strictly within the Mon–Sun window", () => {
+    // Sunday 2026-12-20 spans Monday 2026-12-14 .. Sunday 2026-12-20 inclusive
     const weekly = calculateWeeklyWhatsAppReport({
       businessId: "11111111-1111-4111-8111-111111111111",
       businessName: "Apex Auto Spa",
       currency: "INR",
       timezone: "Asia/Kolkata",
-      reportDate: "2026-12-22",
+      reportDate: "2026-12-20",
       bookings: [
         {
           id: "w1",
-          booking_date: "2026-12-16", // Start of week -> included
+          booking_date: "2026-12-14", // Monday start -> included
           status: "completed",
           total_amount: 1000,
           amount_paid: 1000,
         },
         {
           id: "w2",
-          booking_date: "2026-12-22", // End of week -> included
+          booking_date: "2026-12-20", // Sunday end -> included
           status: "confirmed",
           total_amount: 500,
           amount_paid: 200,
         },
         {
           id: "old",
-          booking_date: "2026-12-15", // Prior week -> excluded from weekly bookings
+          booking_date: "2026-12-13", // Prior Sunday -> excluded from Mon–Sun bookings
           status: "completed",
           total_amount: 800,
           amount_paid: 500,
@@ -444,31 +445,32 @@ describe("Phase 3 Daily Report Calculation & Template Payload", () => {
       ],
       customers: [
         { id: "c1", created_at: "2026-12-18T10:00:00.000Z" },
-        { id: "c-old", created_at: "2026-12-14T10:00:00.000Z" },
+        { id: "c-old", created_at: "2026-12-13T10:00:00.000Z" },
       ],
       payments: [
         {
           id: "p1",
           amount: 1000,
           payment_method: "upi",
-          payment_date: "2026-12-16T12:00:00.000Z",
+          payment_date: "2026-12-14T12:00:00.000Z",
         },
         {
           id: "p2",
           amount: 200,
           payment_method: "cash",
-          payment_date: "2026-12-22T11:00:00.000Z",
+          payment_date: "2026-12-20T11:00:00.000Z",
         },
         {
           id: "p-old",
           amount: 500,
           payment_method: "card",
-          payment_date: "2026-12-15T10:00:00.000Z",
+          payment_date: "2026-12-13T10:00:00.000Z",
         },
       ],
     });
 
-    assert.equal(weekly.periodStart, "2026-12-16");
+    assert.equal(weekly.periodStart, "2026-12-14");
+    assert.equal(weekly.reportDate, "2026-12-20");
     assert.equal(weekly.frequency, "weekly");
     assert.equal(weekly.totalBookings, 2);
     assert.equal(weekly.completedBookings, 1);
@@ -479,6 +481,55 @@ describe("Phase 3 Daily Report Calculation & Template Payload", () => {
     assert.equal(weekly.paymentMethodBreakdown.upi, 1000);
     assert.equal(weekly.paymentMethodBreakdown.cash, 200);
     assert.equal(weekly.paymentMethodBreakdown.card, 0);
+
+    // Mid-week call (e.g. Tuesday 2026-12-22) must snap to previous Mon–Sun (2026-12-14 .. 2026-12-20)
+    // and exclude partial current-week Mon/Tue payments & bookings
+    const midWeekWeekly = calculateWeeklyWhatsAppReport({
+      businessId: "11111111-1111-4111-8111-111111111111",
+      businessName: "Apex Auto Spa",
+      currency: "INR",
+      timezone: "Asia/Kolkata",
+      reportDate: "2026-12-22",
+      bookings: [
+        {
+          id: "w1",
+          booking_date: "2026-12-14",
+          status: "completed",
+          total_amount: 1000,
+          amount_paid: 1000,
+        },
+        {
+          id: "next-week-tue",
+          booking_date: "2026-12-22",
+          status: "completed",
+          total_amount: 900,
+          amount_paid: 900,
+        },
+      ],
+      customers: [
+        { id: "c1", created_at: "2026-12-20T12:00:00.000Z" },
+        { id: "c-next", created_at: "2026-12-22T12:00:00.000Z" },
+      ],
+      payments: [
+        {
+          id: "p1",
+          amount: 1000,
+          payment_method: "upi",
+          payment_date: "2026-12-14T12:00:00.000Z",
+        },
+        {
+          id: "p-next",
+          amount: 900,
+          payment_method: "cash",
+          payment_date: "2026-12-22T12:00:00.000Z",
+        },
+      ],
+    });
+    assert.equal(midWeekWeekly.periodStart, "2026-12-14");
+    assert.equal(midWeekWeekly.reportDate, "2026-12-20");
+    assert.equal(midWeekWeekly.totalBookings, 1);
+    assert.equal(midWeekWeekly.newCustomers, 1);
+    assert.equal(midWeekWeekly.totalRevenueCollected, 1000);
   });
 });
 
@@ -1153,5 +1204,34 @@ describe("Phase 3 Meta Business Portfolio & Weekly-Only Enforcement", () => {
     assert.ok(edgeFnContent.includes("summary.skippedDailyDisabled"));
     assert.ok(edgeFnContent.includes('const frequency = "weekly" as const;'));
     assert.ok(edgeFnContent.includes('const retryFrequency = "weekly" as const;'));
+    assert.ok(edgeFnContent.includes("function getWeeklyDateRange("));
+  });
+
+  it("computes previous completed Monday–Sunday period on all weekdays", () => {
+    // Sun 2026-12-20 -> Mon 2026-12-14 .. Sun 2026-12-20
+    assert.deepEqual(getWeeklyDateRange("2026-12-20"), {
+      periodStart: "2026-12-14",
+      periodEnd: "2026-12-20",
+    });
+    // Mon 2026-12-21 -> previous Mon–Sun (2026-12-14 .. 2026-12-20)
+    assert.deepEqual(getWeeklyDateRange("2026-12-21"), {
+      periodStart: "2026-12-14",
+      periodEnd: "2026-12-20",
+    });
+    // Thu 2026-12-24 -> previous Mon–Sun (2026-12-14 .. 2026-12-20)
+    assert.deepEqual(getWeeklyDateRange("2026-12-24"), {
+      periodStart: "2026-12-14",
+      periodEnd: "2026-12-20",
+    });
+    // Sat 2026-12-26 -> previous Mon–Sun (2026-12-14 .. 2026-12-20)
+    assert.deepEqual(getWeeklyDateRange("2026-12-26"), {
+      periodStart: "2026-12-14",
+      periodEnd: "2026-12-20",
+    });
+    // Next Sun 2026-12-27 -> Mon 2026-12-21 .. Sun 2026-12-27
+    assert.deepEqual(getWeeklyDateRange("2026-12-27"), {
+      periodStart: "2026-12-21",
+      periodEnd: "2026-12-27",
+    });
   });
 });

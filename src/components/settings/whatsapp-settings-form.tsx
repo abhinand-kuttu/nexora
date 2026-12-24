@@ -583,7 +583,7 @@ export function WhatsAppSettingsForm({
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <CardTitle>Weekly Report Preview (Last 7 Days)</CardTitle>
+                  <CardTitle>Weekly Report Preview (Mon–Sun)</CardTitle>
                   <CardDescription>
                     Calculated directly from collected payments &amp; bookings
                   </CardDescription>

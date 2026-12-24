@@ -141,10 +141,21 @@ function getLocalClockInTimezone(now: Date, timezone: string) {
   };
 }
 
-function getWeeklyStartIso(endDateIso: string): string {
-  const endUtc = new Date(`${endDateIso}T00:00:00Z`);
-  if (Number.isNaN(endUtc.getTime())) return endDateIso;
-  return new Date(endUtc.getTime() - 6 * 86_400_000).toISOString().slice(0, 10);
+function getWeeklyDateRange(referenceDateIso: string): {
+  periodStart: string;
+  periodEnd: string;
+} {
+  const refUtc = new Date(`${referenceDateIso}T00:00:00Z`);
+  if (Number.isNaN(refUtc.getTime())) {
+    return { periodStart: referenceDateIso, periodEnd: referenceDateIso };
+  }
+  const daysSinceSunday = refUtc.getUTCDay();
+  const periodEndUtc = new Date(refUtc.getTime() - daysSinceSunday * 86_400_000);
+  const periodStartUtc = new Date(periodEndUtc.getTime() - 6 * 86_400_000);
+  return {
+    periodStart: periodStartUtc.toISOString().slice(0, 10),
+    periodEnd: periodEndUtc.toISOString().slice(0, 10),
+  };
 }
 
 function parseTimeToMinutes(hhmm: string): number | null {
@@ -670,8 +681,8 @@ Deno.serve(async (req: Request) => {
       continue;
     }
 
-    const periodStart = getWeeklyStartIso(localClock.dateIso);
-    const idempotencyKey = `${frequency}:${biz.id}:${localClock.dateIso}`;
+    const { periodStart, periodEnd } = getWeeklyDateRange(localClock.dateIso);
+    const idempotencyKey = `${frequency}:${biz.id}:${periodEnd}`;
 
     // Atomic idempotent claim: unique index prevents duplicate scheduled sends
     const { data: claimedLog, error: claimErr } = await supabase
@@ -679,7 +690,7 @@ Deno.serve(async (req: Request) => {
       .insert({
         business_id: biz.id,
         report_period_start: periodStart,
-        report_date: localClock.dateIso,
+        report_date: periodEnd,
         scheduled_for: now.toISOString(),
         recipient_number: setting.recipient_number,
         timezone: tz,
@@ -709,7 +720,7 @@ Deno.serve(async (req: Request) => {
         supabase,
         biz,
         tz,
-        localClock.dateIso,
+        periodEnd,
         periodStart,
         frequency
       );
@@ -854,16 +865,22 @@ Deno.serve(async (req: Request) => {
 
     const nextAttempts = log.attempt_count + 1;
     try {
-      const retryPeriodStart =
-        log.report_period_start && log.report_period_start !== log.report_date
-          ? log.report_period_start
-          : getWeeklyStartIso(log.report_date);
+      const hasExplicitPeriod =
+        Boolean(log.report_period_start) &&
+        log.report_period_start !== log.report_date;
+      const retryRange = getWeeklyDateRange(log.report_date);
+      const retryPeriodStart = hasExplicitPeriod
+        ? log.report_period_start
+        : retryRange.periodStart;
+      const retryEndDate = hasExplicitPeriod
+        ? log.report_date
+        : retryRange.periodEnd;
       const retryFrequency = "weekly" as const;
       const report = await generateReportData(
         supabase,
         biz,
         log.timezone || "Asia/Kolkata",
-        log.report_date,
+        retryEndDate,
         retryPeriodStart,
         retryFrequency
       );

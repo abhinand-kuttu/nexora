@@ -812,13 +812,14 @@ async function executeLoggedDiagnosticSend({
   }
 
   const tz = settings.timezone || "Asia/Kolkata";
-  const targetDate = reportDate(tz);
+  const weeklyRange = getWeeklyDateRange(reportDate(tz));
+  const targetDate = weeklyRange.periodEnd;
   const idempotencyKey = `${keyPrefix}:${businessId}:${Date.now()}:${crypto.randomUUID()}`;
   let { data: logRow, error: insertError } = await supabase
     .from("whatsapp_report_logs")
     .insert({
       business_id: businessId,
-      report_period_start: getWeeklyDateRange(targetDate).periodStart,
+      report_period_start: weeklyRange.periodStart,
       report_date: targetDate,
       scheduled_for: new Date().toISOString(),
       recipient_number: normalizedPhone,

@@ -96,20 +96,24 @@ export function parseTimeToMinutes(timeHHMM: string): number | null {
 }
 
 /**
- * Returns the inclusive 7-day window [periodStart .. periodEnd] ending on `endDateIso`.
+ * Returns the inclusive Monday–Sunday weekly reporting window [periodStart .. periodEnd].
+ * - When `referenceDateIso` is Sunday (UTC day 0), returns the Monday–Sunday week ending on that Sunday.
+ * - When `referenceDateIso` is Monday–Saturday (UTC days 1..6), returns the previous completed Monday–Sunday week.
  */
-export function getWeeklyDateRange(endDateIso: string): {
+export function getWeeklyDateRange(referenceDateIso: string): {
   periodStart: string;
   periodEnd: string;
 } {
-  const endUtc = new Date(`${endDateIso}T00:00:00Z`);
-  if (Number.isNaN(endUtc.getTime())) {
-    return { periodStart: endDateIso, periodEnd: endDateIso };
+  const refUtc = new Date(`${referenceDateIso}T00:00:00Z`);
+  if (Number.isNaN(refUtc.getTime())) {
+    return { periodStart: referenceDateIso, periodEnd: referenceDateIso };
   }
-  const startUtc = new Date(endUtc.getTime() - 6 * 86_400_000);
+  const daysSinceSunday = refUtc.getUTCDay();
+  const periodEndUtc = new Date(refUtc.getTime() - daysSinceSunday * 86_400_000);
+  const periodStartUtc = new Date(periodEndUtc.getTime() - 6 * 86_400_000);
   return {
-    periodStart: startUtc.toISOString().slice(0, 10),
-    periodEnd: endDateIso,
+    periodStart: periodStartUtc.toISOString().slice(0, 10),
+    periodEnd: periodEndUtc.toISOString().slice(0, 10),
   };
 }
 
@@ -274,9 +278,10 @@ export function calculateWeeklyWhatsAppReport(args: {
   customers: ReportCustomerRecord[];
   payments: ReportPaymentRecord[];
 }): DailyWhatsAppReportData {
-  const { periodStart } = getWeeklyDateRange(args.reportDate);
+  const { periodStart, periodEnd } = getWeeklyDateRange(args.reportDate);
   return calculateDailyWhatsAppReport({
     ...args,
+    reportDate: periodEnd,
     periodStart,
     frequency: "weekly",
   });
@@ -332,7 +337,7 @@ export function formatDailyReportPreviewMessage(
     ? `Nexora Weekly Owner Report — ${report.businessName}`
     : `Nexora Daily Business Report — ${report.businessName}`;
   const dateLine = isWeekly
-    ? `Period (7 days): ${formatReportPeriodLabel(report)} (${report.timezone})`
+    ? `Period (Mon–Sun): ${formatReportPeriodLabel(report)} (${report.timezone})`
     : `Date: ${formatShortDate(report.reportDate)} (${report.timezone})`;
 
   return [
