@@ -270,7 +270,7 @@ export function buildMetaOAuthAuthorizeUrl({
   url.searchParams.set("response_type", "code");
   url.searchParams.set(
     "scope",
-    "whatsapp_business_management,whatsapp_business_messaging,business_management"
+    "whatsapp_business_management,whatsapp_business_messaging"
   );
 
   if (config.embeddedSignupConfigId) {
