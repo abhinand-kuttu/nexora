@@ -638,6 +638,8 @@ export interface Database {
           status: WhatsAppConnectionStatus;
           connection_method: WhatsAppConnectionMethod | null;
           meta_user_id: string | null;
+          meta_business_id?: string | null;
+          meta_business_name?: string | null;
           waba_id: string | null;
           waba_name: string | null;
           phone_number_id: string | null;
@@ -664,6 +666,8 @@ export interface Database {
           status?: WhatsAppConnectionStatus;
           connection_method?: WhatsAppConnectionMethod | null;
           meta_user_id?: string | null;
+          meta_business_id?: string | null;
+          meta_business_name?: string | null;
           waba_id?: string | null;
           waba_name?: string | null;
           phone_number_id?: string | null;
@@ -690,6 +694,8 @@ export interface Database {
           status?: WhatsAppConnectionStatus;
           connection_method?: WhatsAppConnectionMethod | null;
           meta_user_id?: string | null;
+          meta_business_id?: string | null;
+          meta_business_name?: string | null;
           waba_id?: string | null;
           waba_name?: string | null;
           phone_number_id?: string | null;

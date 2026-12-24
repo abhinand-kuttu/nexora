@@ -79,7 +79,8 @@ interface WhatsAppOAuthModule {
   resolveMatchedWhatsAppAccount: (
     accounts: WhatsAppDiscoveredWaba[],
     hintWabaId?: string,
-    hintPhoneNumberId?: string
+    hintPhoneNumberId?: string,
+    hintBusinessId?: string
   ) => {
     waba: WhatsAppDiscoveredWaba;
     phone: WhatsAppDiscoveredPhoneNumber;
@@ -910,6 +911,55 @@ describe("Phase 3 Multi-Tenant WABA & Phone Asset Matching", () => {
       assert.equal(singleFallback.phone.phoneNumberId, "phone-alpha-1");
     }
   });
+
+  it("scopes matching via hintBusinessId to the matching Meta Business Portfolio and returns null when unmatched or ambiguous", () => {
+    const portfolioAccounts: WhatsAppDiscoveredWaba[] = [
+      {
+        ...multiAccounts[0],
+        metaBusinessId: "biz-portfolio-alpha",
+        metaBusinessName: "Alpha Group",
+      },
+      {
+        ...multiAccounts[1],
+        metaBusinessId: "biz-portfolio-beta",
+        metaBusinessName: "Beta Group",
+      },
+    ];
+
+    // Matches the single WABA + phone belonging to the hinted Meta Business Portfolio
+    const matchedBeta = oauthMod.resolveMatchedWhatsAppAccount(
+      portfolioAccounts,
+      undefined,
+      undefined,
+      "biz-portfolio-beta"
+    );
+    assert.ok(matchedBeta);
+    assert.equal(matchedBeta.waba.wabaId, "waba-beta");
+    assert.equal(matchedBeta.waba.metaBusinessId, "biz-portfolio-beta");
+    assert.equal(matchedBeta.phone.phoneNumberId, "phone-beta-1");
+
+    // Returns null when the matched portfolio has multiple phone numbers (pending_selection)
+    assert.equal(
+      oauthMod.resolveMatchedWhatsAppAccount(
+        portfolioAccounts,
+        undefined,
+        undefined,
+        "biz-portfolio-alpha"
+      ),
+      null
+    );
+
+    // Returns null when hintBusinessId does not match any discovered portfolio among multiple accounts
+    assert.equal(
+      oauthMod.resolveMatchedWhatsAppAccount(
+        portfolioAccounts,
+        undefined,
+        undefined,
+        "biz-portfolio-unknown"
+      ),
+      null
+    );
+  });
 });
 
 describe("Phase 3 Paused Integration Guard & Multi-Tenant Security Audit", () => {
@@ -1052,5 +1102,56 @@ describe("Phase 3 Paused Integration Guard & Multi-Tenant Security Audit", () =>
     assert.ok(edgeFnContent.includes('.eq("business_id", businessId)'));
     assert.equal(edgeFnContent.includes("WHATSAPP_ACCESS_TOKEN"), false);
     assert.equal(edgeFnContent.includes("WHATSAPP_PHONE_NUMBER_ID"), false);
+  });
+});
+
+describe("Phase 3 Meta Business Portfolio & Weekly-Only Enforcement", () => {
+  it("adds meta_business_id and meta_business_name columns and converts daily report_frequency rows to weekly in migration", () => {
+    const migrationPath = path.join(
+      PROJECT_ROOT,
+      "supabase",
+      "migrations",
+      "20261224193500_phase3_meta_business_portfolio_weekly_only.sql"
+    );
+    const sql = fs.readFileSync(migrationPath, "utf8");
+
+    assert.ok(sql.includes("ALTER TABLE public.whatsapp_connections"));
+    assert.ok(sql.includes("ADD COLUMN IF NOT EXISTS meta_business_id text"));
+    assert.ok(sql.includes("ADD COLUMN IF NOT EXISTS meta_business_name text"));
+    assert.ok(sql.includes("UPDATE public.whatsapp_report_settings"));
+    assert.ok(sql.includes("SET report_frequency = 'weekly'"));
+    assert.ok(sql.includes("WHERE report_frequency = 'daily'"));
+  });
+
+  it("enforces weekly-only reports in server actions and skips daily schedules and daily logs in the Edge Function", () => {
+    const actionsContent = fs.readFileSync(
+      path.join(PROJECT_ROOT, "src", "lib", "actions", "whatsapp.ts"),
+      "utf8"
+    );
+    assert.equal(
+      actionsContent.includes("generateDailyWhatsAppReportForBusiness"),
+      false,
+      "whatsapp.ts must not invoke generateDailyWhatsAppReportForBusiness"
+    );
+    assert.ok(
+      actionsContent.includes("generateWeeklyWhatsAppReportForBusiness")
+    );
+    assert.ok(actionsContent.includes('report_frequency: "weekly"'));
+
+    const edgeFnContent = fs.readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        "supabase",
+        "functions",
+        "send-daily-whatsapp-reports",
+        "index.ts"
+      ),
+      "utf8"
+    );
+    assert.ok(edgeFnContent.includes('setting.report_frequency === "daily"'));
+    assert.ok(edgeFnContent.includes('log.idempotency_key.startsWith("daily:")'));
+    assert.ok(edgeFnContent.includes("summary.skippedDailyDisabled"));
+    assert.ok(edgeFnContent.includes('const frequency = "weekly" as const;'));
+    assert.ok(edgeFnContent.includes('const retryFrequency = "weekly" as const;'));
   });
 });

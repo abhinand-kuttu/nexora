@@ -25,7 +25,6 @@ import {
 } from "@/lib/whatsapp/report-format";
 import {
   buildWhatsAppConnectionSummary,
-  generateDailyWhatsAppReportForBusiness,
   generateWeeklyWhatsAppReportForBusiness,
   getDecryptedWhatsAppCredentialsForBusiness,
   getWhatsAppConnectionSummaryForBusiness,
@@ -38,7 +37,7 @@ import {
   type WhatsAppConnectionCredentials,
   type WhatsAppSendResult,
 } from "@/lib/whatsapp/cloud-api";
-import type { Json } from "@/types/database";
+import type { Json, WhatsAppConnectionRow } from "@/types/database";
 import type {
   ActionResult,
   DailyWhatsAppReportData,
@@ -50,13 +49,21 @@ import type {
 const TEMPLATE_NAME_REGEX = /^[a-z0-9_]{1,128}$/;
 const TEMPLATE_LANGUAGE_REGEX = /^[a-z]{2,3}(_[A-Za-z0-9]{2,4})?$/;
 
+const CONN_SUMMARY_LEGACY_COLUMNS =
+  "id, business_id, status, connection_method, waba_id, waba_name, phone_number_id, display_phone_number, verified_name, quality_rating, template_name, template_language, available_accounts, encrypted_access_token, token_iv, token_auth_tag, token_expires_at, connected_at, disconnected_at, last_error";
+
+const CONN_SUMMARY_COLUMNS =
+  "id, business_id, status, connection_method, meta_business_id, meta_business_name, waba_id, waba_name, phone_number_id, display_phone_number, verified_name, quality_rating, template_name, template_language, available_accounts, encrypted_access_token, token_iv, token_auth_tag, token_expires_at, connected_at, disconnected_at, last_error";
+
 function isSchemaColumnMismatchError(
   error: { code?: string; message?: string } | null
 ): boolean {
   if (!error) return false;
   return (
     error.code === "PGRST204" ||
-    Boolean(error.message?.includes("schema cache"))
+    error.code === "42703" ||
+    (error.code !== "PGRST205" &&
+      Boolean(error.message?.includes("schema cache")))
   );
 }
 
@@ -64,6 +71,7 @@ export async function completeEmbeddedSignupAction(input: {
   code: string;
   wabaId?: string;
   phoneNumberId?: string;
+  metaBusinessId?: string;
 }): Promise<ActionResult<WhatsAppConnectionSummary>> {
   const workspace = await getWorkspaceContextOrRedirect();
 
@@ -91,6 +99,7 @@ export async function completeEmbeddedSignupAction(input: {
 
   const hintWabaId = (input.wabaId ?? "").trim();
   const hintPhoneNumberId = (input.phoneNumberId ?? "").trim();
+  const hintBusinessId = (input.metaBusinessId ?? "").trim();
   if (hintWabaId && !isValidMetaNumericId(hintWabaId)) {
     return {
       success: false,
@@ -103,6 +112,13 @@ export async function completeEmbeddedSignupAction(input: {
       success: false,
       error:
         "Invalid WhatsApp phone number ID returned by Meta Embedded Signup.",
+    };
+  }
+  if (hintBusinessId && !isValidMetaNumericId(hintBusinessId)) {
+    return {
+      success: false,
+      error:
+        "Invalid Meta Business Portfolio ID returned by Meta Embedded Signup.",
     };
   }
 
@@ -124,6 +140,7 @@ export async function completeEmbeddedSignupAction(input: {
     const discovery = await discoverMetaWhatsAppAccounts(
       tokenResult.accessToken,
       {
+        hintBusinessId: hintBusinessId || undefined,
         hintWabaId: hintWabaId || undefined,
         hintPhoneNumberId: hintPhoneNumberId || undefined,
       }
@@ -132,28 +149,40 @@ export async function completeEmbeddedSignupAction(input: {
     if (discovery.accounts.length === 0) {
       const noAccountMsg =
         "No WhatsApp Business phone numbers were found on the authorized Meta account.";
-      await supabase.from("whatsapp_connections").upsert(
-        {
-          business_id: businessId,
-          status: "error",
-          connection_method: "embedded_signup",
-          meta_user_id: discovery.metaUserId,
-          waba_id: null,
-          waba_name: null,
-          phone_number_id: null,
-          display_phone_number: null,
-          verified_name: null,
-          quality_rating: null,
-          available_accounts: [],
-          encrypted_access_token: null,
-          token_iv: null,
-          token_auth_tag: null,
-          token_expires_at: null,
-          connected_by: workspace.user.id,
-          last_error: noAccountMsg,
-        },
-        { onConflict: "business_id" }
-      );
+      const baseNoAccountPayload = {
+        business_id: businessId,
+        status: "error" as const,
+        connection_method: "embedded_signup" as const,
+        meta_user_id: discovery.metaUserId,
+        waba_id: null,
+        waba_name: null,
+        phone_number_id: null,
+        display_phone_number: null,
+        verified_name: null,
+        quality_rating: null,
+        available_accounts: [] as Json,
+        encrypted_access_token: null,
+        token_iv: null,
+        token_auth_tag: null,
+        token_expires_at: null,
+        connected_by: workspace.user.id,
+        last_error: noAccountMsg,
+      };
+      const { error: noAccountErr } = await supabase
+        .from("whatsapp_connections")
+        .upsert(
+          {
+            ...baseNoAccountPayload,
+            meta_business_id: hintBusinessId || null,
+            meta_business_name: null,
+          },
+          { onConflict: "business_id" }
+        );
+      if (isSchemaColumnMismatchError(noAccountErr)) {
+        await supabase
+          .from("whatsapp_connections")
+          .upsert(baseNoAccountPayload, { onConflict: "business_id" });
+      }
       return { success: false, error: noAccountMsg };
     }
 
@@ -161,48 +190,75 @@ export async function completeEmbeddedSignupAction(input: {
     const matched = resolveMatchedWhatsAppAccount(
       discovery.accounts,
       hintWabaId || undefined,
-      hintPhoneNumberId || undefined
+      hintPhoneNumberId || undefined,
+      hintBusinessId || undefined
     );
 
-    const { data: savedRow, error: upsertError } = await supabase
+    const matchedMetaBusinessId =
+      matched?.waba.metaBusinessId ?? (hintBusinessId || null);
+    const matchedMetaBusinessName =
+      matched?.waba.metaBusinessName ??
+      (hintBusinessId
+        ? (discovery.accounts.find((a) => a.metaBusinessId === hintBusinessId)
+            ?.metaBusinessName ?? null)
+        : null);
+
+    const baseSavePayload = {
+      business_id: businessId,
+      status: matched
+        ? ("connected" as const)
+        : ("pending_selection" as const),
+      connection_method: "embedded_signup" as const,
+      meta_user_id: discovery.metaUserId,
+      waba_id: matched ? matched.waba.wabaId : null,
+      waba_name: matched ? matched.waba.wabaName : null,
+      phone_number_id: matched ? matched.phone.phoneNumberId : null,
+      display_phone_number: matched ? matched.phone.displayPhoneNumber : null,
+      verified_name: matched ? matched.phone.verifiedName : null,
+      quality_rating: matched ? matched.phone.qualityRating : null,
+      available_accounts: discovery.accounts as unknown as Json,
+      encrypted_access_token: encrypted.encryptedAccessToken,
+      token_iv: encrypted.tokenIv,
+      token_auth_tag: encrypted.tokenAuthTag,
+      token_expires_at: tokenResult.tokenExpiresAt,
+      connected_by: workspace.user.id,
+      connected_at: matched ? nowIso : null,
+      disconnected_at: null,
+      last_error: null,
+    };
+
+    let { data: savedRow, error: upsertError }: {
+      data: Partial<WhatsAppConnectionRow> | null;
+      error: { code?: string; message?: string } | null;
+    } = await supabase
       .from("whatsapp_connections")
       .upsert(
         {
-          business_id: businessId,
-          status: matched ? "connected" : "pending_selection",
-          connection_method: "embedded_signup",
-          meta_user_id: discovery.metaUserId,
-          waba_id: matched ? matched.waba.wabaId : null,
-          waba_name: matched ? matched.waba.wabaName : null,
-          phone_number_id: matched ? matched.phone.phoneNumberId : null,
-          display_phone_number: matched
-            ? matched.phone.displayPhoneNumber
-            : null,
-          verified_name: matched ? matched.phone.verifiedName : null,
-          quality_rating: matched ? matched.phone.qualityRating : null,
-          available_accounts: discovery.accounts as unknown as Json,
-          encrypted_access_token: encrypted.encryptedAccessToken,
-          token_iv: encrypted.tokenIv,
-          token_auth_tag: encrypted.tokenAuthTag,
-          token_expires_at: tokenResult.tokenExpiresAt,
-          connected_by: workspace.user.id,
-          connected_at: matched ? nowIso : null,
-          disconnected_at: null,
-          last_error: null,
+          ...baseSavePayload,
+          meta_business_id: matchedMetaBusinessId,
+          meta_business_name: matchedMetaBusinessName,
         },
         { onConflict: "business_id" }
       )
-      .select(
-        "id, business_id, status, connection_method, waba_id, waba_name, phone_number_id, display_phone_number, verified_name, quality_rating, template_name, template_language, available_accounts, encrypted_access_token, token_iv, token_auth_tag, token_expires_at, connected_at, disconnected_at, last_error"
-      )
+      .select(CONN_SUMMARY_COLUMNS)
       .single();
+
+    if (isSchemaColumnMismatchError(upsertError)) {
+      const fallback = await supabase
+        .from("whatsapp_connections")
+        .upsert(baseSavePayload, { onConflict: "business_id" })
+        .select(CONN_SUMMARY_LEGACY_COLUMNS)
+        .single();
+      savedRow = fallback.data;
+      upsertError = fallback.error;
+    }
 
     if (upsertError) {
       return {
         success: false,
         error: isMissingPhase3TableError(upsertError)
           ? "Multi-tenant WhatsApp connections migration is pending."
-          : upsertError.message,
+          : (upsertError.message ?? "Failed to save WhatsApp connection."),
       };
     }
 
@@ -321,30 +377,48 @@ export async function selectWhatsAppAccountAction(input: {
 
   const nowIso = new Date().toISOString();
 
-  const { data: updatedRow, error: updateError } = await supabase
+  const baseSelectUpdate = {
+    status: "connected" as const,
+    waba_id: matchedWaba.wabaId,
+    waba_name: matchedWaba.wabaName,
+    phone_number_id: matchedPhone.phoneNumberId,
+    display_phone_number: matchedPhone.displayPhoneNumber,
+    verified_name: matchedPhone.verifiedName,
+    quality_rating: matchedPhone.qualityRating,
+    ...(cleanTemplateName ? { template_name: cleanTemplateName } : {}),
+    ...(cleanTemplateLanguage
+      ? { template_language: cleanTemplateLanguage }
+      : {}),
+    connected_by: workspace.user.id,
+    connected_at: nowIso,
+    disconnected_at: null,
+    last_error: null,
+  };
+
+  let { data: updatedRow, error: updateError }: {
+    data: Partial<WhatsAppConnectionRow> | null;
+    error: { code?: string; message?: string } | null;
+  } = await supabase
     .from("whatsapp_connections")
     .update({
-      status: "connected",
-      waba_id: matchedWaba.wabaId,
-      waba_name: matchedWaba.wabaName,
-      phone_number_id: matchedPhone.phoneNumberId,
-      display_phone_number: matchedPhone.displayPhoneNumber,
-      verified_name: matchedPhone.verifiedName,
-      quality_rating: matchedPhone.qualityRating,
-      ...(cleanTemplateName ? { template_name: cleanTemplateName } : {}),
-      ...(cleanTemplateLanguage
-        ? { template_language: cleanTemplateLanguage }
-        : {}),
-      connected_by: workspace.user.id,
-      connected_at: nowIso,
-      disconnected_at: null,
-      last_error: null,
+      ...baseSelectUpdate,
+      meta_business_id: matchedWaba.metaBusinessId ?? null,
+      meta_business_name: matchedWaba.metaBusinessName ?? null,
     })
     .eq("business_id", businessId)
-    .select(
-      "id, business_id, status, connection_method, waba_id, waba_name, phone_number_id, display_phone_number, verified_name, quality_rating, template_name, template_language, available_accounts, encrypted_access_token, token_iv, token_auth_tag, token_expires_at, connected_at, disconnected_at, last_error"
-    )
+    .select(CONN_SUMMARY_COLUMNS)
     .single();
+
+  if (isSchemaColumnMismatchError(updateError)) {
+    const fallback = await supabase
+      .from("whatsapp_connections")
+      .update(baseSelectUpdate)
+      .eq("business_id", businessId)
+      .select(CONN_SUMMARY_LEGACY_COLUMNS)
+      .single();
+    updatedRow = fallback.data;
+    updateError = fallback.error;
+  }
 
   if (updateError || !updatedRow) {
     return {
@@ -378,39 +452,56 @@ export async function disconnectWhatsAppConnectionAction(): Promise<
   const supabase = await createServerSupabaseClient();
   const nowIso = new Date().toISOString();
 
-  const { data: updatedConn, error: connErr } = await supabase
+  const baseDisconnectPayload = {
+    business_id: businessId,
+    status: "disconnected" as const,
+    connection_method: null,
+    meta_user_id: null,
+    waba_id: null,
+    waba_name: null,
+    phone_number_id: null,
+    display_phone_number: null,
+    verified_name: null,
+    quality_rating: null,
+    available_accounts: [] as Json,
+    encrypted_access_token: null,
+    token_iv: null,
+    token_auth_tag: null,
+    token_expires_at: null,
+    disconnected_at: nowIso,
+    last_error: null,
+  };
+
+  let { data: updatedConn, error: connErr }: {
+    data: Partial<WhatsAppConnectionRow> | null;
+    error: { code?: string; message?: string } | null;
+  } = await supabase
     .from("whatsapp_connections")
     .upsert(
       {
-        business_id: businessId,
-        status: "disconnected",
-        connection_method: null,
-        meta_user_id: null,
-        waba_id: null,
-        waba_name: null,
-        phone_number_id: null,
-        display_phone_number: null,
-        verified_name: null,
-        quality_rating: null,
-        available_accounts: [],
-        encrypted_access_token: null,
-        token_iv: null,
-        token_auth_tag: null,
-        token_expires_at: null,
-        disconnected_at: nowIso,
-        last_error: null,
+        ...baseDisconnectPayload,
+        meta_business_id: null,
+        meta_business_name: null,
       },
       { onConflict: "business_id" }
     )
-    .select(
-      "id, business_id, status, connection_method, waba_id, waba_name, phone_number_id, display_phone_number, verified_name, quality_rating, template_name, template_language, available_accounts, encrypted_access_token, token_iv, token_auth_tag, token_expires_at, connected_at, disconnected_at, last_error"
-    )
+    .select(CONN_SUMMARY_COLUMNS)
     .single();
+
+  if (isSchemaColumnMismatchError(connErr)) {
+    const fallback = await supabase
+      .from("whatsapp_connections")
+      .upsert(baseDisconnectPayload, { onConflict: "business_id" })
+      .select(CONN_SUMMARY_LEGACY_COLUMNS)
+      .single();
+    updatedConn = fallback.data;
+    connErr = fallback.error;
+  }
 
   if (connErr && !isMissingPhase3TableError(connErr)) {
     return {
       success: false,
-      error: connErr.message,
+      error: connErr.message ?? "Failed to disconnect WhatsApp connection.",
     };
   }
 
@@ -1013,31 +1104,14 @@ export async function retryWhatsAppReportLogAction(
       recipientNumber: logRow.recipient_number,
     });
   } else {
-    const payloadObj =
-      typeof logRow.report_payload === "object" &&
-      logRow.report_payload !== null &&
-      !Array.isArray(logRow.report_payload)
-        ? (logRow.report_payload as Record<string, unknown>)
-        : {};
-    const isWeekly =
-      Boolean(logRow.report_period_start) ||
-      payloadObj.frequency !== "daily";
-
-    const report: DailyWhatsAppReportData = isWeekly
-      ? await generateWeeklyWhatsAppReportForBusiness({
-          businessId: workspace.activeBusiness.id,
-          businessName: workspace.activeBusiness.name,
-          currency: workspace.activeBusiness.currency,
-          timezone: logRow.timezone,
-          reportDate: logRow.report_date,
-        })
-      : await generateDailyWhatsAppReportForBusiness({
-          businessId: workspace.activeBusiness.id,
-          businessName: workspace.activeBusiness.name,
-          currency: workspace.activeBusiness.currency,
-          timezone: logRow.timezone,
-          reportDate: logRow.report_date,
-        });
+    const report: DailyWhatsAppReportData =
+      await generateWeeklyWhatsAppReportForBusiness({
+        businessId: workspace.activeBusiness.id,
+        businessName: workspace.activeBusiness.name,
+        currency: workspace.activeBusiness.currency,
+        timezone: logRow.timezone,
+        reportDate: logRow.report_date,
+      });
     updatedPayload = report as unknown as Json;
     sendRes = await sendWhatsAppTemplateReport({
       credentials,

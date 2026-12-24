@@ -599,6 +599,7 @@ Deno.serve(async (req: Request) => {
     checkedSettings: 0,
     dispatched: 0,
     skippedNotDue: 0,
+    skippedDailyDisabled: 0,
     skippedNotConnected: 0,
     skippedAlreadySentToday: 0,
     retried: 0,
@@ -628,11 +629,16 @@ Deno.serve(async (req: Request) => {
       : setting.businesses;
     if (!biz || biz.status !== "active") continue;
 
+    // Weekly-only enforcement: do not send daily reports
+    if (setting.report_frequency === "daily") {
+      summary.skippedDailyDisabled = (summary.skippedDailyDisabled ?? 0) + 1;
+      continue;
+    }
+
     const tz = setting.timezone || "Asia/Kolkata";
     const localClock = getLocalClockInTimezone(now, tz);
     const targetMinutes = parseTimeToMinutes(setting.delivery_time);
-    const frequency: "weekly" | "daily" =
-      setting.report_frequency === "daily" ? "daily" : "weekly";
+    const frequency = "weekly" as const;
     const targetDay =
       typeof setting.delivery_day_of_week === "number"
         ? setting.delivery_day_of_week
@@ -641,7 +647,7 @@ Deno.serve(async (req: Request) => {
     if (
       targetMinutes === null ||
       localClock.minutesOfDay < targetMinutes ||
-      (frequency === "weekly" && localClock.dayOfWeek !== targetDay)
+      localClock.dayOfWeek !== targetDay
     ) {
       summary.skippedNotDue += 1;
       continue;
@@ -664,10 +670,7 @@ Deno.serve(async (req: Request) => {
       continue;
     }
 
-    const periodStart =
-      frequency === "weekly"
-        ? getWeeklyStartIso(localClock.dateIso)
-        : localClock.dateIso;
+    const periodStart = getWeeklyStartIso(localClock.dateIso);
     const idempotencyKey = `${frequency}:${biz.id}:${localClock.dateIso}`;
 
     // Atomic idempotent claim: unique index prevents duplicate scheduled sends
@@ -778,7 +781,7 @@ Deno.serve(async (req: Request) => {
   const { data: dueRetries } = await supabase
     .from("whatsapp_report_logs")
     .select(
-      "id, business_id, report_period_start, report_date, recipient_number, timezone, attempt_count, max_attempts, businesses(id, name, currency, status)"
+      "id, business_id, idempotency_key, report_period_start, report_date, recipient_number, timezone, attempt_count, max_attempts, businesses(id, name, currency, status)"
     )
     .eq("status", "failed")
     .not("next_retry_at", "is", null)
@@ -789,6 +792,20 @@ Deno.serve(async (req: Request) => {
     if (log.attempt_count >= log.max_attempts) continue;
     const biz = Array.isArray(log.businesses) ? log.businesses[0] : log.businesses;
     if (!biz || biz.status !== "active") continue;
+
+    // Weekly-only enforcement: skip legacy daily-keyed retries rather than dispatching daily reports
+    if (
+      typeof log.idempotency_key === "string" &&
+      log.idempotency_key.startsWith("daily:")
+    ) {
+      await supabase
+        .from("whatsapp_report_logs")
+        .update({ next_retry_at: null })
+        .eq("id", log.id)
+        .eq("business_id", biz.id);
+      summary.skippedDailyDisabled = (summary.skippedDailyDisabled ?? 0) + 1;
+      continue;
+    }
 
     const { data: activeConsent } = await supabase
       .from("whatsapp_report_settings")
@@ -838,9 +855,10 @@ Deno.serve(async (req: Request) => {
     const nextAttempts = log.attempt_count + 1;
     try {
       const retryPeriodStart =
-        log.report_period_start || getWeeklyStartIso(log.report_date);
-      const retryFrequency: "weekly" | "daily" =
-        retryPeriodStart !== log.report_date ? "weekly" : "daily";
+        log.report_period_start && log.report_period_start !== log.report_date
+          ? log.report_period_start
+          : getWeeklyStartIso(log.report_date);
+      const retryFrequency = "weekly" as const;
       const report = await generateReportData(
         supabase,
         biz,

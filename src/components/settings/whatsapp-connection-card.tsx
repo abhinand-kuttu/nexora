@@ -220,7 +220,12 @@ function loadMetaFacebookSdk(appId: string): Promise<MetaFbSdk> {
 
 function parseEmbeddedSignupMessage(
   rawData: unknown
-): { wabaId?: string; phoneNumberId?: string; event?: string } | null {
+): {
+  wabaId?: string;
+  phoneNumberId?: string;
+  metaBusinessId?: string;
+  event?: string;
+} | null {
   let payload: unknown = rawData;
   if (typeof rawData === "string") {
     try {
@@ -251,6 +256,8 @@ function parseEmbeddedSignupMessage(
       typeof data.phone_number_id === "string"
         ? data.phone_number_id
         : undefined,
+    metaBusinessId:
+      typeof data.business_id === "string" ? data.business_id : undefined,
   };
 }
 
@@ -329,6 +336,7 @@ export function WhatsAppConnectionCard({
   const capturedSignupHintRef = useRef<{
     wabaId?: string;
     phoneNumberId?: string;
+    metaBusinessId?: string;
   }>({});
 
   const publicMetaAppId = (process.env.NEXT_PUBLIC_META_APP_ID ?? "").trim();
@@ -390,12 +398,15 @@ export function WhatsAppConnectionCard({
       if (!META_ALLOWED_ORIGINS.has(event.origin)) return;
       const parsed = parseEmbeddedSignupMessage(event.data);
       if (!parsed) return;
-      if (parsed.wabaId || parsed.phoneNumberId) {
+      if (parsed.wabaId || parsed.phoneNumberId || parsed.metaBusinessId) {
         capturedSignupHintRef.current = {
           wabaId: parsed.wabaId ?? capturedSignupHintRef.current.wabaId,
           phoneNumberId:
             parsed.phoneNumberId ??
             capturedSignupHintRef.current.phoneNumberId,
+          metaBusinessId:
+            parsed.metaBusinessId ??
+            capturedSignupHintRef.current.metaBusinessId,
         };
       }
     };
@@ -425,6 +436,7 @@ export function WhatsAppConnectionCard({
               code,
               wabaId: hints.wabaId,
               phoneNumberId: hints.phoneNumberId,
+              metaBusinessId: hints.metaBusinessId,
             });
             setActionFeedback(res);
             if (res.success && res.data) {
@@ -533,8 +545,8 @@ export function WhatsAppConnectionCard({
             <CardTitle>WhatsApp Business Connection</CardTitle>
             <CardDescription>
               Connect <strong className="text-slate-200">{businessName}</strong>
-              &apos;s own Meta WhatsApp Business Account (WABA) and phone number
-              for isolated tenant reporting.
+              &apos;s own Meta Business Portfolio, WhatsApp Business Account
+              (WABA), and phone number for isolated tenant reporting.
             </CardDescription>
           </div>
         </div>
@@ -646,12 +658,25 @@ export function WhatsAppConnectionCard({
               )}
             </div>
 
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <div>
+            <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="min-w-0">
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                  Meta Business Portfolio
+                </dt>
+                <dd className="mt-0.5 text-sm font-medium text-slate-100 break-words">
+                  {activeConnection.metaBusinessName ||
+                    "Meta Business Portfolio"}
+                </dd>
+                <dd className="font-mono text-[11px] text-slate-400 break-all">
+                  ID: {activeConnection.metaBusinessId ?? "—"}
+                </dd>
+              </div>
+
+              <div className="min-w-0">
                 <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                   WhatsApp Business Account
                 </dt>
-                <dd className="mt-0.5 text-sm font-medium text-slate-100">
+                <dd className="mt-0.5 text-sm font-medium text-slate-100 break-words">
                   {activeConnection.wabaName || "WhatsApp Business Account"}
                 </dd>
                 <dd className="font-mono text-[11px] text-slate-400 break-all">
@@ -659,11 +684,11 @@ export function WhatsAppConnectionCard({
                 </dd>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                   Display Phone Number
                 </dt>
-                <dd className="mt-0.5 text-sm font-medium text-slate-100">
+                <dd className="mt-0.5 text-sm font-medium text-slate-100 break-words">
                   {activeConnection.displayPhoneNumber ?? "—"}
                 </dd>
                 <dd className="font-mono text-[11px] text-slate-400 break-all">
@@ -671,11 +696,11 @@ export function WhatsAppConnectionCard({
                 </dd>
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                   Verified Business Name
                 </dt>
-                <dd className="mt-0.5 text-sm font-medium text-slate-100">
+                <dd className="mt-0.5 text-sm font-medium text-slate-100 break-words">
                   {activeConnection.verifiedName || "—"}
                 </dd>
                 <dd className="text-[11px] text-slate-400">
@@ -748,10 +773,17 @@ export function WhatsAppConnectionCard({
                 value={selectedWaba?.wabaId ?? ""}
                 onChange={(e) => handleWabaChange(e.target.value)}
                 disabled={!canEdit || isSelectingAccount}
-                options={activeConnection.availableAccounts.map((waba) => ({
-                  value: waba.wabaId,
-                  label: `${waba.wabaName} (${waba.wabaId})`,
-                }))}
+                options={activeConnection.availableAccounts.map((waba) => {
+                  const portfolioInfo = waba.metaBusinessName
+                    ? ` · ${waba.metaBusinessName}`
+                    : waba.metaBusinessId
+                      ? ` · Portfolio ${waba.metaBusinessId}`
+                      : "";
+                  return {
+                    value: waba.wabaId,
+                    label: `${waba.wabaName} (${waba.wabaId})${portfolioInfo}`,
+                  };
+                })}
               />
 
               <Select

@@ -369,7 +369,8 @@ interface RawMetaWaba {
 
 function mergeWabaIntoMap(
   map: Map<string, WhatsAppDiscoveredWaba>,
-  raw: RawMetaWaba
+  raw: RawMetaWaba,
+  metaBusiness?: { id?: string | null; name?: string | null }
 ) {
   const wabaId = (raw.id ?? "").trim();
   if (!wabaId) return;
@@ -377,11 +378,23 @@ function mergeWabaIntoMap(
   const existing = map.get(wabaId) ?? {
     wabaId,
     wabaName: (raw.name ?? "").trim() || `WhatsApp Business (${wabaId})`,
+    metaBusinessId: null,
+    metaBusinessName: null,
     phoneNumbers: [],
   };
 
   if (raw.name?.trim()) {
     existing.wabaName = raw.name.trim();
+  }
+
+  const bizId = metaBusiness?.id?.trim();
+  if (bizId && !existing.metaBusinessId) {
+    existing.metaBusinessId = bizId;
+  }
+
+  const bizName = metaBusiness?.name?.trim();
+  if (bizName && !existing.metaBusinessName) {
+    existing.metaBusinessName = bizName;
   }
 
   const seenPhoneIds = new Set(
@@ -411,6 +424,7 @@ function mergeWabaIntoMap(
 export async function discoverMetaWhatsAppAccounts(
   accessToken: string,
   hints?: {
+    hintBusinessId?: string;
     hintWabaId?: string;
     hintPhoneNumberId?: string;
     originFallback?: string;
@@ -442,8 +456,13 @@ export async function discoverMetaWhatsAppAccounts(
   const wabaMap = new Map<string, WhatsAppDiscoveredWaba>();
   const wabaIdsNeedingPhoneFetch = new Set<string>();
 
+  const rawHintBusinessId = hints?.hintBusinessId?.trim();
   const rawHintWabaId = hints?.hintWabaId?.trim();
   const rawHintPhoneId = hints?.hintPhoneNumberId?.trim();
+  const hintBusinessId =
+    rawHintBusinessId && isValidMetaNumericId(rawHintBusinessId)
+      ? rawHintBusinessId
+      : undefined;
   const hintWabaId =
     rawHintWabaId && isValidMetaNumericId(rawHintWabaId)
       ? rawHintWabaId
@@ -472,16 +491,22 @@ export async function discoverMetaWhatsAppAccounts(
     if (bizRes.ok) {
       const bizJson = (await bizRes.json().catch(() => ({}))) as {
         data?: Array<{
+          id?: string;
+          name?: string;
           owned_whatsapp_business_accounts?: { data?: RawMetaWaba[] };
           client_whatsapp_business_accounts?: { data?: RawMetaWaba[] };
         }>;
       };
       for (const biz of bizJson.data ?? []) {
+        const metaBusiness = {
+          id: biz.id?.trim() || null,
+          name: biz.name?.trim() || null,
+        };
         for (const waba of biz.owned_whatsapp_business_accounts?.data ?? []) {
-          mergeWabaIntoMap(wabaMap, waba);
+          mergeWabaIntoMap(wabaMap, waba, metaBusiness);
         }
         for (const waba of biz.client_whatsapp_business_accounts?.data ?? []) {
-          mergeWabaIntoMap(wabaMap, waba);
+          mergeWabaIntoMap(wabaMap, waba, metaBusiness);
         }
       }
     }
@@ -600,6 +625,63 @@ export async function discoverMetaWhatsAppAccounts(
     }
   }
 
+  // 5. Enrich Meta Business Portfolio metadata from hintBusinessId when missing
+  if (hintBusinessId && wabaMap.size > 0) {
+    const existingBizMatch = Array.from(wabaMap.values()).find(
+      (w) => w.metaBusinessId === hintBusinessId && Boolean(w.metaBusinessName)
+    );
+    let resolvedBizId = hintBusinessId;
+    let resolvedBizName: string | null =
+      existingBizMatch?.metaBusinessName ?? null;
+
+    if (!resolvedBizName) {
+      try {
+        const bizRes = await fetch(
+          `${apiBase}/${encodeURIComponent(hintBusinessId)}?fields=id,name`,
+          {
+            method: "GET",
+            headers: authHeaders,
+            cache: "no-store",
+          }
+        );
+        if (bizRes.ok) {
+          const bizJson = (await bizRes.json().catch(() => ({}))) as {
+            id?: string;
+            name?: string;
+          };
+          resolvedBizId = bizJson.id?.trim() || hintBusinessId;
+          resolvedBizName = bizJson.name?.trim() || null;
+        }
+      } catch {
+        // Non-fatal metadata enrichment
+      }
+    }
+
+    for (const waba of wabaMap.values()) {
+      const matchesHintBiz = waba.metaBusinessId === hintBusinessId;
+      const matchesHintWaba = Boolean(hintWabaId && waba.wabaId === hintWabaId);
+      const matchesHintPhone = Boolean(
+        hintPhoneId &&
+          waba.phoneNumbers.some((p) => p.phoneNumberId === hintPhoneId)
+      );
+      const singleUnattributedWaba =
+        !waba.metaBusinessId && wabaMap.size === 1;
+
+      if (
+        matchesHintBiz ||
+        (!waba.metaBusinessId &&
+          (matchesHintWaba || matchesHintPhone || singleUnattributedWaba))
+      ) {
+        if (!waba.metaBusinessId) {
+          waba.metaBusinessId = resolvedBizId;
+        }
+        if (resolvedBizName && !waba.metaBusinessName) {
+          waba.metaBusinessName = resolvedBizName;
+        }
+      }
+    }
+  }
+
   const accounts = Array.from(wabaMap.values()).filter(
     (waba) => waba.phoneNumbers.length > 0
   );
@@ -613,13 +695,15 @@ export async function discoverMetaWhatsAppAccounts(
 export function resolveMatchedWhatsAppAccount(
   accounts: WhatsAppDiscoveredWaba[],
   hintWabaId?: string,
-  hintPhoneNumberId?: string
+  hintPhoneNumberId?: string,
+  hintBusinessId?: string
 ): {
   waba: WhatsAppDiscoveredWaba;
   phone: WhatsAppDiscoveredPhoneNumber;
 } | null {
   const cleanWabaId = hintWabaId?.trim();
   const cleanPhoneId = hintPhoneNumberId?.trim();
+  const cleanBusinessId = hintBusinessId?.trim();
 
   if (cleanWabaId && cleanPhoneId) {
     const waba = accounts.find((a) => a.wabaId === cleanWabaId);
@@ -647,6 +731,27 @@ export function resolveMatchedWhatsAppAccount(
       }
     }
     return null;
+  }
+
+  if (cleanBusinessId) {
+    const portfolioAccounts = accounts.filter(
+      (a) => a.metaBusinessId === cleanBusinessId
+    );
+    const portfolioFlattened: Array<{
+      waba: WhatsAppDiscoveredWaba;
+      phone: WhatsAppDiscoveredPhoneNumber;
+    }> = [];
+    for (const waba of portfolioAccounts) {
+      for (const phone of waba.phoneNumbers) {
+        portfolioFlattened.push({ waba, phone });
+      }
+    }
+    if (portfolioFlattened.length === 1) {
+      return portfolioFlattened[0];
+    }
+    if (portfolioAccounts.length > 0) {
+      return null;
+    }
   }
 
   const flattened: Array<{

@@ -32,9 +32,30 @@ export function isMissingPhase3TableError(
   return (
     error.code === "PGRST205" ||
     error.code === "42P01" ||
-    Boolean(error.message?.includes("schema cache"))
+    (error.code !== "PGRST204" &&
+      error.code !== "42703" &&
+      Boolean(error.message?.includes("schema cache")) &&
+      !error.message?.includes("column"))
   );
 }
+
+function isMissingColumnError(
+  error: { code?: string; message?: string } | null
+): boolean {
+  if (!error) return false;
+  return (
+    error.code === "PGRST204" ||
+    error.code === "42703" ||
+    (Boolean(error.message?.includes("schema cache")) &&
+      Boolean(error.message?.includes("column")))
+  );
+}
+
+const CONNECTION_SUMMARY_LEGACY_COLUMNS =
+  "id, business_id, status, connection_method, waba_id, waba_name, phone_number_id, display_phone_number, verified_name, quality_rating, template_name, template_language, available_accounts, encrypted_access_token, token_iv, token_auth_tag, token_expires_at, connected_at, disconnected_at, last_error";
+
+const CONNECTION_SUMMARY_COLUMNS =
+  "id, business_id, status, connection_method, meta_business_id, meta_business_name, waba_id, waba_name, phone_number_id, display_phone_number, verified_name, quality_rating, template_name, template_language, available_accounts, encrypted_access_token, token_iv, token_auth_tag, token_expires_at, connected_at, disconnected_at, last_error";
 
 function parseAvailableAccounts(raw: Json | undefined): WhatsAppDiscoveredWaba[] {
   if (!Array.isArray(raw)) return [];
@@ -45,6 +66,11 @@ function parseAvailableAccounts(raw: Json | undefined): WhatsAppDiscoveredWaba[]
     const wabaId = typeof obj.wabaId === "string" ? obj.wabaId : "";
     const wabaName = typeof obj.wabaName === "string" ? obj.wabaName : wabaId;
     if (!wabaId) continue;
+
+    const metaBusinessId =
+      typeof obj.metaBusinessId === "string" ? obj.metaBusinessId : null;
+    const metaBusinessName =
+      typeof obj.metaBusinessName === "string" ? obj.metaBusinessName : null;
 
     const rawPhones = Array.isArray(obj.phoneNumbers) ? obj.phoneNumbers : [];
     const phoneNumbers = rawPhones
@@ -64,7 +90,13 @@ function parseAvailableAccounts(raw: Json | undefined): WhatsAppDiscoveredWaba[]
       }))
       .filter((p) => Boolean(p.phoneNumberId));
 
-    parsed.push({ wabaId, wabaName, phoneNumbers });
+    parsed.push({
+      wabaId,
+      wabaName,
+      metaBusinessId,
+      metaBusinessName,
+      phoneNumbers,
+    });
   }
   return parsed;
 }
@@ -89,6 +121,8 @@ export function buildWhatsAppConnectionSummary(
     businessId,
     status: row?.status ?? "disconnected",
     connectionMethod: row?.connection_method ?? null,
+    metaBusinessId: row?.meta_business_id ?? null,
+    metaBusinessName: row?.meta_business_name ?? null,
     wabaId: row?.waba_id ?? null,
     wabaName: row?.waba_name ?? null,
     phoneNumberId: row?.phone_number_id ?? null,
@@ -120,13 +154,22 @@ export async function getWhatsAppConnectionSummaryForBusiness(
   await io();
   const supabase = await createServerSupabaseClient();
 
-  const { data, error } = await supabase
-    .from("whatsapp_connections")
-    .select(
-      "id, business_id, status, connection_method, waba_id, waba_name, phone_number_id, display_phone_number, verified_name, quality_rating, template_name, template_language, available_accounts, encrypted_access_token, token_iv, token_auth_tag, token_expires_at, connected_at, disconnected_at, last_error"
-    )
-    .eq("business_id", businessId)
-    .maybeSingle();
+  let { data, error }: { data: Partial<WhatsAppConnectionRow> | null; error: { code?: string; message?: string } | null } =
+    await supabase
+      .from("whatsapp_connections")
+      .select(CONNECTION_SUMMARY_COLUMNS)
+      .eq("business_id", businessId)
+      .maybeSingle();
+
+  if (isMissingColumnError(error)) {
+    const fallback = await supabase
+      .from("whatsapp_connections")
+      .select(CONNECTION_SUMMARY_LEGACY_COLUMNS)
+      .eq("business_id", businessId)
+      .maybeSingle();
+    data = fallback.data;
+    error = fallback.error;
+  }
 
   if (error) {
     if (isMissingPhase3TableError(error)) {

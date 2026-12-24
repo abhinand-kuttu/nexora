@@ -165,62 +165,96 @@ export async function GET(request: NextRequest) {
     if (discovery.accounts.length === 0) {
       const noAccountError =
         "No WhatsApp Business phone numbers were found on the authorized Meta account.";
-      await supabase.from("whatsapp_connections").upsert(
-        {
-          business_id: businessId,
-          status: "error",
-          connection_method: "oauth",
-          meta_user_id: discovery.metaUserId,
-          waba_id: null,
-          waba_name: null,
-          phone_number_id: null,
-          display_phone_number: null,
-          verified_name: null,
-          quality_rating: null,
-          available_accounts: [],
-          encrypted_access_token: null,
-          token_iv: null,
-          token_auth_tag: null,
-          token_expires_at: null,
-          connected_by: user.id,
-          last_error: noAccountError,
-        },
-        { onConflict: "business_id" }
-      );
+      const baseErrorPayload = {
+        business_id: businessId,
+        status: "error" as const,
+        connection_method: "oauth" as const,
+        meta_user_id: discovery.metaUserId,
+        waba_id: null,
+        waba_name: null,
+        phone_number_id: null,
+        display_phone_number: null,
+        verified_name: null,
+        quality_rating: null,
+        available_accounts: [] as Json,
+        encrypted_access_token: null,
+        token_iv: null,
+        token_auth_tag: null,
+        token_expires_at: null,
+        connected_by: user.id,
+        last_error: noAccountError,
+      };
+      const { error: noAccountUpsertError } = await supabase
+        .from("whatsapp_connections")
+        .upsert(
+          {
+            ...baseErrorPayload,
+            meta_business_id: null,
+            meta_business_name: null,
+          },
+          { onConflict: "business_id" }
+        );
+      if (
+        noAccountUpsertError &&
+        (noAccountUpsertError.code === "PGRST204" ||
+          noAccountUpsertError.code === "42703")
+      ) {
+        await supabase
+          .from("whatsapp_connections")
+          .upsert(baseErrorPayload, { onConflict: "business_id" });
+      }
       return redirectError(redirectBaseUrl, noAccountError);
     }
 
     const encrypted = encryptWhatsAppToken(tokenResult.accessToken);
     const singleMatch = resolveMatchedWhatsAppAccount(discovery.accounts);
 
-    const { error: upsertError } = await supabase
+    const baseConnectionPayload = {
+      business_id: businessId,
+      status: singleMatch
+        ? ("connected" as const)
+        : ("pending_selection" as const),
+      connection_method: "oauth" as const,
+      meta_user_id: discovery.metaUserId,
+      waba_id: singleMatch ? singleMatch.waba.wabaId : null,
+      waba_name: singleMatch ? singleMatch.waba.wabaName : null,
+      phone_number_id: singleMatch ? singleMatch.phone.phoneNumberId : null,
+      display_phone_number: singleMatch
+        ? singleMatch.phone.displayPhoneNumber
+        : null,
+      verified_name: singleMatch ? singleMatch.phone.verifiedName : null,
+      quality_rating: singleMatch ? singleMatch.phone.qualityRating : null,
+      available_accounts: discovery.accounts as unknown as Json,
+      encrypted_access_token: encrypted.encryptedAccessToken,
+      token_iv: encrypted.tokenIv,
+      token_auth_tag: encrypted.tokenAuthTag,
+      token_expires_at: tokenResult.tokenExpiresAt,
+      connected_by: user.id,
+      connected_at: singleMatch ? nowIso : null,
+      disconnected_at: null,
+      last_error: null,
+    };
+
+    let { error: upsertError } = await supabase
       .from("whatsapp_connections")
       .upsert(
         {
-          business_id: businessId,
-          status: singleMatch ? "connected" : "pending_selection",
-          connection_method: "oauth",
-          meta_user_id: discovery.metaUserId,
-          waba_id: singleMatch ? singleMatch.waba.wabaId : null,
-          waba_name: singleMatch ? singleMatch.waba.wabaName : null,
-          phone_number_id: singleMatch ? singleMatch.phone.phoneNumberId : null,
-          display_phone_number: singleMatch
-            ? singleMatch.phone.displayPhoneNumber
-            : null,
-          verified_name: singleMatch ? singleMatch.phone.verifiedName : null,
-          quality_rating: singleMatch ? singleMatch.phone.qualityRating : null,
-          available_accounts: discovery.accounts as unknown as Json,
-          encrypted_access_token: encrypted.encryptedAccessToken,
-          token_iv: encrypted.tokenIv,
-          token_auth_tag: encrypted.tokenAuthTag,
-          token_expires_at: tokenResult.tokenExpiresAt,
-          connected_by: user.id,
-          connected_at: singleMatch ? nowIso : null,
-          disconnected_at: null,
-          last_error: null,
+          ...baseConnectionPayload,
+          meta_business_id: singleMatch?.waba.metaBusinessId ?? null,
+          meta_business_name: singleMatch?.waba.metaBusinessName ?? null,
         },
         { onConflict: "business_id" }
       );
+
+    if (
+      upsertError &&
+      (upsertError.code === "PGRST204" || upsertError.code === "42703")
+    ) {
+      const fallback = await supabase
+        .from("whatsapp_connections")
+        .upsert(baseConnectionPayload, { onConflict: "business_id" });
+      upsertError = fallback.error;
+    }
 
     if (upsertError) {
       return redirectError(redirectBaseUrl, upsertError.message);

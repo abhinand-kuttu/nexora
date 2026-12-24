@@ -161,6 +161,8 @@ export interface WhatsAppDiscoveredPhoneNumber {
 export interface WhatsAppDiscoveredWaba {
   wabaId: string;
   wabaName: string;
+  metaBusinessId?: string | null;
+  metaBusinessName?: string | null;
   phoneNumbers: WhatsAppDiscoveredPhoneNumber[];
 }
 
@@ -168,6 +170,8 @@ export interface WhatsAppConnectionSummary {
   businessId: string;
   status: WhatsAppConnectionStatus;
   connectionMethod: WhatsAppConnectionMethod | null;
+  metaBusinessId: string | null;
+  metaBusinessName: string | null;
   wabaId: string | null;
   wabaName: string | null;
   phoneNumberId: string | null;
