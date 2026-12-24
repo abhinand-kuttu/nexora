@@ -9,14 +9,21 @@ import {
   Car,
   CreditCard,
   Mail,
+  Megaphone,
   Pencil,
   Phone,
   StickyNote,
   Trash2,
 } from "lucide-react";
+import { setCustomerMarketingConsentAction } from "@/lib/actions/customers";
 import { deletePaymentAction } from "@/lib/actions/payments";
 import { roundMoney } from "@/lib/analytics";
-import { formatCurrency, formatShortDate, formatTime12h } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDateTimeInTimezone,
+  formatShortDate,
+  formatTime12h,
+} from "@/lib/format";
 import type {
   BookingStatus,
   BusinessMemberRole,
@@ -107,8 +114,10 @@ export function CustomerProfileView({
   const [deletingPayment, setDeletingPayment] =
     useState<PaymentWithDetails | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [consentError, setConsentError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isDeleting, startTransition] = useTransition();
+  const [isTogglingConsent, startConsentTransition] = useTransition();
 
   const canDeletePayment = role === "owner" || role === "admin";
   const hasPayableBooking = bookings.some(
@@ -116,6 +125,25 @@ export function CustomerProfileView({
       b.status !== "cancelled" &&
       roundMoney(b.total_amount - b.amount_paid) > 0
   );
+
+  const handleToggleMarketingConsent = () => {
+    setConsentError(null);
+    setFeedback(null);
+    startConsentTransition(async () => {
+      const res = await setCustomerMarketingConsentAction(
+        customer.id,
+        !customer.marketing_opt_in
+      );
+      if (!res.success) {
+        setConsentError(
+          res.error ?? "Unable to update WhatsApp marketing consent."
+        );
+        return;
+      }
+      setFeedback(res.message ?? "Updated WhatsApp marketing consent.");
+      router.refresh();
+    });
+  };
 
   const handleOpenRecordPayment = (bookingId?: string) => {
     setSelectedBookingId(bookingId ?? null);
@@ -158,6 +186,13 @@ export function CustomerProfileView({
                 {customer.vehicle_number}
               </Badge>
             )}
+            {customer.marketing_unsubscribed_at ? (
+              <Badge variant="danger">Unsubscribed</Badge>
+            ) : customer.marketing_opt_in ? (
+              <Badge variant="success">Marketing Opted In</Badge>
+            ) : (
+              <Badge variant="default">Not Opted In</Badge>
+            )}
           </div>
         </div>
 
@@ -185,6 +220,12 @@ export function CustomerProfileView({
           </Link>
         </div>
       </div>
+
+      {consentError && (
+        <Alert variant="error" title="Could not update marketing consent">
+          {consentError}
+        </Alert>
+      )}
 
       {feedback && (
         <Alert variant="success" title="Account updated">
@@ -279,6 +320,59 @@ export function CustomerProfileView({
               <p className="rounded-xl border border-slate-800 bg-[#0A1120] p-3 text-slate-300 leading-relaxed">
                 {customer.notes || "No special notes recorded."}
               </p>
+            </div>
+
+            <div className="space-y-2.5 border-t border-slate-800/70 pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-slate-400">
+                  <Megaphone className="h-3.5 w-3.5" />
+                  WhatsApp Marketing
+                </span>
+                {customer.marketing_unsubscribed_at ? (
+                  <Badge variant="danger">Unsubscribed</Badge>
+                ) : customer.marketing_opt_in ? (
+                  <Badge variant="success">Opted In</Badge>
+                ) : (
+                  <Badge variant="default">Not Opted In</Badge>
+                )}
+              </div>
+
+              <div className="space-y-1 rounded-xl border border-slate-800 bg-[#0A1120] p-3 text-[11px] text-slate-400">
+                <div className="flex items-center justify-between gap-2">
+                  <span>Opted In At</span>
+                  <span className="text-slate-200">
+                    {customer.marketing_opt_in_at
+                      ? formatDateTimeInTimezone(
+                          customer.marketing_opt_in_at,
+                          timezone
+                        )
+                      : "—"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span>Unsubscribed At</span>
+                  <span className="text-slate-200">
+                    {customer.marketing_unsubscribed_at
+                      ? formatDateTimeInTimezone(
+                          customer.marketing_unsubscribed_at,
+                          timezone
+                        )
+                      : "—"}
+                  </span>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                variant={customer.marketing_opt_in ? "outline" : "secondary"}
+                className="w-full"
+                onClick={handleToggleMarketingConsent}
+                isLoading={isTogglingConsent}
+                loadingText="Updating consent..."
+              >
+                {customer.marketing_opt_in ? "Unsubscribe" : "Opt In"}
+              </Button>
             </div>
           </CardContent>
         </Card>

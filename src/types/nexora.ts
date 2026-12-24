@@ -6,6 +6,8 @@ import type {
   BusinessMemberRow,
   BusinessRow,
   CustomerRow,
+  MarketingCampaignRow,
+  MarketingMessageLogRow,
   NotificationPreferencesRow,
   PaymentMethod,
   PaymentRow,
@@ -51,6 +53,7 @@ export type SidebarIconName =
   | "calendar-clock"
   | "credit-card"
   | "bar-chart-3"
+  | "megaphone"
   | "settings";
 
 export interface NavItem {
@@ -189,6 +192,40 @@ export interface WhatsAppConnectionSummary {
   integrationPaused: boolean;
   oauthConfigured: boolean;
   embeddedSignupConfigured: boolean;
+}
+
+export interface MarketingCustomerSummary {
+  id: string;
+  full_name: string;
+  phone: string;
+  is_active: boolean;
+  marketing_opt_in: boolean;
+  marketing_opt_in_at: string | null;
+  marketing_unsubscribed_at: string | null;
+}
+
+export interface MarketingMetricsSummary {
+  eligibleCount: number;
+  unsubscribedCount: number;
+  sentCount: number;
+  deliveredCount: number;
+  failedCount: number;
+}
+
+export interface MarketingLogWithDetails extends MarketingMessageLogRow {
+  customerName: string | null;
+  customerPhone: string | null;
+  campaignTitle: string | null;
+}
+
+export interface MarketingDashboardData {
+  campaigns: MarketingCampaignRow[];
+  logs: MarketingLogWithDetails[];
+  customers: MarketingCustomerSummary[];
+  connection: WhatsAppConnectionSummary;
+  summary: MarketingMetricsSummary;
+  migrationPending: boolean;
+  integrationPaused: boolean;
 }
 
 export interface DemoMetricCard {

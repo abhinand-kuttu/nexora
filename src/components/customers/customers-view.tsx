@@ -13,7 +13,10 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { deleteCustomerAction } from "@/lib/actions/customers";
+import {
+  deleteCustomerAction,
+  setCustomerMarketingConsentAction,
+} from "@/lib/actions/customers";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import type { BusinessMemberRole, CustomerRow } from "@/types/database";
 import type { CustomerWithStats } from "@/types/nexora";
@@ -25,6 +28,16 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { CustomerFormModal } from "./customer-form-modal";
 import { Phase2MigrationNotice } from "@/components/dashboard/phase2-migration-notice";
+
+function customerMarketingBadge(customer: CustomerWithStats) {
+  if (customer.marketing_unsubscribed_at) {
+    return <Badge variant="danger">Unsubscribed</Badge>;
+  }
+  if (customer.marketing_opt_in) {
+    return <Badge variant="success">Opted In</Badge>;
+  }
+  return <Badge variant="default">Not Opted In</Badge>;
+}
 
 export function CustomersView({
   customers,
@@ -44,8 +57,11 @@ export function CustomersView({
   const [deletingCustomer, setDeletingCustomer] =
     useState<CustomerWithStats | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [consentError, setConsentError] = useState<string | null>(null);
+  const [togglingConsentId, setTogglingConsentId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isDeleting, startDeleteTransition] = useTransition();
+  const [isTogglingConsent, startConsentTransition] = useTransition();
 
   const canDelete = role === "owner" || role === "admin";
 
@@ -92,6 +108,25 @@ export function CustomersView({
     });
   };
 
+  const handleToggleConsent = (customer: CustomerWithStats) => {
+    setConsentError(null);
+    setFeedback(null);
+    setTogglingConsentId(customer.id);
+    startConsentTransition(async () => {
+      const result = await setCustomerMarketingConsentAction(
+        customer.id,
+        !customer.marketing_opt_in
+      );
+      setTogglingConsentId(null);
+      if (!result.success) {
+        setConsentError(result.error ?? "Failed to update WhatsApp marketing consent.");
+        return;
+      }
+      setFeedback(result.message ?? "Updated WhatsApp marketing consent.");
+      router.refresh();
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -117,6 +152,12 @@ export function CustomersView({
       </div>
 
       {migrationPending && <Phase2MigrationNotice />}
+
+      {consentError && (
+        <Alert variant="error" title="Could not update marketing consent">
+          {consentError}
+        </Alert>
+      )}
 
       {feedback && (
         <Alert variant="success" title="Customer updated">
@@ -169,6 +210,7 @@ export function CustomersView({
                   <th className="px-5 py-3.5">Visits</th>
                   <th className="px-5 py-3.5">Collected</th>
                   <th className="px-5 py-3.5">Last Visit</th>
+                  <th className="px-5 py-3.5">WhatsApp Marketing</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -232,6 +274,25 @@ export function CustomersView({
                       {customer.lastVisitDate
                         ? formatShortDate(customer.lastVisitDate)
                         : "Never"}
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {customerMarketingBadge(customer)}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={customer.marketing_opt_in ? "outline" : "secondary"}
+                          onClick={() => handleToggleConsent(customer)}
+                          disabled={migrationPending || isTogglingConsent}
+                          isLoading={
+                            isTogglingConsent && togglingConsentId === customer.id
+                          }
+                          loadingText="Saving..."
+                        >
+                          {customer.marketing_opt_in ? "Unsubscribe" : "Opt In"}
+                        </Button>
+                      </div>
                     </td>
 
                     <td className="px-5 py-4">

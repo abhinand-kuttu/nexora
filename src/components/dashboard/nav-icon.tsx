@@ -3,6 +3,7 @@ import {
   CalendarClock,
   CreditCard,
   LayoutDashboard,
+  Megaphone,
   Settings,
   Sparkles,
   Users,
@@ -29,6 +30,8 @@ export function NavIcon({
       return <CreditCard className={className} />;
     case "bar-chart-3":
       return <BarChart3 className={className} />;
+    case "megaphone":
+      return <Megaphone className={className} />;
     case "settings":
       return <Settings className={className} />;
   }

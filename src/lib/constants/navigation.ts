@@ -37,6 +37,13 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     description: "Partial & full collections, balances & history",
   },
   {
+    id: "marketing",
+    label: "Marketing",
+    href: "/dashboard/marketing",
+    icon: "megaphone",
+    description: "14-day customer retention & WhatsApp offers",
+  },
+  {
     id: "reports",
     label: "Reports",
     href: "/dashboard/reports",

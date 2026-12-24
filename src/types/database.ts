@@ -37,6 +37,15 @@ export type WhatsAppConnectionStatus =
   | "error";
 export type WhatsAppConnectionMethod = "embedded_signup" | "oauth";
 
+export type MarketingApprovalStatus = "draft" | "approved" | "paused";
+export type MarketingTargetMode = "selected" | "all_opted_in";
+export type MarketingDeliveryStatus =
+  | "pending"
+  | "sent"
+  | "delivered"
+  | "failed"
+  | "skipped";
+
 export interface Database {
   public: {
     Tables: {
@@ -314,6 +323,9 @@ export interface Database {
           notes: string;
           category_fields: Json;
           is_active: boolean;
+          marketing_opt_in?: boolean;
+          marketing_opt_in_at?: string | null;
+          marketing_unsubscribed_at?: string | null;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -329,6 +341,9 @@ export interface Database {
           notes?: string;
           category_fields?: Json;
           is_active?: boolean;
+          marketing_opt_in?: boolean;
+          marketing_opt_in_at?: string | null;
+          marketing_unsubscribed_at?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -344,6 +359,9 @@ export interface Database {
           notes?: string;
           category_fields?: Json;
           is_active?: boolean;
+          marketing_opt_in?: boolean;
+          marketing_opt_in_at?: string | null;
+          marketing_unsubscribed_at?: string | null;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -819,6 +837,185 @@ export interface Database {
           },
         ];
       };
+      marketing_campaigns: {
+        Row: {
+          id: string;
+          business_id: string;
+          title: string;
+          template_name: string;
+          template_language: string;
+          promo_message: string;
+          offer_label: string;
+          promo_code: string;
+          frequency_days: number;
+          target_mode: MarketingTargetMode;
+          selected_customer_ids: string[];
+          approval_status: MarketingApprovalStatus;
+          approved_by: string | null;
+          approved_at: string | null;
+          automation_enabled: boolean;
+          scheduled_for: string | null;
+          next_run_at: string | null;
+          last_run_at: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          title: string;
+          template_name?: string;
+          template_language?: string;
+          promo_message: string;
+          offer_label?: string;
+          promo_code?: string;
+          frequency_days?: number;
+          target_mode?: MarketingTargetMode;
+          selected_customer_ids?: string[];
+          approval_status?: MarketingApprovalStatus;
+          approved_by?: string | null;
+          approved_at?: string | null;
+          automation_enabled?: boolean;
+          scheduled_for?: string | null;
+          next_run_at?: string | null;
+          last_run_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          title?: string;
+          template_name?: string;
+          template_language?: string;
+          promo_message?: string;
+          offer_label?: string;
+          promo_code?: string;
+          frequency_days?: number;
+          target_mode?: MarketingTargetMode;
+          selected_customer_ids?: string[];
+          approval_status?: MarketingApprovalStatus;
+          approved_by?: string | null;
+          approved_at?: string | null;
+          automation_enabled?: boolean;
+          scheduled_for?: string | null;
+          next_run_at?: string | null;
+          last_run_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "marketing_campaigns_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "marketing_campaigns_approved_by_fkey";
+            columns: ["approved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "marketing_campaigns_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      marketing_message_logs: {
+        Row: {
+          id: string;
+          business_id: string;
+          campaign_id: string;
+          customer_id: string;
+          recipient_phone: string;
+          cycle_key: string;
+          idempotency_key: string;
+          waba_id: string | null;
+          phone_number_id: string | null;
+          status: MarketingDeliveryStatus;
+          provider_message_id: string | null;
+          error_code: string | null;
+          error_message: string | null;
+          rendered_preview: string;
+          sent_at: string | null;
+          delivered_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          campaign_id: string;
+          customer_id: string;
+          recipient_phone: string;
+          cycle_key: string;
+          idempotency_key: string;
+          waba_id?: string | null;
+          phone_number_id?: string | null;
+          status?: MarketingDeliveryStatus;
+          provider_message_id?: string | null;
+          error_code?: string | null;
+          error_message?: string | null;
+          rendered_preview?: string;
+          sent_at?: string | null;
+          delivered_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          campaign_id?: string;
+          customer_id?: string;
+          recipient_phone?: string;
+          cycle_key?: string;
+          idempotency_key?: string;
+          waba_id?: string | null;
+          phone_number_id?: string | null;
+          status?: MarketingDeliveryStatus;
+          provider_message_id?: string | null;
+          error_code?: string | null;
+          error_message?: string | null;
+          rendered_preview?: string;
+          sent_at?: string | null;
+          delivered_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "marketing_message_logs_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_marketing_logs_campaign_tenant";
+            columns: ["business_id", "campaign_id"];
+            isOneToOne: false;
+            referencedRelation: "marketing_campaigns";
+            referencedColumns: ["business_id", "id"];
+          },
+          {
+            foreignKeyName: "fk_marketing_logs_customer_tenant";
+            columns: ["business_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["business_id", "id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -868,3 +1065,7 @@ export type WhatsAppReportLogRow =
   Database["public"]["Tables"]["whatsapp_report_logs"]["Row"];
 export type WhatsAppConnectionRow =
   Database["public"]["Tables"]["whatsapp_connections"]["Row"];
+export type MarketingCampaignRow =
+  Database["public"]["Tables"]["marketing_campaigns"]["Row"];
+export type MarketingMessageLogRow =
+  Database["public"]["Tables"]["marketing_message_logs"]["Row"];

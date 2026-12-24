@@ -445,3 +445,33 @@ export async function sendWhatsAppSandboxPing({
     maxRetries: 1,
   });
 }
+
+export async function sendWhatsAppMarketingTemplate({
+  credentials,
+  recipientNumber,
+  templateName,
+  templateLanguage,
+  bodyParameters,
+  maxRetries = 2,
+}: {
+  credentials: WhatsAppConnectionCredentials | null;
+  recipientNumber: string;
+  templateName?: string;
+  templateLanguage?: string;
+  bodyParameters: string[];
+  maxRetries?: number;
+}): Promise<WhatsAppSendResult> {
+  const effectiveTemplateName =
+    (templateName ?? "").trim() || "nexora_customer_promo";
+  const effectiveTemplateLanguage =
+    (templateLanguage ?? "").trim() || "en_US";
+
+  return dispatchMetaTemplate({
+    credentials,
+    recipientNumber,
+    templateName: effectiveTemplateName,
+    templateLanguage: effectiveTemplateLanguage,
+    bodyParameters,
+    maxRetries,
+  });
+}

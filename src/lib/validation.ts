@@ -1,4 +1,8 @@
-import type { BookingStatus, PaymentMethod } from "../types/database";
+import type {
+  BookingStatus,
+  MarketingTargetMode,
+  PaymentMethod,
+} from "../types/database";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^[+\d][\d\s().-]{5,24}$/;
@@ -106,6 +110,7 @@ export interface CustomerInput {
   vehicleNumber?: string;
   vehicleModel?: string;
   notes?: string;
+  marketingOptIn?: boolean;
 }
 
 export function validateCustomerInput(
@@ -355,6 +360,98 @@ export function validateWhatsAppSettingsInput(
     errors.consentGranted = [
       "Explicit owner consent is required before enabling automated WhatsApp weekly reports.",
     ];
+  }
+
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+const MARKETING_TEMPLATE_NAME_REGEX = /^[a-z0-9_]{1,128}$/;
+const MARKETING_TEMPLATE_LANGUAGE_REGEX = /^[a-z]{2,3}(_[A-Za-z0-9]{2,4})?$/;
+const VALID_MARKETING_TARGET_MODES: MarketingTargetMode[] = [
+  "selected",
+  "all_opted_in",
+];
+
+export interface MarketingCampaignInput {
+  title: string;
+  promoMessage: string;
+  offerLabel?: string;
+  promoCode?: string;
+  templateName?: string;
+  templateLanguage?: string;
+  frequencyDays: number;
+  targetMode: MarketingTargetMode;
+  selectedCustomerIds?: string[];
+  scheduledFor?: string | null;
+}
+
+export function validateMarketingCampaignInput(
+  input: MarketingCampaignInput
+): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+
+  const title = input.title.trim();
+  if (title.length < 2 || title.length > 120) {
+    errors.title = ["Campaign title must be between 2 and 120 characters."];
+  }
+
+  const promoMessage = input.promoMessage.trim();
+  if (promoMessage.length < 5 || promoMessage.length > 500) {
+    errors.promoMessage = [
+      "Promotional message must be between 5 and 500 characters.",
+    ];
+  }
+
+  if ((input.offerLabel ?? "").trim().length > 80) {
+    errors.offerLabel = ["Offer label must be 80 characters or fewer."];
+  }
+
+  if ((input.promoCode ?? "").trim().length > 40) {
+    errors.promoCode = ["Promo code must be 40 characters or fewer."];
+  }
+
+  const templateName = (input.templateName ?? "nexora_customer_promo").trim();
+  if (!MARKETING_TEMPLATE_NAME_REGEX.test(templateName)) {
+    errors.templateName = [
+      "Meta template name must use lowercase letters, numbers, and underscores only (max 128 chars).",
+    ];
+  }
+
+  const templateLanguage = (input.templateLanguage ?? "en_US").trim();
+  if (!MARKETING_TEMPLATE_LANGUAGE_REGEX.test(templateLanguage)) {
+    errors.templateLanguage = [
+      "Enter a valid Meta template language code (e.g. en_US, en, hi_IN).",
+    ];
+  }
+
+  if (
+    !Number.isInteger(input.frequencyDays) ||
+    input.frequencyDays < 7 ||
+    input.frequencyDays > 90
+  ) {
+    errors.frequencyDays = [
+      "Send cadence must be a whole number between 7 and 90 days.",
+    ];
+  }
+
+  if (!VALID_MARKETING_TARGET_MODES.includes(input.targetMode)) {
+    errors.targetMode = ["Select a valid audience target mode."];
+  }
+
+  const selectedIds = input.selectedCustomerIds ?? [];
+  if (selectedIds.some((id) => !isValidUuid(id))) {
+    errors.selectedCustomerIds = [
+      "One or more selected customer identifiers are invalid.",
+    ];
+  } else if (input.targetMode === "selected" && selectedIds.length === 0) {
+    errors.selectedCustomerIds = [
+      "Select at least one opted-in customer or switch target mode to All Opted-In.",
+    ];
+  }
+
+  const scheduledFor = (input.scheduledFor ?? "").trim();
+  if (scheduledFor && Number.isNaN(Date.parse(scheduledFor))) {
+    errors.scheduledFor = ["Enter a valid scheduled date and time."];
   }
 
   return Object.keys(errors).length > 0 ? errors : null;
