@@ -51,10 +51,24 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Always verify user integrity via Supabase Auth server
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Always verify user integrity via Supabase Auth server, handling transient network errors cleanly
+  let user = null;
+  try {
+    const {
+      data: { user: fetchedUser },
+    } = await supabase.auth.getUser();
+    user = fetchedUser;
+  } catch {
+    if (isProtectedRoute) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.search = "";
+      loginUrl.searchParams.set("error", "auth_unavailable");
+      loginUrl.searchParams.set("next", `${pathname}${search}`);
+      return NextResponse.redirect(loginUrl);
+    }
+    return supabaseResponse;
+  }
 
   const isAuthPublicRoute = AUTH_PUBLIC_ROUTES.some((route) =>
     matchesPrefix(pathname, route)

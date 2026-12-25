@@ -46,6 +46,32 @@ export type MarketingDeliveryStatus =
   | "failed"
   | "skipped";
 
+export type SubscriptionSetupFeeStatus = "pending" | "paid" | "waived";
+export type BusinessSubscriptionStatus = "trial" | "active" | "past_due" | "paused";
+export type WhatsAppPricingCategory =
+  | "marketing"
+  | "utility"
+  | "authentication"
+  | "service";
+export type RechargeGatewayProvider = "razorpay" | "manual_reconciliation";
+export type RechargeOrderStatus =
+  | "created"
+  | "pending_verification"
+  | "paid"
+  | "failed"
+  | "refunded";
+export type WalletLedgerEntryType =
+  | "top_up"
+  | "usage_deduction"
+  | "adjustment"
+  | "refund";
+export type WalletLedgerDirection = "credit" | "debit";
+export type UsageEventSource =
+  | "meta_webhook"
+  | "meta_pricing_analytics"
+  | "admin_reconciliation";
+export type ProviderInvoiceStatus = "draft" | "reconciled" | "paid";
+
 export interface Database {
   public: {
     Tables: {
@@ -1016,6 +1042,489 @@ export interface Database {
           },
         ];
       };
+      platform_admins: {
+        Row: {
+          user_id: string;
+          email: string;
+          granted_by: string;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          email: string;
+          granted_by?: string;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          email?: string;
+          granted_by?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "platform_admins_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      business_subscriptions: {
+        Row: {
+          id: string;
+          business_id: string;
+          setup_fee_paise: number;
+          setup_fee_status: SubscriptionSetupFeeStatus;
+          monthly_fee_paise: number;
+          subscription_status: BusinessSubscriptionStatus;
+          current_period_start: string | null;
+          current_period_end: string | null;
+          notes: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          setup_fee_paise?: number;
+          setup_fee_status?: SubscriptionSetupFeeStatus;
+          monthly_fee_paise?: number;
+          subscription_status?: BusinessSubscriptionStatus;
+          current_period_start?: string | null;
+          current_period_end?: string | null;
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          setup_fee_paise?: number;
+          setup_fee_status?: SubscriptionSetupFeeStatus;
+          monthly_fee_paise?: number;
+          subscription_status?: BusinessSubscriptionStatus;
+          current_period_start?: string | null;
+          current_period_end?: string | null;
+          notes?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "business_subscriptions_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: true;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      whatsapp_pricing_configs: {
+        Row: {
+          id: string;
+          pricing_category: WhatsAppPricingCategory;
+          provider_cost_paise: number;
+          service_margin_bps: number;
+          gst_bps: number;
+          currency: string;
+          is_draft_rate_card: boolean;
+          effective_from: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          pricing_category: WhatsAppPricingCategory;
+          provider_cost_paise: number;
+          service_margin_bps?: number;
+          gst_bps?: number;
+          currency?: string;
+          is_draft_rate_card?: boolean;
+          effective_from?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          pricing_category?: WhatsAppPricingCategory;
+          provider_cost_paise?: number;
+          service_margin_bps?: number;
+          gst_bps?: number;
+          currency?: string;
+          is_draft_rate_card?: boolean;
+          effective_from?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      whatsapp_billing_wallets: {
+        Row: {
+          id: string;
+          business_id: string;
+          currency: string;
+          available_balance_paise: number;
+          total_recharged_paise: number;
+          total_usage_deducted_paise: number;
+          total_refunded_paise: number;
+          low_balance_threshold_paise: number;
+          low_balance_alerts_enabled: boolean;
+          alert_email: string;
+          alert_whatsapp_number: string;
+          last_low_balance_alert_at: string | null;
+          live_billing_enabled: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          currency?: string;
+          available_balance_paise?: number;
+          total_recharged_paise?: number;
+          total_usage_deducted_paise?: number;
+          total_refunded_paise?: number;
+          low_balance_threshold_paise?: number;
+          low_balance_alerts_enabled?: boolean;
+          alert_email?: string;
+          alert_whatsapp_number?: string;
+          last_low_balance_alert_at?: string | null;
+          live_billing_enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          currency?: string;
+          available_balance_paise?: number;
+          total_recharged_paise?: number;
+          total_usage_deducted_paise?: number;
+          total_refunded_paise?: number;
+          low_balance_threshold_paise?: number;
+          low_balance_alerts_enabled?: boolean;
+          alert_email?: string;
+          alert_whatsapp_number?: string;
+          last_low_balance_alert_at?: string | null;
+          live_billing_enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_billing_wallets_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: true;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      whatsapp_recharge_orders: {
+        Row: {
+          id: string;
+          business_id: string;
+          gateway_provider: RechargeGatewayProvider;
+          gateway_order_id: string;
+          gateway_payment_id: string | null;
+          currency: string;
+          wallet_credit_paise: number;
+          gateway_tax_paise: number;
+          total_charge_paise: number;
+          status: RechargeOrderStatus;
+          verified_webhook_event_id: string | null;
+          verified_at: string | null;
+          refunded_paise: number;
+          reconciled_at: string | null;
+          reconciled_by: string | null;
+          reconciliation_note: string;
+          requested_by: string | null;
+          metadata: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          gateway_provider?: RechargeGatewayProvider;
+          gateway_order_id: string;
+          gateway_payment_id?: string | null;
+          currency?: string;
+          wallet_credit_paise: number;
+          gateway_tax_paise?: number;
+          total_charge_paise: number;
+          status?: RechargeOrderStatus;
+          verified_webhook_event_id?: string | null;
+          verified_at?: string | null;
+          refunded_paise?: number;
+          reconciled_at?: string | null;
+          reconciled_by?: string | null;
+          reconciliation_note?: string;
+          requested_by?: string | null;
+          metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          gateway_provider?: RechargeGatewayProvider;
+          gateway_order_id?: string;
+          gateway_payment_id?: string | null;
+          currency?: string;
+          wallet_credit_paise?: number;
+          gateway_tax_paise?: number;
+          total_charge_paise?: number;
+          status?: RechargeOrderStatus;
+          verified_webhook_event_id?: string | null;
+          verified_at?: string | null;
+          refunded_paise?: number;
+          reconciled_at?: string | null;
+          reconciled_by?: string | null;
+          reconciliation_note?: string;
+          requested_by?: string | null;
+          metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_recharge_orders_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "whatsapp_recharge_orders_reconciled_by_fkey";
+            columns: ["reconciled_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "whatsapp_recharge_orders_requested_by_fkey";
+            columns: ["requested_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      whatsapp_wallet_ledger: {
+        Row: {
+          id: string;
+          business_id: string;
+          entry_type: WalletLedgerEntryType;
+          direction: WalletLedgerDirection;
+          amount_paise: number;
+          balance_after_paise: number;
+          provider_cost_paise: number;
+          service_margin_paise: number;
+          tax_paise: number;
+          total_charge_paise: number;
+          reference_type: string;
+          reference_id: string | null;
+          idempotency_key: string;
+          description: string;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          entry_type: WalletLedgerEntryType;
+          direction: WalletLedgerDirection;
+          amount_paise: number;
+          balance_after_paise?: number;
+          provider_cost_paise?: number;
+          service_margin_paise?: number;
+          tax_paise?: number;
+          total_charge_paise?: number;
+          reference_type?: string;
+          reference_id?: string | null;
+          idempotency_key: string;
+          description?: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          entry_type?: WalletLedgerEntryType;
+          direction?: WalletLedgerDirection;
+          amount_paise?: number;
+          balance_after_paise?: number;
+          provider_cost_paise?: number;
+          service_margin_paise?: number;
+          tax_paise?: number;
+          total_charge_paise?: number;
+          reference_type?: string;
+          reference_id?: string | null;
+          idempotency_key?: string;
+          description?: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_wallet_ledger_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "whatsapp_wallet_ledger_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      whatsapp_provider_usage_events: {
+        Row: {
+          id: string;
+          business_id: string;
+          waba_id: string;
+          phone_number_id: string;
+          provider_message_id: string;
+          conversation_id: string | null;
+          pricing_category: WhatsAppPricingCategory;
+          billable: boolean;
+          pricing_model: string;
+          provider_cost_paise: number;
+          service_margin_paise: number;
+          tax_paise: number;
+          final_charge_paise: number;
+          source: UsageEventSource;
+          idempotency_key: string;
+          ledger_entry_id: string | null;
+          raw_pricing_payload: Json;
+          occurred_at: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          waba_id?: string;
+          phone_number_id?: string;
+          provider_message_id: string;
+          conversation_id?: string | null;
+          pricing_category: WhatsAppPricingCategory;
+          billable?: boolean;
+          pricing_model?: string;
+          provider_cost_paise?: number;
+          service_margin_paise?: number;
+          tax_paise?: number;
+          final_charge_paise?: number;
+          source?: UsageEventSource;
+          idempotency_key: string;
+          ledger_entry_id?: string | null;
+          raw_pricing_payload?: Json;
+          occurred_at?: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          waba_id?: string;
+          phone_number_id?: string;
+          provider_message_id?: string;
+          conversation_id?: string | null;
+          pricing_category?: WhatsAppPricingCategory;
+          billable?: boolean;
+          pricing_model?: string;
+          provider_cost_paise?: number;
+          service_margin_paise?: number;
+          tax_paise?: number;
+          final_charge_paise?: number;
+          source?: UsageEventSource;
+          idempotency_key?: string;
+          ledger_entry_id?: string | null;
+          raw_pricing_payload?: Json;
+          occurred_at?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_provider_usage_events_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fk_provider_usage_ledger_tenant";
+            columns: ["business_id", "ledger_entry_id"];
+            isOneToOne: false;
+            referencedRelation: "whatsapp_wallet_ledger";
+            referencedColumns: ["business_id", "id"];
+          },
+        ];
+      };
+      whatsapp_provider_invoices: {
+        Row: {
+          id: string;
+          invoice_number: string;
+          provider_name: string;
+          billing_period_start: string;
+          billing_period_end: string;
+          currency: string;
+          provider_total_paise: number;
+          nexora_margin_total_paise: number;
+          tax_total_paise: number;
+          nexora_billed_total_paise: number;
+          status: ProviderInvoiceStatus;
+          notes: string;
+          recorded_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          invoice_number: string;
+          provider_name?: string;
+          billing_period_start: string;
+          billing_period_end: string;
+          currency?: string;
+          provider_total_paise: number;
+          nexora_margin_total_paise?: number;
+          tax_total_paise?: number;
+          nexora_billed_total_paise: number;
+          status?: ProviderInvoiceStatus;
+          notes?: string;
+          recorded_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          invoice_number?: string;
+          provider_name?: string;
+          billing_period_start?: string;
+          billing_period_end?: string;
+          currency?: string;
+          provider_total_paise?: number;
+          nexora_margin_total_paise?: number;
+          tax_total_paise?: number;
+          nexora_billed_total_paise?: number;
+          status?: ProviderInvoiceStatus;
+          notes?: string;
+          recorded_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_provider_invoices_recorded_by_fkey";
+            columns: ["recorded_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -1045,6 +1554,10 @@ export interface Database {
         };
         Returns: boolean;
       };
+      is_platform_admin: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
     };
   };
 }
@@ -1069,3 +1582,18 @@ export type MarketingCampaignRow =
   Database["public"]["Tables"]["marketing_campaigns"]["Row"];
 export type MarketingMessageLogRow =
   Database["public"]["Tables"]["marketing_message_logs"]["Row"];
+export type PlatformAdminRow = Database["public"]["Tables"]["platform_admins"]["Row"];
+export type BusinessSubscriptionRow =
+  Database["public"]["Tables"]["business_subscriptions"]["Row"];
+export type WhatsAppPricingConfigRow =
+  Database["public"]["Tables"]["whatsapp_pricing_configs"]["Row"];
+export type WhatsAppBillingWalletRow =
+  Database["public"]["Tables"]["whatsapp_billing_wallets"]["Row"];
+export type WhatsAppRechargeOrderRow =
+  Database["public"]["Tables"]["whatsapp_recharge_orders"]["Row"];
+export type WhatsAppWalletLedgerRow =
+  Database["public"]["Tables"]["whatsapp_wallet_ledger"]["Row"];
+export type WhatsAppProviderUsageEventRow =
+  Database["public"]["Tables"]["whatsapp_provider_usage_events"]["Row"];
+export type WhatsAppProviderInvoiceRow =
+  Database["public"]["Tables"]["whatsapp_provider_invoices"]["Row"];

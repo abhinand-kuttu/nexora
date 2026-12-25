@@ -2,6 +2,9 @@ import type {
   BookingStatus,
   MarketingTargetMode,
   PaymentMethod,
+  ProviderInvoiceStatus,
+  WalletLedgerDirection,
+  WhatsAppPricingCategory,
 } from "../types/database";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -454,5 +457,276 @@ export function validateMarketingCampaignInput(
     errors.scheduledFor = ["Enter a valid scheduled date and time."];
   }
 
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+const VALID_PRICING_CATEGORIES: WhatsAppPricingCategory[] = [
+  "marketing",
+  "utility",
+  "authentication",
+  "service",
+];
+const VALID_LEDGER_DIRECTIONS: WalletLedgerDirection[] = ["credit", "debit"];
+const VALID_INVOICE_STATUSES: ProviderInvoiceStatus[] = [
+  "draft",
+  "reconciled",
+  "paid",
+];
+
+export interface LowBalanceAlertsInput {
+  lowBalanceThresholdInr: number;
+  lowBalanceAlertsEnabled: boolean;
+  alertEmail?: string;
+  alertWhatsappNumber?: string;
+}
+
+export function validateLowBalanceAlertsInput(
+  input: LowBalanceAlertsInput
+): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+
+  if (
+    !Number.isFinite(input.lowBalanceThresholdInr) ||
+    input.lowBalanceThresholdInr < 0 ||
+    input.lowBalanceThresholdInr > 1_000_000
+  ) {
+    errors.lowBalanceThresholdInr = [
+      "Low-balance threshold must be between ₹0 and ₹10,00,000.",
+    ];
+  }
+
+  const alertEmail = (input.alertEmail ?? "").trim();
+  if (alertEmail && !isValidEmail(alertEmail)) {
+    errors.alertEmail = ["Enter a valid alert email address or leave blank."];
+  }
+
+  const alertPhone = (input.alertWhatsappNumber ?? "").trim();
+  if (alertPhone && !isValidWhatsAppPhone(alertPhone)) {
+    errors.alertWhatsappNumber = [
+      "Enter a valid WhatsApp number with country code (e.g. +91 98765 43210).",
+    ];
+  }
+
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+export function validateRechargeAmountInput(input: {
+  amountInr: number;
+}): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+  if (
+    !Number.isFinite(input.amountInr) ||
+    input.amountInr < 100 ||
+    input.amountInr > 100_000
+  ) {
+    errors.amountInr = [
+      "Recharge amount must be between ₹100.00 and ₹1,00,000.00.",
+    ];
+  } else {
+    const roundedPaise = Math.round(input.amountInr * 100);
+    if (Math.abs(roundedPaise - input.amountInr * 100) > 0.001) {
+      errors.amountInr = ["Enter an INR amount with at most 2 decimal places."];
+    }
+  }
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+export function validateRechargeReconciliationInput(input: {
+  orderId: string;
+  note: string;
+  gatewayPaymentId?: string;
+}): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+  if (!isValidUuid(input.orderId)) {
+    errors.orderId = ["Invalid recharge order identifier."];
+  }
+  if (input.note.trim().length < 5 || input.note.trim().length > 500) {
+    errors.note = [
+      "Reconciliation note must be between 5 and 500 characters.",
+    ];
+  }
+  const paymentId = (input.gatewayPaymentId ?? "").trim();
+  if (paymentId && !/^[A-Za-z0-9_-]{6,80}$/.test(paymentId)) {
+    errors.gatewayPaymentId = [
+      "Gateway payment ID must be 6–80 alphanumeric, underscore, or hyphen characters.",
+    ];
+  }
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+export function validateWalletRefundInput(input: {
+  orderId: string;
+  refundAmountInr: number;
+  reason: string;
+}): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+  if (!isValidUuid(input.orderId)) {
+    errors.orderId = ["Invalid recharge order identifier."];
+  }
+  if (
+    !Number.isFinite(input.refundAmountInr) ||
+    input.refundAmountInr < 0.01 ||
+    input.refundAmountInr > 100_000
+  ) {
+    errors.refundAmountInr = [
+      "Refund amount must be between ₹0.01 and ₹1,00,000.",
+    ];
+  } else if (
+    Math.abs(input.refundAmountInr * 100 - Math.round(input.refundAmountInr * 100)) >=
+    1e-6
+  ) {
+    errors.refundAmountInr = [
+      "Refund amount must have at most 2 decimal places.",
+    ];
+  }
+  if (input.reason.trim().length < 5 || input.reason.trim().length > 300) {
+    errors.reason = ["Refund reason must be between 5 and 300 characters."];
+  }
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+export function validateWalletAdjustmentInput(input: {
+  businessId: string;
+  direction: WalletLedgerDirection;
+  amountInr: number;
+  reason: string;
+}): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+  if (!isValidUuid(input.businessId)) {
+    errors.businessId = ["Select a valid business."];
+  }
+  if (!VALID_LEDGER_DIRECTIONS.includes(input.direction)) {
+    errors.direction = ["Adjustment direction must be credit or debit."];
+  }
+  if (
+    !Number.isFinite(input.amountInr) ||
+    input.amountInr < 0.01 ||
+    input.amountInr > 100_000
+  ) {
+    errors.amountInr = [
+      "Adjustment amount must be between ₹0.01 and ₹1,00,000.",
+    ];
+  } else if (
+    Math.abs(input.amountInr * 100 - Math.round(input.amountInr * 100)) >= 1e-6
+  ) {
+    errors.amountInr = [
+      "Adjustment amount must have at most 2 decimal places.",
+    ];
+  }
+  if (input.reason.trim().length < 5 || input.reason.trim().length > 300) {
+    errors.reason = [
+      "Adjustment reason must be between 5 and 300 characters.",
+    ];
+  }
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+export function validateProviderInvoiceInput(input: {
+  invoiceNumber: string;
+  providerName: string;
+  billingPeriodStart: string;
+  billingPeriodEnd: string;
+  providerTotalInr: number;
+  nexoraMarginTotalInr: number;
+  taxTotalInr: number;
+  nexoraBilledTotalInr: number;
+  status: ProviderInvoiceStatus;
+  notes?: string;
+}): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+  if (
+    input.invoiceNumber.trim().length < 2 ||
+    input.invoiceNumber.trim().length > 80
+  ) {
+    errors.invoiceNumber = [
+      "Invoice number must be between 2 and 80 characters.",
+    ];
+  }
+  if (
+    input.providerName.trim().length < 2 ||
+    input.providerName.trim().length > 100
+  ) {
+    errors.providerName = [
+      "Provider name must be between 2 and 100 characters.",
+    ];
+  }
+  if (!isValidIsoDate(input.billingPeriodStart)) {
+    errors.billingPeriodStart = ["Enter a valid billing period start date."];
+  }
+  if (!isValidIsoDate(input.billingPeriodEnd)) {
+    errors.billingPeriodEnd = ["Enter a valid billing period end date."];
+  } else if (
+    isValidIsoDate(input.billingPeriodStart) &&
+    input.billingPeriodEnd < input.billingPeriodStart
+  ) {
+    errors.billingPeriodEnd = [
+      "Billing period end date must be on or after start date.",
+    ];
+  }
+  if (
+    !Number.isFinite(input.providerTotalInr) ||
+    input.providerTotalInr < 0
+  ) {
+    errors.providerTotalInr = ["Provider total cannot be negative."];
+  }
+  if (
+    !Number.isFinite(input.nexoraMarginTotalInr) ||
+    input.nexoraMarginTotalInr < 0
+  ) {
+    errors.nexoraMarginTotalInr = ["Nexora margin total cannot be negative."];
+  }
+  if (!Number.isFinite(input.taxTotalInr) || input.taxTotalInr < 0) {
+    errors.taxTotalInr = ["Tax total cannot be negative."];
+  }
+  if (
+    !Number.isFinite(input.nexoraBilledTotalInr) ||
+    input.nexoraBilledTotalInr < 0
+  ) {
+    errors.nexoraBilledTotalInr = ["Nexora billed total cannot be negative."];
+  }
+  if (!VALID_INVOICE_STATUSES.includes(input.status)) {
+    errors.status = ["Select a valid invoice status (draft, reconciled, paid)."];
+  }
+  if ((input.notes ?? "").trim().length > 500) {
+    errors.notes = ["Notes must be 500 characters or fewer."];
+  }
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+export function validatePricingRateCardInput(input: {
+  pricingCategory: WhatsAppPricingCategory;
+  providerCostPaise: number;
+  serviceMarginBps: number;
+  gstBps: number;
+}): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+  if (!VALID_PRICING_CATEGORIES.includes(input.pricingCategory)) {
+    errors.pricingCategory = ["Select a valid WhatsApp pricing category."];
+  }
+  if (
+    !Number.isInteger(input.providerCostPaise) ||
+    input.providerCostPaise < 0 ||
+    input.providerCostPaise > 100_000
+  ) {
+    errors.providerCostPaise = [
+      "Provider cost must be a whole number of paise between 0 and 1,00,000.",
+    ];
+  }
+  if (
+    !Number.isInteger(input.serviceMarginBps) ||
+    input.serviceMarginBps < 0 ||
+    input.serviceMarginBps > 10_000
+  ) {
+    errors.serviceMarginBps = [
+      "Service margin must be between 0 and 10000 bps (0%–100%).",
+    ];
+  }
+  if (
+    !Number.isInteger(input.gstBps) ||
+    input.gstBps < 0 ||
+    input.gstBps > 5_000
+  ) {
+    errors.gstBps = ["GST must be between 0 and 5000 bps (0%–50%)."];
+  }
   return Object.keys(errors).length > 0 ? errors : null;
 }

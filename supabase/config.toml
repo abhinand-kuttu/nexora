@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.whatsapp-marketing-webhook]
 verify_jwt = false
+
+[functions.payment-gateway-webhook]
+verify_jwt = false

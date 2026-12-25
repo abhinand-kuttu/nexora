@@ -59,12 +59,17 @@ export async function getAuthenticatedProfileOrNull(): Promise<{
   }
 
   const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  let user = null;
+  try {
+    const {
+      data: { user: fetchedUser },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError || !fetchedUser) {
+      return null;
+    }
+    user = fetchedUser;
+  } catch {
     return null;
   }
 

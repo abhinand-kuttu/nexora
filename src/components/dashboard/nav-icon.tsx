@@ -7,6 +7,7 @@ import {
   Settings,
   Sparkles,
   Users,
+  Wallet,
 } from "lucide-react";
 import type { SidebarIconName } from "@/types/nexora";
 
@@ -32,6 +33,8 @@ export function NavIcon({
       return <BarChart3 className={className} />;
     case "megaphone":
       return <Megaphone className={className} />;
+    case "wallet":
+      return <Wallet className={className} />;
     case "settings":
       return <Settings className={className} />;
   }

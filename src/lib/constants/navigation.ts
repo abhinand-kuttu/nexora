@@ -44,6 +44,13 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     description: "14-day customer retention & WhatsApp offers",
   },
   {
+    id: "billing",
+    label: "WhatsApp Billing",
+    href: "/dashboard/billing",
+    icon: "wallet",
+    description: "Recharge wallet, usage ledger & subscription plan",
+  },
+  {
     id: "reports",
     label: "Reports",
     href: "/dashboard/reports",

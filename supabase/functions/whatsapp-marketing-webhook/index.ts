@@ -86,6 +86,45 @@ function parseMetaTimestampIso(rawTimestamp?: string | number): string {
   return new Date().toISOString();
 }
 
+function normalizePricingCategory(
+  raw?: string
+): "marketing" | "utility" | "authentication" | "service" | null {
+  const value = (raw ?? "").trim().toLowerCase();
+  if (
+    value === "marketing" ||
+    value === "utility" ||
+    value === "authentication" ||
+    value === "service"
+  ) {
+    return value;
+  }
+  return null;
+}
+
+function calculateUsagePriceBreakdown(params: {
+  providerCostPaise: number;
+  serviceMarginBps: number;
+  gstBps: number;
+}) {
+  const providerCostPaise = Math.max(0, Math.round(params.providerCostPaise));
+  const serviceMarginBps = Math.max(0, Math.round(params.serviceMarginBps));
+  const gstBps = Math.max(0, Math.round(params.gstBps));
+
+  const serviceMarginPaise = Math.round(
+    (providerCostPaise * serviceMarginBps) / 10000
+  );
+  const subtotalPaise = providerCostPaise + serviceMarginPaise;
+  const taxPaise = Math.round((subtotalPaise * gstBps) / 10000);
+  const finalChargePaise = subtotalPaise + taxPaise;
+
+  return {
+    providerCostPaise,
+    serviceMarginPaise,
+    taxPaise,
+    finalChargePaise,
+  };
+}
+
 interface MetaWebhookPayload {
   entry?: Array<{
     changes?: Array<{
@@ -99,6 +138,14 @@ interface MetaWebhookPayload {
           id?: string;
           status?: string;
           timestamp?: string | number;
+          conversation?: {
+            id?: string;
+          };
+          pricing?: {
+            billable?: boolean;
+            pricing_model?: string;
+            category?: string;
+          };
           errors?: Array<{
             code?: number | string;
             title?: string;
@@ -197,7 +244,11 @@ Deno.serve(async (req: Request) => {
   const stats = {
     statusesProcessed: 0,
     optOutsProcessed: 0,
+    pricingEventsProcessed: 0,
   };
+
+  const liveBillingEnvEnabled =
+    Deno.env.get("WHATSAPP_BILLING_LIVE_ENABLED") === "true";
 
   for (const entry of payload.entry ?? []) {
     for (const change of entry.changes ?? []) {
@@ -254,6 +305,197 @@ Deno.serve(async (req: Request) => {
               .eq("provider_message_id", providerMessageId)
               .eq("phone_number_id", phoneNumberId);
             stats.statusesProcessed += 1;
+          }
+
+          if (statusEvent.pricing) {
+            const pricingCategory = normalizePricingCategory(
+              statusEvent.pricing.category
+            );
+            if (pricingCategory) {
+              let resolvedTenant: { business_id: string; waba_id: string | null } | null =
+                null;
+
+              const { data: marketingLogMatches } = await supabase
+                .from("marketing_message_logs")
+                .select("business_id, waba_id")
+                .eq("provider_message_id", providerMessageId)
+                .eq("phone_number_id", phoneNumberId)
+                .limit(2);
+
+              if (marketingLogMatches?.length === 1 && marketingLogMatches[0]?.business_id) {
+                resolvedTenant = marketingLogMatches[0];
+              } else {
+                const { data: reportLogMatches } = await supabase
+                  .from("whatsapp_report_logs")
+                  .select("business_id, waba_id")
+                  .eq("provider_message_id", providerMessageId)
+                  .eq("phone_number_id", phoneNumberId)
+                  .limit(2);
+
+                if (reportLogMatches?.length === 1 && reportLogMatches[0]?.business_id) {
+                  resolvedTenant = reportLogMatches[0];
+                } else {
+                  const { data: connectionMatches } = await supabase
+                    .from("whatsapp_connections")
+                    .select("business_id, waba_id")
+                    .eq("phone_number_id", phoneNumberId)
+                    .eq("status", "connected")
+                    .limit(2);
+
+                  if (connectionMatches?.length === 1 && connectionMatches[0]?.business_id) {
+                    resolvedTenant = connectionMatches[0];
+                  }
+                }
+              }
+
+              if (resolvedTenant?.business_id) {
+                const usageIdempotencyKey = `meta_usage:${providerMessageId}`;
+                const billable = statusEvent.pricing.billable === true;
+                const pricingModel =
+                  (statusEvent.pricing.pricing_model ?? "CBP").trim() || "CBP";
+
+                let providerCostPaise = 0;
+                let serviceMarginPaise = 0;
+                let taxPaise = 0;
+                let finalChargePaise = 0;
+
+                if (billable) {
+                  const { data: rateConfig } = await supabase
+                    .from("whatsapp_pricing_configs")
+                    .select("provider_cost_paise, service_margin_bps, gst_bps")
+                    .eq("pricing_category", pricingCategory)
+                    .maybeSingle();
+
+                  if (rateConfig) {
+                    const breakdown = calculateUsagePriceBreakdown({
+                      providerCostPaise: Number(rateConfig.provider_cost_paise),
+                      serviceMarginBps: Number(rateConfig.service_margin_bps),
+                      gstBps: Number(rateConfig.gst_bps),
+                    });
+                    providerCostPaise = breakdown.providerCostPaise;
+                    serviceMarginPaise = breakdown.serviceMarginPaise;
+                    taxPaise = breakdown.taxPaise;
+                    finalChargePaise = breakdown.finalChargePaise;
+                  }
+                }
+
+                let usageEvent: {
+                  id: string;
+                  business_id: string;
+                  ledger_entry_id: string | null;
+                  billable: boolean;
+                  provider_cost_paise: number;
+                  service_margin_paise: number;
+                  tax_paise: number;
+                  final_charge_paise: number;
+                } | null = null;
+
+                const { data: insertedUsage, error: usageInsertError } =
+                  await supabase
+                    .from("whatsapp_provider_usage_events")
+                    .insert({
+                      business_id: resolvedTenant.business_id,
+                      waba_id: resolvedTenant.waba_id ?? "",
+                      phone_number_id: phoneNumberId,
+                      provider_message_id: providerMessageId,
+                      conversation_id: statusEvent.conversation?.id ?? null,
+                      pricing_category: pricingCategory,
+                      billable,
+                      pricing_model: pricingModel,
+                      provider_cost_paise: providerCostPaise,
+                      service_margin_paise: serviceMarginPaise,
+                      tax_paise: taxPaise,
+                      final_charge_paise: finalChargePaise,
+                      source: "meta_webhook",
+                      idempotency_key: usageIdempotencyKey,
+                      raw_pricing_payload: statusEvent.pricing,
+                      occurred_at: eventIso,
+                    })
+                    .select(
+                      "id, business_id, ledger_entry_id, billable, provider_cost_paise, service_margin_paise, tax_paise, final_charge_paise"
+                    )
+                    .maybeSingle();
+
+                if (!usageInsertError && insertedUsage?.id) {
+                  usageEvent = insertedUsage;
+                  stats.pricingEventsProcessed += 1;
+                } else if (usageInsertError?.code === "23505") {
+                  const { data: existingUsage } = await supabase
+                    .from("whatsapp_provider_usage_events")
+                    .select(
+                      "id, business_id, ledger_entry_id, billable, provider_cost_paise, service_margin_paise, tax_paise, final_charge_paise"
+                    )
+                    .eq("idempotency_key", usageIdempotencyKey)
+                    .maybeSingle();
+                  if (existingUsage?.id) {
+                    usageEvent = existingUsage;
+                  }
+                }
+
+                if (
+                  usageEvent &&
+                  usageEvent.ledger_entry_id === null &&
+                  usageEvent.billable &&
+                  Number(usageEvent.final_charge_paise) > 0 &&
+                  liveBillingEnvEnabled
+                ) {
+                  const chargePaise = Number(usageEvent.final_charge_paise);
+                  const { data: walletRow } = await supabase
+                    .from("whatsapp_billing_wallets")
+                    .select("live_billing_enabled, available_balance_paise")
+                    .eq("business_id", usageEvent.business_id)
+                    .maybeSingle();
+
+                  if (
+                    walletRow?.live_billing_enabled === true &&
+                    Number(walletRow.available_balance_paise) >= chargePaise
+                  ) {
+                    const debitIdempotencyKey = `meta_usage_debit:${providerMessageId}`;
+                    let ledgerEntryId: string | null = null;
+
+                    const { data: ledgerRow, error: ledgerInsertError } =
+                      await supabase
+                        .from("whatsapp_wallet_ledger")
+                        .insert({
+                          business_id: usageEvent.business_id,
+                          entry_type: "usage_deduction",
+                          direction: "debit",
+                          amount_paise: chargePaise,
+                          provider_cost_paise: Number(usageEvent.provider_cost_paise),
+                          service_margin_paise: Number(usageEvent.service_margin_paise),
+                          tax_paise: Number(usageEvent.tax_paise),
+                          total_charge_paise: chargePaise,
+                          reference_type: "provider_usage_event",
+                          reference_id: usageEvent.id,
+                          idempotency_key: debitIdempotencyKey,
+                          description: `WhatsApp ${pricingCategory} usage (${providerMessageId})`,
+                        })
+                        .select("id")
+                        .maybeSingle();
+
+                    if (!ledgerInsertError && ledgerRow?.id) {
+                      ledgerEntryId = ledgerRow.id;
+                    } else if (ledgerInsertError?.code === "23505") {
+                      const { data: existingLedger } = await supabase
+                        .from("whatsapp_wallet_ledger")
+                        .select("id")
+                        .eq("business_id", usageEvent.business_id)
+                        .eq("idempotency_key", debitIdempotencyKey)
+                        .maybeSingle();
+                      ledgerEntryId = existingLedger?.id ?? null;
+                    }
+
+                    if (ledgerEntryId) {
+                      await supabase
+                        .from("whatsapp_provider_usage_events")
+                        .update({ ledger_entry_id: ledgerEntryId })
+                        .eq("id", usageEvent.id)
+                        .is("ledger_entry_id", null);
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

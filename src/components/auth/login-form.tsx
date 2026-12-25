@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 const URL_ERROR_MESSAGES: Record<string, string> = {
   auth_callback_failed:
     "Verification or recovery link is invalid or expired. Please try again.",
+  auth_unavailable:
+    "Unable to reach authentication service right now. Please try again in a moment.",
   supabase_not_configured:
     "Supabase environment credentials are missing. Update .env.local to enable authentication.",
 };
@@ -27,7 +29,10 @@ export function LoginForm({
   const [showPassword, setShowPassword] = useState(false);
 
   const errorMessage =
-    state?.error ?? (urlError ? URL_ERROR_MESSAGES[urlError] ?? urlError : undefined);
+    state?.error ??
+    (urlError
+      ? URL_ERROR_MESSAGES[urlError] ?? "Authentication failed. Please sign in again."
+      : undefined);
 
   return (
     <Card>

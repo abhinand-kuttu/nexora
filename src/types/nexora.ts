@@ -5,6 +5,7 @@ import type {
   BusinessMemberRole,
   BusinessMemberRow,
   BusinessRow,
+  BusinessSubscriptionRow,
   CustomerRow,
   MarketingCampaignRow,
   MarketingMessageLogRow,
@@ -13,8 +14,15 @@ import type {
   PaymentRow,
   ProfileRow,
   ServiceRow,
+  WhatsAppBillingWalletRow,
   WhatsAppConnectionMethod,
   WhatsAppConnectionStatus,
+  WhatsAppPricingCategory,
+  WhatsAppPricingConfigRow,
+  WhatsAppProviderInvoiceRow,
+  WhatsAppProviderUsageEventRow,
+  WhatsAppRechargeOrderRow,
+  WhatsAppWalletLedgerRow,
 } from "./database";
 
 export interface BusinessWithCategory extends BusinessRow {
@@ -54,6 +62,7 @@ export type SidebarIconName =
   | "credit-card"
   | "bar-chart-3"
   | "megaphone"
+  | "wallet"
   | "settings";
 
 export interface NavItem {
@@ -247,4 +256,75 @@ export interface DemoActivityItem {
   time: string;
   amount: string;
   status: "completed" | "in_progress" | "pending_payment" | "scheduled";
+}
+
+export interface BillingPlatformStatus {
+  whatsappBillingLiveEnabled: boolean;
+  paymentGatewayLiveEnabled: boolean;
+  razorpayConfigured: boolean;
+  missingRazorpayVars: string[];
+}
+
+export interface PlatformAdminAccessStatus {
+  isAuthorized: boolean;
+  emailAuthorized: boolean;
+  dbAdminRowPresent: boolean;
+  migrationPending: boolean;
+  normalizedEmail: string;
+}
+
+export interface UsagePriceBreakdown {
+  providerCostPaise: number;
+  serviceMarginPaise: number;
+  subtotalPaise: number;
+  taxPaise: number;
+  finalChargePaise: number;
+}
+
+export interface EstimatedCategoryUsage {
+  count: number;
+  unitChargePaise: number;
+  estimatedChargePaise: number;
+}
+
+export interface EstimatedPendingUsageSummary {
+  totalEstimatedPaise: number;
+  totalUnbilledMessages: number;
+  byCategory: Record<WhatsAppPricingCategory, EstimatedCategoryUsage>;
+}
+
+export interface BusinessBillingDashboardData {
+  businessId: string;
+  subscription: BusinessSubscriptionRow | null;
+  wallet: WhatsAppBillingWalletRow | null;
+  pricingConfigs: WhatsAppPricingConfigRow[];
+  rechargeOrders: WhatsAppRechargeOrderRow[];
+  ledgerEntries: WhatsAppWalletLedgerRow[];
+  usageEvents: WhatsAppProviderUsageEventRow[];
+  estimatedPendingUsage: EstimatedPendingUsageSummary;
+  estimatedRemainingBalancePaise: number;
+  platformStatus: BillingPlatformStatus;
+  migrationPending: boolean;
+}
+
+export interface PlatformBillingBusinessSummary {
+  id: string;
+  name: string;
+  email: string;
+  currency: string;
+}
+
+export interface PlatformBillingAdminData {
+  authorized: boolean;
+  access: PlatformAdminAccessStatus;
+  platformStatus: BillingPlatformStatus;
+  migrationPending: boolean;
+  businesses: PlatformBillingBusinessSummary[];
+  subscriptions: BusinessSubscriptionRow[];
+  wallets: WhatsAppBillingWalletRow[];
+  pricingConfigs: WhatsAppPricingConfigRow[];
+  rechargeOrders: WhatsAppRechargeOrderRow[];
+  ledgerEntries: WhatsAppWalletLedgerRow[];
+  usageEvents: WhatsAppProviderUsageEventRow[];
+  providerInvoices: WhatsAppProviderInvoiceRow[];
 }

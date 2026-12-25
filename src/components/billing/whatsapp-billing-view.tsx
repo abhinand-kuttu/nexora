@@ -1,0 +1,1213 @@
+"use client";
+
+import { useActionState, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  BellRing,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  FileSpreadsheet,
+  History,
+  IndianRupee,
+  Lock,
+  Receipt,
+  ShieldAlert,
+  ShieldCheck,
+  Wallet,
+  XCircle,
+} from "lucide-react";
+import {
+  createRazorpayRechargeOrderAction,
+  updateLowBalanceAlertsAction,
+  type CreatedRazorpayOrderData,
+} from "@/lib/actions/billing";
+import {
+  calculateUsagePriceBreakdown,
+  DEFAULT_INSTALLATION_FEE_PAISE,
+  DEFAULT_LOW_BALANCE_THRESHOLD_PAISE,
+  DEFAULT_MONTHLY_SUBSCRIPTION_PAISE,
+  formatInrFromPaise,
+  MAX_RECHARGE_PAISE,
+  MIN_RECHARGE_PAISE,
+} from "@/lib/billing/pricing";
+import { formatDateTimeInTimezone } from "@/lib/format";
+import type {
+  BusinessMemberRole,
+  BusinessSubscriptionStatus,
+  RechargeOrderStatus,
+  SubscriptionSetupFeeStatus,
+  WalletLedgerEntryType,
+  WhatsAppPricingCategory,
+} from "@/types/database";
+import type { ActionResult, BusinessBillingDashboardData } from "@/types/nexora";
+import { Alert } from "@/components/ui/alert";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+
+const RECHARGE_PRESETS_INR = [500, 1000, 2500, 5000] as const;
+
+type BillingHistoryTab = "recharges" | "usage" | "ledger";
+
+function formatCategoryLabel(category: WhatsAppPricingCategory): string {
+  switch (category) {
+    case "marketing":
+      return "Marketing";
+    case "utility":
+      return "Utility";
+    case "authentication":
+      return "Authentication";
+    case "service":
+      return "Service";
+  }
+}
+
+function subscriptionStatusBadge(status: BusinessSubscriptionStatus) {
+  switch (status) {
+    case "active":
+      return <Badge variant="success">Subscription Active</Badge>;
+    case "trial":
+      return <Badge variant="brand">Trial Plan</Badge>;
+    case "past_due":
+      return <Badge variant="danger">Past Due</Badge>;
+    case "paused":
+      return <Badge variant="warning">Paused</Badge>;
+  }
+}
+
+function setupFeeBadge(status: SubscriptionSetupFeeStatus) {
+  switch (status) {
+    case "paid":
+      return <Badge variant="success">Setup Paid</Badge>;
+    case "waived":
+      return <Badge variant="brand">Setup Waived</Badge>;
+    case "pending":
+      return <Badge variant="warning">Setup Pending</Badge>;
+  }
+}
+
+function rechargeStatusBadge(status: RechargeOrderStatus) {
+  const map: Record<
+    RechargeOrderStatus,
+    { variant: BadgeVariant; label: string }
+  > = {
+    created: { variant: "default", label: "Created" },
+    pending_verification: {
+      variant: "warning",
+      label: "Pending Verification",
+    },
+    paid: { variant: "success", label: "Paid" },
+    failed: { variant: "danger", label: "Failed" },
+    refunded: { variant: "brand", label: "Refunded" },
+  };
+  const cfg = map[status];
+  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+}
+
+function ledgerEntryTypeBadge(entryType: WalletLedgerEntryType) {
+  const map: Record<
+    WalletLedgerEntryType,
+    { variant: BadgeVariant; label: string }
+  > = {
+    top_up: { variant: "success", label: "Top-Up" },
+    usage_deduction: { variant: "brand", label: "Usage Deduction" },
+    adjustment: { variant: "warning", label: "Adjustment" },
+    refund: { variant: "danger", label: "Refund" },
+  };
+  const cfg = map[entryType];
+  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+}
+
+function formatBpsPercent(bps: number): string {
+  return `${(bps / 100).toFixed(2)}%`;
+}
+
+export function WhatsAppBillingView({
+  data,
+  role,
+  businessName,
+  timezone,
+  isPlatformAdmin,
+}: {
+  data: BusinessBillingDashboardData;
+  role: BusinessMemberRole;
+  businessName: string;
+  timezone: string;
+  isPlatformAdmin: boolean;
+}) {
+  const router = useRouter();
+  const canManage = role === "owner" || role === "admin";
+  const wallet = data.wallet;
+  const availableBalancePaise = wallet?.available_balance_paise ?? 0;
+
+  const isLiveBillingDisabled =
+    !data.platformStatus.whatsappBillingLiveEnabled ||
+    !wallet?.live_billing_enabled;
+
+  const isLowBalance = Boolean(
+    wallet &&
+      wallet.low_balance_alerts_enabled &&
+      wallet.available_balance_paise <= wallet.low_balance_threshold_paise
+  );
+
+  // Recharge form state
+  const [amountInrInput, setAmountInrInput] = useState<string>("1000");
+
+  const parsedAmountInr = Number(amountInrInput.trim());
+  const minInr = MIN_RECHARGE_PAISE / 100;
+  const maxInr = MAX_RECHARGE_PAISE / 100;
+
+  const clientAmountError = useMemo(() => {
+    if (!amountInrInput.trim()) {
+      return "Enter a recharge amount between ₹100 and ₹1,00,000.";
+    }
+    if (
+      !Number.isFinite(parsedAmountInr) ||
+      parsedAmountInr < minInr ||
+      parsedAmountInr > maxInr
+    ) {
+      return "Recharge amount must be between ₹100.00 and ₹1,00,000.00.";
+    }
+    const roundedPaise = Math.round(parsedAmountInr * 100);
+    if (Math.abs(roundedPaise - parsedAmountInr * 100) > 0.001) {
+      return "Enter an INR amount with at most 2 decimal places.";
+    }
+    return null;
+  }, [amountInrInput, parsedAmountInr, minInr, maxInr]);
+
+  const previewCreditPaise = clientAmountError
+    ? 0
+    : Math.round(parsedAmountInr * 100);
+
+  const [rechargeState, rechargeFormAction, isCreatingOrder] = useActionState(
+    async (
+      prev: ActionResult<CreatedRazorpayOrderData> | null,
+      formData: FormData
+    ) => {
+      const res = await createRazorpayRechargeOrderAction(prev, formData);
+      if (res.success) {
+        router.refresh();
+      }
+      return res;
+    },
+    null
+  );
+
+  // Low-balance alert settings state
+  const defaultThresholdInr = wallet
+    ? String(Math.round(wallet.low_balance_threshold_paise / 100))
+    : String(Math.round(DEFAULT_LOW_BALANCE_THRESHOLD_PAISE / 100));
+
+  const [lowBalanceThresholdInr, setLowBalanceThresholdInr] =
+    useState<string>(defaultThresholdInr);
+  const [lowBalanceAlertsEnabled, setLowBalanceAlertsEnabled] =
+    useState<boolean>(wallet?.low_balance_alerts_enabled ?? true);
+  const [alertEmail, setAlertEmail] = useState<string>(
+    wallet?.alert_email ?? ""
+  );
+  const [alertWhatsappNumber, setAlertWhatsappNumber] = useState<string>(
+    wallet?.alert_whatsapp_number ?? ""
+  );
+
+  const [alertsState, alertsFormAction, isSavingAlerts] = useActionState(
+    async (prev: ActionResult | null, formData: FormData) => {
+      const res = await updateLowBalanceAlertsAction(prev, formData);
+      if (res.success) {
+        router.refresh();
+      }
+      return res;
+    },
+    null
+  );
+
+  // Bottom history tabs
+  const [activeTab, setActiveTab] = useState<BillingHistoryTab>("recharges");
+
+  const rechargeDisabledReason = !canManage
+    ? "Only business owners or admins can initiate wallet recharges."
+    : data.migrationPending
+      ? "Run the Phase 5 database migration first."
+      : !data.platformStatus.paymentGatewayLiveEnabled
+        ? "Live Razorpay payments are disabled until approval"
+        : null;
+
+  const isRechargeSubmitDisabled =
+    Boolean(rechargeDisabledReason) ||
+    Boolean(clientAmountError) ||
+    isCreatingOrder;
+
+  const setupFeePaise =
+    data.subscription?.setup_fee_paise ?? DEFAULT_INSTALLATION_FEE_PAISE;
+  const monthlyFeePaise =
+    data.subscription?.monthly_fee_paise ?? DEFAULT_MONTHLY_SUBSCRIPTION_PAISE;
+
+  return (
+    <div className="space-y-6 min-w-0">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+              WhatsApp Billing &amp; Prepaid Wallet
+            </h1>
+            {data.platformStatus.whatsappBillingLiveEnabled &&
+            wallet?.live_billing_enabled ? (
+              <Badge variant="success">Live Billing Enabled</Badge>
+            ) : (
+              <Badge variant="warning">Live Billing Disabled</Badge>
+            )}
+          </div>
+          <p className="text-sm text-slate-400">
+            Prepaid WhatsApp API recharge wallet, transparent per-message rate
+            card, and immutable audit ledger for{" "}
+            <span className="font-medium text-slate-200">{businessName}</span>.
+          </p>
+        </div>
+
+        {isPlatformAdmin && (
+          <Link
+            href="/dashboard/admin/billing"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 text-xs font-medium text-blue-300 transition-colors hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-blue-200"
+          >
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            Platform Admin Console
+          </Link>
+        )}
+      </div>
+
+      {/* Explicit Status & Kill-Switch Alerts */}
+      <div className="space-y-3">
+        {data.migrationPending && (
+          <Alert
+            variant="warning"
+            title="Phase 5 Database Migration Pending"
+          >
+            Apply{" "}
+            <code className="break-all rounded bg-slate-900/80 px-1.5 py-0.5 text-[11px] font-mono text-amber-200">
+              supabase/migrations/20261225120000_phase5_whatsapp_recharge_billing.sql
+            </code>{" "}
+            in Supabase before modifying low-balance alert settings or
+            initiating recharge orders.
+          </Alert>
+        )}
+
+        {isLiveBillingDisabled && (
+          <Alert
+            variant="warning"
+            title="Live WhatsApp Billing &amp; Provider Deductions Disabled"
+          >
+            Live WhatsApp usage billing and automated wallet deductions are
+            currently disabled pending Meta Business Verification and an
+            approved Solution Partner / Multi-Partner Solution (MPS)
+            arrangement. Nexora does not yet hold a Meta credit line and will
+            never deduct estimated usage as actual charges.
+          </Alert>
+        )}
+
+        {isLowBalance && wallet && (
+          <Alert
+            variant="error"
+            title="Low Wallet Balance Alert"
+          >
+            Your available WhatsApp wallet balance (
+            <strong className="text-white">
+              {formatInrFromPaise(wallet.available_balance_paise)}
+            </strong>
+            ) is at or below your configured alert threshold (
+            <strong className="text-white">
+              {formatInrFromPaise(wallet.low_balance_threshold_paise)}
+            </strong>
+            ). Recharge once live payments are enabled to prevent campaign
+            interruptions.
+          </Alert>
+        )}
+      </div>
+
+      {/* Commercial Pricing Summary Strip */}
+      <Card className="border-slate-800/80">
+        <CardContent className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-slate-300">
+              <div className="flex items-center gap-2">
+                <Receipt className="h-4 w-4 text-blue-400 shrink-0" aria-hidden="true" />
+                <span>
+                  One-time Installation:{" "}
+                  <strong className="text-white">
+                    {setupFeePaise === 1_000_000
+                      ? "₹10,000"
+                      : formatInrFromPaise(setupFeePaise)}
+                  </strong>
+                </span>
+              </div>
+              <span className="hidden text-slate-600 sm:inline">·</span>
+              <div>
+                Monthly Nexora Subscription:{" "}
+                <strong className="text-white">
+                  {monthlyFeePaise === 249_900
+                    ? "₹2,499/mo"
+                    : `${formatInrFromPaise(monthlyFeePaise)}/mo`}
+                </strong>
+              </div>
+              <span className="hidden text-slate-600 sm:inline">·</span>
+              <div>
+                WhatsApp API Usage:{" "}
+                <strong className="text-white">
+                  Separate Prepaid Recharge Wallet
+                </strong>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {data.subscription ? (
+                <>
+                  {subscriptionStatusBadge(
+                    data.subscription.subscription_status
+                  )}
+                  {setupFeeBadge(data.subscription.setup_fee_status)}
+                </>
+              ) : (
+                <Badge variant="default">Standard Commercial Plan</Badge>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* KPI Cards (5 compact cards) */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <Card>
+          <CardContent className="p-5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-400">
+                Available Balance
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                <Wallet className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <p className="text-2xl font-semibold tracking-tight text-white">
+              {formatInrFromPaise(availableBalancePaise)}
+            </p>
+            <p className="text-[11px] text-slate-400">
+              Verified wallet credits minus actual deductions
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-400">
+                Estimated Pending Usage
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+                <Clock className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <p className="text-2xl font-semibold tracking-tight text-white">
+              {formatInrFromPaise(
+                data.estimatedPendingUsage.totalEstimatedPaise
+              )}
+            </p>
+            <p className="text-[11px] text-amber-300/90">
+              {data.estimatedPendingUsage.totalUnbilledMessages} unbilled
+              message(s) · Not deducted from wallet
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-400">
+                Estimated Remaining Balance
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400">
+                <IndianRupee className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <p className="text-2xl font-semibold tracking-tight text-white">
+              {formatInrFromPaise(data.estimatedRemainingBalancePaise)}
+            </p>
+            <p className="text-[11px] text-slate-400">
+              Read-only projection (floored at ₹0.00)
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-400">
+                Actual Billed Usage
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <p className="text-2xl font-semibold tracking-tight text-white">
+              {formatInrFromPaise(wallet?.total_usage_deducted_paise ?? 0)}
+            </p>
+            <p className="text-[11px] text-slate-400">
+              Provider-verified webhook deductions only
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="sm:col-span-2 lg:col-span-1">
+          <CardContent className="p-5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-400">
+                Total Recharged
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
+                <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <p className="text-2xl font-semibold tracking-tight text-white">
+              {formatInrFromPaise(wallet?.total_recharged_paise ?? 0)}
+            </p>
+            <p className="text-[11px] text-slate-400">
+              Credited via verified Razorpay webhooks
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Main Two-Column Grid */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Left Column: Recharge Wallet + Transparent Pricing Rate Card */}
+        <div className="space-y-6 lg:col-span-7 min-w-0">
+          {/* Recharge Wallet Card */}
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                    Recharge WhatsApp Wallet
+                  </CardTitle>
+                  <CardDescription>
+                    Prepay WhatsApp conversation credits in INR (₹100 –
+                    ₹1,00,000).
+                  </CardDescription>
+                </div>
+                {data.platformStatus.paymentGatewayLiveEnabled ? (
+                  <Badge variant="success">Razorpay Live</Badge>
+                ) : (
+                  <Badge variant="warning">
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                    Gateway Disabled
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
+
+            <form action={rechargeFormAction}>
+              <CardContent className="space-y-5">
+                {rechargeState?.error && (
+                  <Alert variant="error" title="Unable to Create Order">
+                    {rechargeState.error}
+                  </Alert>
+                )}
+
+                {rechargeState?.success && rechargeState.data && (
+                  <Alert variant="success" title="Recharge Order Created">
+                    <div className="space-y-1.5">
+                      <p>{rechargeState.message}</p>
+                      <div className="mt-2 rounded-lg border border-emerald-500/30 bg-[#090F1D]/70 p-3 text-xs text-slate-200 space-y-1">
+                        <div>
+                          Gateway Order ID:{" "}
+                          <code className="font-mono text-emerald-300">
+                            {rechargeState.data.gatewayOrderId}
+                          </code>
+                        </div>
+                        <div>
+                          Internal Order ID:{" "}
+                          <code className="font-mono text-slate-300">
+                            {rechargeState.data.orderId}
+                          </code>
+                        </div>
+                        <div>
+                          Amount:{" "}
+                          <strong className="text-white">
+                            {formatInrFromPaise(rechargeState.data.amountPaise)}
+                          </strong>{" "}
+                          ({rechargeState.data.currency})
+                        </div>
+                      </div>
+                    </div>
+                  </Alert>
+                )}
+
+                {/* Preset Chips */}
+                <div className="space-y-2">
+                  <span className="block text-xs font-medium tracking-wide text-slate-300">
+                    Quick Amount Presets
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {RECHARGE_PRESETS_INR.map((preset) => {
+                      const isSelected = Number(amountInrInput) === preset;
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setAmountInrInput(String(preset))}
+                          className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                            isSelected
+                              ? "border-blue-500/70 bg-blue-500/20 text-blue-200"
+                              : "border-slate-700/70 bg-[#0B1222]/80 text-slate-300 hover:border-slate-500 hover:text-white"
+                          }`}
+                        >
+                          ₹{preset.toLocaleString("en-IN")}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Custom Input */}
+                <Input
+                  name="amountInr"
+                  type="number"
+                  min={minInr}
+                  max={maxInr}
+                  step="1"
+                  required
+                  label="Custom Recharge Amount (INR)"
+                  value={amountInrInput}
+                  onChange={(e) => setAmountInrInput(e.target.value)}
+                  leftIcon={<IndianRupee className="h-4 w-4" />}
+                  error={
+                    rechargeState?.fieldErrors?.amountInr?.[0] ??
+                    clientAmountError ??
+                    undefined
+                  }
+                  hint="Minimum ₹100.00 · Maximum ₹1,00,000.00"
+                />
+
+                {/* Transparent Checkout Summary */}
+                <div className="rounded-xl border border-slate-800 bg-[#090F1D]/80 p-4 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between text-slate-300">
+                    <span>Wallet Credit Amount</span>
+                    <span className="font-semibold text-white">
+                      {formatInrFromPaise(previewCreditPaise)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-400">
+                    <span>Gateway Convenience / Tax</span>
+                    <span>₹0.00</span>
+                  </div>
+                  <div className="border-t border-slate-800/80 pt-2.5 flex items-center justify-between text-sm font-semibold text-white">
+                    <span>Order Total</span>
+                    <span>{formatInrFromPaise(previewCreditPaise)}</span>
+                  </div>
+                  <p className="pt-1 text-[11px] leading-relaxed text-slate-400">
+                    Razorpay checkout rule: wallet balance credits{" "}
+                    <strong className="text-slate-200">only</strong> after a
+                    verified server-side Razorpay webhook confirms payment
+                    settlement.
+                  </p>
+                </div>
+
+                {!data.platformStatus.paymentGatewayLiveEnabled && (
+                  <p className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                    Live Razorpay payments are disabled until approval
+                  </p>
+                )}
+              </CardContent>
+
+              <CardFooter className="flex-wrap">
+                <span className="text-xs text-slate-400">
+                  {rechargeDisabledReason ??
+                    "Creates an auditable INR recharge order via Razorpay."}
+                </span>
+                <Button
+                  type="submit"
+                  disabled={isRechargeSubmitDisabled}
+                  isLoading={isCreatingOrder}
+                  loadingText="Creating Order..."
+                >
+                  Proceed to Razorpay
+                </Button>
+              </CardFooter>
+            </form>
+          </Card>
+
+          {/* Transparent Rate Card Breakdown */}
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <FileSpreadsheet
+                      className="h-4 w-4 text-blue-400"
+                      aria-hidden="true"
+                    />
+                    Transparent Per-Message Rate Card
+                  </CardTitle>
+                  <CardDescription>
+                    Meta / provider cost, Nexora margin, and GST shown
+                    separately — never bundled silently.
+                  </CardDescription>
+                </div>
+                {data.pricingConfigs.some((c) => c.is_draft_rate_card) && (
+                  <Badge variant="warning">Draft Reference Rate Card</Badge>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              {data.pricingConfigs.length === 0 ? (
+                <div className="p-6">
+                  <EmptyState
+                    icon={<FileSpreadsheet className="h-5 w-5" />}
+                    title="Rate Card Unavailable"
+                    description="Pricing categories will appear once the Phase 5 billing migration is applied."
+                  />
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[600px] text-left text-xs">
+                    <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                      <tr>
+                        <th className="px-5 py-3.5 font-medium">Category</th>
+                        <th className="px-4 py-3.5 font-medium text-right">
+                          Meta / Provider Cost
+                        </th>
+                        <th className="px-4 py-3.5 font-medium text-right">
+                          Nexora Margin (%)
+                        </th>
+                        <th className="px-4 py-3.5 font-medium text-right">
+                          Applicable GST (%)
+                        </th>
+                        <th className="px-5 py-3.5 font-medium text-right">
+                          Final Customer Charge
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70">
+                      {data.pricingConfigs.map((cfg) => {
+                        const breakdown = calculateUsagePriceBreakdown({
+                          providerCostPaise: cfg.provider_cost_paise,
+                          serviceMarginBps: cfg.service_margin_bps,
+                          gstBps: cfg.gst_bps,
+                        });
+                        return (
+                          <tr
+                            key={cfg.id}
+                            className="hover:bg-slate-800/30 transition-colors"
+                          >
+                            <td className="px-5 py-3.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-medium text-slate-100">
+                                  {formatCategoryLabel(cfg.pricing_category)}
+                                </span>
+                                {cfg.is_draft_rate_card ? (
+                                  <Badge variant="warning">
+                                    Draft Reference Rate Card
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="success">Active</Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-right font-mono text-slate-200">
+                              {formatInrFromPaise(breakdown.providerCostPaise)}
+                            </td>
+                            <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                              <div>{formatBpsPercent(cfg.service_margin_bps)}</div>
+                              <div className="text-[11px] text-slate-400">
+                                +{formatInrFromPaise(breakdown.serviceMarginPaise)}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                              <div>{formatBpsPercent(cfg.gst_bps)}</div>
+                              <div className="text-[11px] text-slate-400">
+                                +{formatInrFromPaise(breakdown.taxPaise)}
+                              </div>
+                            </td>
+                            <td className="px-5 py-3.5 text-right font-mono font-semibold text-white">
+                              {formatInrFromPaise(breakdown.finalChargePaise)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column: Configurable Low-Balance Alerts */}
+        <div className="lg:col-span-5 min-w-0">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BellRing className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                Low-Balance Alert Preferences
+              </CardTitle>
+              <CardDescription>
+                Configure your threshold and notification contacts when prepaid
+                credits run low.
+              </CardDescription>
+            </CardHeader>
+
+            <form action={alertsFormAction}>
+              <CardContent className="space-y-4">
+                {!canManage && (
+                  <Alert variant="info" title="View-Only Access">
+                    Only workspace owners or admins can update low-balance alert
+                    preferences.
+                  </Alert>
+                )}
+
+                {alertsState?.error && (
+                  <Alert variant="error" title="Could Not Save Alerts">
+                    {alertsState.error}
+                  </Alert>
+                )}
+
+                {alertsState?.success && (
+                  <Alert variant="success" title="Saved">
+                    {alertsState.message}
+                  </Alert>
+                )}
+
+                <input
+                  type="hidden"
+                  name="lowBalanceAlertsEnabled"
+                  value={lowBalanceAlertsEnabled ? "true" : "false"}
+                />
+
+                <label className="flex items-start gap-3 rounded-xl border border-slate-800 bg-[#090F1D]/70 p-3.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={lowBalanceAlertsEnabled}
+                    onChange={(e) =>
+                      setLowBalanceAlertsEnabled(e.target.checked)
+                    }
+                    disabled={!canManage || data.migrationPending}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-[#0B1222] text-blue-600 focus:ring-blue-500/50 disabled:cursor-not-allowed"
+                  />
+                  <div className="space-y-0.5">
+                    <span className="block text-xs font-medium text-slate-100">
+                      Enable Low-Balance Alerts
+                    </span>
+                    <span className="block text-[11px] text-slate-400">
+                      Highlight low balance warnings when available wallet
+                      funds drop to or below your threshold.
+                    </span>
+                  </div>
+                </label>
+
+                <Input
+                  name="lowBalanceThresholdInr"
+                  type="number"
+                  min={0}
+                  max={1000000}
+                  step="1"
+                  required
+                  label="Low-Balance Threshold (INR)"
+                  value={lowBalanceThresholdInr}
+                  onChange={(e) => setLowBalanceThresholdInr(e.target.value)}
+                  leftIcon={<IndianRupee className="h-4 w-4" />}
+                  disabled={!canManage || data.migrationPending}
+                  error={
+                    alertsState?.fieldErrors?.lowBalanceThresholdInr?.[0]
+                  }
+                  hint="Default ₹500. Range: ₹0 – ₹10,00,000."
+                />
+
+                <Input
+                  name="alertEmail"
+                  type="email"
+                  label="Alert Email Address"
+                  placeholder="billing@yourbusiness.com"
+                  value={alertEmail}
+                  onChange={(e) => setAlertEmail(e.target.value)}
+                  disabled={!canManage || data.migrationPending}
+                  error={alertsState?.fieldErrors?.alertEmail?.[0]}
+                  hint="Optional email address for low-balance notifications."
+                />
+
+                <Input
+                  name="alertWhatsappNumber"
+                  type="tel"
+                  label="Alert WhatsApp Number"
+                  placeholder="+91 98765 43210"
+                  value={alertWhatsappNumber}
+                  onChange={(e) => setAlertWhatsappNumber(e.target.value)}
+                  disabled={!canManage || data.migrationPending}
+                  error={alertsState?.fieldErrors?.alertWhatsappNumber?.[0]}
+                  hint="Optional WhatsApp number with country code (e.g. +91 98765 43210)."
+                />
+              </CardContent>
+
+              <CardFooter className="flex-wrap">
+                <span className="text-xs text-slate-400">
+                  {wallet?.last_low_balance_alert_at
+                    ? `Last alert: ${formatDateTimeInTimezone(wallet.last_low_balance_alert_at, timezone)}`
+                    : "No low-balance alert triggered yet."}
+                </span>
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  disabled={!canManage || data.migrationPending}
+                  isLoading={isSavingAlerts}
+                  loadingText="Saving..."
+                >
+                  Save Alert Settings
+                </Button>
+              </CardFooter>
+            </form>
+          </Card>
+        </div>
+      </div>
+
+      {/* Bottom Section: Tabbed History Tables */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <History className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                Wallet Activity &amp; Audit History
+              </CardTitle>
+              <CardDescription>
+                Verified recharge orders, Meta provider usage events, and
+                append-only wallet ledger entries.
+              </CardDescription>
+            </div>
+
+            {activeTab === "ledger" && (
+              <Badge variant="brand">
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                Append-Only · Immutable Audit Trail
+              </Badge>
+            )}
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="WhatsApp billing history sections"
+            className="mt-4 flex flex-wrap gap-2"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "recharges"}
+              onClick={() => setActiveTab("recharges")}
+              className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                activeTab === "recharges"
+                  ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
+                  : "border-slate-800 bg-[#090F1D]/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+              }`}
+            >
+              Recharge History ({data.rechargeOrders.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "usage"}
+              onClick={() => setActiveTab("usage")}
+              className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                activeTab === "usage"
+                  ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
+                  : "border-slate-800 bg-[#090F1D]/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+              }`}
+            >
+              Actual Usage History ({data.usageEvents.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "ledger"}
+              onClick={() => setActiveTab("ledger")}
+              className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                activeTab === "ledger"
+                  ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
+                  : "border-slate-800 bg-[#090F1D]/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+              }`}
+            >
+              Immutable Transaction Ledger ({data.ledgerEntries.length})
+            </button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {activeTab === "recharges" &&
+            (data.rechargeOrders.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  icon={<CreditCard className="h-5 w-5" />}
+                  title="No Recharge Orders Yet"
+                  description="Wallet top-up orders initiated via Razorpay will appear here with webhook verification and reconciliation timestamps."
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] text-left text-xs">
+                  <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                    <tr>
+                      <th className="px-5 py-3.5 font-medium">Date</th>
+                      <th className="px-4 py-3.5 font-medium">
+                        Gateway Order ID
+                      </th>
+                      <th className="px-4 py-3.5 font-medium">Payment ID</th>
+                      <th className="px-4 py-3.5 font-medium text-right">
+                        Amount
+                      </th>
+                      <th className="px-4 py-3.5 font-medium">Status</th>
+                      <th className="px-5 py-3.5 font-medium">
+                        Verified / Reconciled
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {data.rechargeOrders.map((order) => (
+                      <tr
+                        key={order.id}
+                        className="hover:bg-slate-800/30 transition-colors"
+                      >
+                        <td className="px-5 py-3.5 whitespace-nowrap text-slate-300">
+                          {formatDateTimeInTimezone(order.created_at, timezone)}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-slate-200">
+                          {order.gateway_order_id}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-slate-400">
+                          {order.gateway_payment_id ?? "—"}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono">
+                          <div className="font-semibold text-white">
+                            {formatInrFromPaise(order.wallet_credit_paise)}
+                          </div>
+                          {order.refunded_paise > 0 && (
+                            <div className="text-[11px] text-rose-300">
+                              Refunded:{" "}
+                              {formatInrFromPaise(order.refunded_paise)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {rechargeStatusBadge(order.status)}
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-400 space-y-0.5">
+                          <div>
+                            {order.verified_at
+                              ? `Verified: ${formatDateTimeInTimezone(order.verified_at, timezone)}`
+                              : "Unverified"}
+                          </div>
+                          {order.reconciled_at && (
+                            <div className="text-[11px] text-slate-500">
+                              Reconciled:{" "}
+                              {formatDateTimeInTimezone(
+                                order.reconciled_at,
+                                timezone
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+
+          {activeTab === "usage" &&
+            (data.usageEvents.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  icon={<FileSpreadsheet className="h-5 w-5" />}
+                  title="No Provider Usage Recorded Yet"
+                  description="Nexora never invents usage or deducts unbilled estimates from your wallet. Actual Meta-billed message charges appear here only after verified provider webhook events."
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[820px] text-left text-xs">
+                  <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                    <tr>
+                      <th className="px-5 py-3.5 font-medium">Date</th>
+                      <th className="px-4 py-3.5 font-medium">Category</th>
+                      <th className="px-4 py-3.5 font-medium">Message ID</th>
+                      <th className="px-4 py-3.5 font-medium text-right">
+                        Meta Cost
+                      </th>
+                      <th className="px-4 py-3.5 font-medium text-right">
+                        Nexora Margin
+                      </th>
+                      <th className="px-4 py-3.5 font-medium text-right">
+                        GST / Tax
+                      </th>
+                      <th className="px-4 py-3.5 font-medium text-right">
+                        Final Charge
+                      </th>
+                      <th className="px-4 py-3.5 font-medium">Billable</th>
+                      <th className="px-5 py-3.5 font-medium">Source</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {data.usageEvents.map((event) => (
+                      <tr
+                        key={event.id}
+                        className="hover:bg-slate-800/30 transition-colors"
+                      >
+                        <td className="px-5 py-3.5 whitespace-nowrap text-slate-300">
+                          {formatDateTimeInTimezone(
+                            event.occurred_at,
+                            timezone
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <Badge variant="default">
+                            {formatCategoryLabel(event.pricing_category)}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-slate-300 max-w-[180px] truncate">
+                          {event.provider_message_id}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                          {formatInrFromPaise(event.provider_cost_paise)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                          {formatInrFromPaise(event.service_margin_paise)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                          {formatInrFromPaise(event.tax_paise)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono font-semibold text-white">
+                          {formatInrFromPaise(event.final_charge_paise)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {event.billable ? (
+                            <Badge variant="success">
+                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                              Billable
+                            </Badge>
+                          ) : (
+                            <Badge variant="default">
+                              <XCircle className="h-3 w-3" aria-hidden="true" />
+                              Non-Billable
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 font-mono text-[11px] text-slate-400">
+                          {event.source}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+
+          {activeTab === "ledger" &&
+            (data.ledgerEntries.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  icon={<ShieldCheck className="h-5 w-5" />}
+                  badge={
+                    <Badge variant="brand">
+                      Append-Only · Immutable Audit Trail
+                    </Badge>
+                  }
+                  title="Immutable Ledger Is Empty"
+                  description="Every confirmed recharge top-up, verified usage deduction, refund, and admin adjustment is permanently recorded here in chronological order."
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[920px] text-left text-xs">
+                  <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                    <tr>
+                      <th className="px-5 py-3.5 font-medium">Date</th>
+                      <th className="px-4 py-3.5 font-medium">Type</th>
+                      <th className="px-4 py-3.5 font-medium">Direction</th>
+                      <th className="px-4 py-3.5 font-medium text-right">
+                        Amount
+                      </th>
+                      <th className="px-4 py-3.5 font-medium">
+                        Cost Breakdown
+                      </th>
+                      <th className="px-4 py-3.5 font-medium text-right">
+                        Balance After
+                      </th>
+                      <th className="px-4 py-3.5 font-medium">Description</th>
+                      <th className="px-5 py-3.5 font-medium">
+                        Idempotency Key
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {data.ledgerEntries.map((entry) => (
+                      <tr
+                        key={entry.id}
+                        className="hover:bg-slate-800/30 transition-colors"
+                      >
+                        <td className="px-5 py-3.5 whitespace-nowrap text-slate-300">
+                          {formatDateTimeInTimezone(entry.created_at, timezone)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {ledgerEntryTypeBadge(entry.entry_type)}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {entry.direction === "credit" ? (
+                            <Badge variant="success">Credit (+)</Badge>
+                          ) : (
+                            <Badge variant="danger">Debit (-)</Badge>
+                          )}
+                        </td>
+                        <td
+                          className={`px-4 py-3.5 text-right font-mono font-semibold ${
+                            entry.direction === "credit"
+                              ? "text-emerald-300"
+                              : "text-rose-300"
+                          }`}
+                        >
+                          {entry.direction === "credit" ? "+" : "-"}
+                          {formatInrFromPaise(entry.amount_paise)}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-[11px] text-slate-400">
+                          Meta {formatInrFromPaise(entry.provider_cost_paise)} ·
+                          Margin{" "}
+                          {formatInrFromPaise(entry.service_margin_paise)} · GST{" "}
+                          {formatInrFromPaise(entry.tax_paise)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono font-semibold text-white">
+                          {formatInrFromPaise(entry.balance_after_paise)}
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-300 max-w-[220px]">
+                          {entry.description || "—"}
+                        </td>
+                        <td className="px-5 py-3.5 font-mono text-[11px] text-slate-400 max-w-[180px] truncate">
+                          {entry.idempotency_key}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
