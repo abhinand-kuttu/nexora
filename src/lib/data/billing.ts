@@ -10,6 +10,7 @@ import {
 } from "@/lib/billing/pricing";
 import type {
   BusinessSubscriptionRow,
+  RazorpayPaymentRow,
   WhatsAppBillingWalletRow,
   WhatsAppPricingConfigRow,
   WhatsAppProviderInvoiceRow,
@@ -48,6 +49,7 @@ export async function getBusinessBillingDashboardData(
     walletRes,
     pricingRes,
     ordersRes,
+    razorpayPaymentsRes,
     ledgerRes,
     usageRes,
     allBilledUsageIdsRes,
@@ -70,6 +72,12 @@ export async function getBusinessBillingDashboardData(
       .order("pricing_category", { ascending: true }),
     supabase
       .from("whatsapp_recharge_orders")
+      .select("*")
+      .eq("business_id", businessId)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("razorpay_payments")
       .select("*")
       .eq("business_id", businessId)
       .order("created_at", { ascending: false })
@@ -119,6 +127,7 @@ export async function getBusinessBillingDashboardData(
       wallet: null,
       pricingConfigs: [],
       rechargeOrders: [],
+      razorpayPayments: [],
       ledgerEntries: [],
       usageEvents: [],
       estimatedPendingUsage: emptyEstimated,
@@ -134,6 +143,12 @@ export async function getBusinessBillingDashboardData(
   if (ordersRes.error) throw new Error(ordersRes.error.message);
   if (ledgerRes.error) throw new Error(ledgerRes.error.message);
   if (usageRes.error) throw new Error(usageRes.error.message);
+  if (
+    razorpayPaymentsRes.error &&
+    !isMissingPhase5TableError(razorpayPaymentsRes.error)
+  ) {
+    throw new Error(razorpayPaymentsRes.error.message);
+  }
 
   const pricingConfigs: WhatsAppPricingConfigRow[] = pricingRes.data ?? [];
   const wallet: WhatsAppBillingWalletRow | null = walletRes.data ?? null;
@@ -190,6 +205,9 @@ export async function getBusinessBillingDashboardData(
     wallet,
     pricingConfigs,
     rechargeOrders: (ordersRes.data as WhatsAppRechargeOrderRow[] | null) ?? [],
+    razorpayPayments: razorpayPaymentsRes.error
+      ? []
+      : (razorpayPaymentsRes.data as RazorpayPaymentRow[] | null) ?? [],
     ledgerEntries: (ledgerRes.data as WhatsAppWalletLedgerRow[] | null) ?? [],
     usageEvents: (usageRes.data as WhatsAppProviderUsageEventRow[] | null) ?? [],
     estimatedPendingUsage,
@@ -218,6 +236,7 @@ export async function getPlatformBillingAdminData(
       wallets: [],
       pricingConfigs: [],
       rechargeOrders: [],
+      razorpayPayments: [],
       ledgerEntries: [],
       usageEvents: [],
       providerInvoices: [],
@@ -231,6 +250,7 @@ export async function getPlatformBillingAdminData(
     walletsRes,
     pricingRes,
     ordersRes,
+    razorpayPaymentsRes,
     ledgerRes,
     usageRes,
     invoicesRes,
@@ -253,6 +273,11 @@ export async function getPlatformBillingAdminData(
       .order("pricing_category", { ascending: true }),
     supabase
       .from("whatsapp_recharge_orders")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("razorpay_payments")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(100),
@@ -292,6 +317,7 @@ export async function getPlatformBillingAdminData(
       wallets: [],
       pricingConfigs: [],
       rechargeOrders: [],
+      razorpayPayments: [],
       ledgerEntries: [],
       usageEvents: [],
       providerInvoices: [],
@@ -306,6 +332,12 @@ export async function getPlatformBillingAdminData(
   if (ledgerRes.error) throw new Error(ledgerRes.error.message);
   if (usageRes.error) throw new Error(usageRes.error.message);
   if (invoicesRes.error) throw new Error(invoicesRes.error.message);
+  if (
+    razorpayPaymentsRes.error &&
+    !isMissingPhase5TableError(razorpayPaymentsRes.error)
+  ) {
+    throw new Error(razorpayPaymentsRes.error.message);
+  }
 
   return {
     authorized: true,
@@ -321,6 +353,9 @@ export async function getPlatformBillingAdminData(
       (pricingRes.data as WhatsAppPricingConfigRow[] | null) ?? [],
     rechargeOrders:
       (ordersRes.data as WhatsAppRechargeOrderRow[] | null) ?? [],
+    razorpayPayments: razorpayPaymentsRes.error
+      ? []
+      : (razorpayPaymentsRes.data as RazorpayPaymentRow[] | null) ?? [],
     ledgerEntries: (ledgerRes.data as WhatsAppWalletLedgerRow[] | null) ?? [],
     usageEvents:
       (usageRes.data as WhatsAppProviderUsageEventRow[] | null) ?? [],

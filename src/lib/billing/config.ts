@@ -2,6 +2,8 @@ import "server-only";
 
 import type { BillingPlatformStatus } from "@/types/nexora";
 
+export type RazorpayMode = "test" | "live";
+
 /**
  * Fail-closed switch for live WhatsApp usage ledger deductions.
  */
@@ -14,6 +16,19 @@ export function isWhatsAppBillingLiveEnabled(): boolean {
  */
 export function isPaymentGatewayLiveEnabled(): boolean {
   return process.env.PAYMENT_GATEWAY_LIVE_ENABLED === "true";
+}
+
+/**
+ * Returns the configured Razorpay mode ("test" by default, never implicit "live").
+ */
+export function getRazorpayMode(): RazorpayMode {
+  return (process.env.RAZORPAY_MODE ?? "").trim().toLowerCase() === "live"
+    ? "live"
+    : "test";
+}
+
+export function getRazorpayMonthlyPlanId(): string {
+  return (process.env.RAZORPAY_MONTHLY_PLAN_ID ?? "").trim();
 }
 
 export function getRazorpayCredentials(): {
@@ -34,6 +49,35 @@ export function isRazorpayConfigured(): boolean {
 }
 
 /**
+ * Returns true only when RAZORPAY_MODE === "test" and key is an rzp_test_ key.
+ */
+export function isRazorpayTestModeEnabled(): boolean {
+  const creds = getRazorpayCredentials();
+  return (
+    getRazorpayMode() === "test" &&
+    isRazorpayConfigured() &&
+    creds.keyId.startsWith("rzp_test_")
+  );
+}
+
+/**
+ * Authoritative checkout gate:
+ * - Allows verified test mode (RAZORPAY_MODE === "test" + rzp_test_ key).
+ * - NEVER allows rzp_live_ keys unless RAZORPAY_MODE === "live" && PAYMENT_GATEWAY_LIVE_ENABLED === "true".
+ */
+export function isRazorpayCheckoutAllowed(): boolean {
+  if (!isRazorpayConfigured()) {
+    return false;
+  }
+  const mode = getRazorpayMode();
+  const creds = getRazorpayCredentials();
+  if (mode === "test") {
+    return creds.keyId.startsWith("rzp_test_");
+  }
+  return isPaymentGatewayLiveEnabled() && creds.keyId.startsWith("rzp_live_");
+}
+
+/**
  * Returns non-secret platform billing flags and Razorpay readiness.
  */
 export function getBillingPlatformStatus(): BillingPlatformStatus {
@@ -48,5 +92,8 @@ export function getBillingPlatformStatus(): BillingPlatformStatus {
     paymentGatewayLiveEnabled: isPaymentGatewayLiveEnabled(),
     razorpayConfigured: missingRazorpayVars.length === 0,
     missingRazorpayVars,
+    razorpayMode: getRazorpayMode(),
+    razorpayCheckoutAllowed: isRazorpayCheckoutAllowed(),
+    razorpayPlanConfigured: Boolean(getRazorpayMonthlyPlanId()),
   };
 }

@@ -13,6 +13,7 @@ import type {
   PaymentMethod,
   PaymentRow,
   ProfileRow,
+  RazorpayPaymentRow,
   ServiceRow,
   WhatsAppBillingWalletRow,
   WhatsAppConnectionMethod,
@@ -263,6 +264,9 @@ export interface BillingPlatformStatus {
   paymentGatewayLiveEnabled: boolean;
   razorpayConfigured: boolean;
   missingRazorpayVars: string[];
+  razorpayMode: "test" | "live";
+  razorpayCheckoutAllowed: boolean;
+  razorpayPlanConfigured: boolean;
 }
 
 export interface PlatformAdminAccessStatus {
@@ -299,6 +303,7 @@ export interface BusinessBillingDashboardData {
   wallet: WhatsAppBillingWalletRow | null;
   pricingConfigs: WhatsAppPricingConfigRow[];
   rechargeOrders: WhatsAppRechargeOrderRow[];
+  razorpayPayments: RazorpayPaymentRow[];
   ledgerEntries: WhatsAppWalletLedgerRow[];
   usageEvents: WhatsAppProviderUsageEventRow[];
   estimatedPendingUsage: EstimatedPendingUsageSummary;
@@ -324,6 +329,7 @@ export interface PlatformBillingAdminData {
   wallets: WhatsAppBillingWalletRow[];
   pricingConfigs: WhatsAppPricingConfigRow[];
   rechargeOrders: WhatsAppRechargeOrderRow[];
+  razorpayPayments: RazorpayPaymentRow[];
   ledgerEntries: WhatsAppWalletLedgerRow[];
   usageEvents: WhatsAppProviderUsageEventRow[];
   providerInvoices: WhatsAppProviderInvoiceRow[];

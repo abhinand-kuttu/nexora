@@ -32,6 +32,8 @@ import { formatDateTimeInTimezone, formatShortDate } from "@/lib/format";
 import type {
   BusinessSubscriptionStatus,
   ProviderInvoiceStatus,
+  RazorpayPaymentPurpose,
+  RazorpayPaymentStatus,
   RechargeOrderStatus,
   WalletLedgerDirection,
   WalletLedgerEntryType,
@@ -59,7 +61,39 @@ type AdminSectionTab =
   | "reconciliation"
   | "refunds"
   | "adjustments"
-  | "invoices_rates";
+  | "invoices_rates"
+  | "razorpay_payments";
+
+function razorpayPurposeBadge(purpose: RazorpayPaymentPurpose) {
+  const map: Record<
+    RazorpayPaymentPurpose,
+    { variant: BadgeVariant; label: string }
+  > = {
+    installation_fee: { variant: "brand", label: "Installation Fee" },
+    monthly_subscription: {
+      variant: "demo",
+      label: "Monthly Subscription",
+    },
+    whatsapp_recharge: { variant: "default", label: "WhatsApp Recharge" },
+  };
+  const cfg = map[purpose];
+  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+}
+
+function razorpayPaymentStatusBadge(status: RazorpayPaymentStatus) {
+  const map: Record<
+    RazorpayPaymentStatus,
+    { variant: BadgeVariant; label: string }
+  > = {
+    created: { variant: "default", label: "Created" },
+    authorized: { variant: "warning", label: "Authorized" },
+    paid: { variant: "success", label: "Paid" },
+    failed: { variant: "danger", label: "Failed" },
+    refunded: { variant: "brand", label: "Refunded" },
+  };
+  const cfg = map[status];
+  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+}
 
 function rechargeStatusBadge(status: RechargeOrderStatus) {
   const map: Record<
@@ -85,9 +119,12 @@ function subscriptionStatusBadge(status: BusinessSubscriptionStatus) {
     { variant: BadgeVariant; label: string }
   > = {
     active: { variant: "success", label: "Active" },
+    pending: { variant: "warning", label: "Pending" },
     trial: { variant: "brand", label: "Trial" },
     past_due: { variant: "danger", label: "Past Due" },
     paused: { variant: "warning", label: "Paused" },
+    cancelled: { variant: "default", label: "Cancelled" },
+    expired: { variant: "danger", label: "Expired" },
   };
   const cfg = map[status];
   return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
@@ -380,13 +417,22 @@ export function PlatformBillingAdminView({
           </p>
         </div>
 
-        <Link
-          href="/dashboard/billing"
-          className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-700/80 bg-[#162038] px-3.5 text-xs font-medium text-slate-100 transition-colors hover:border-slate-500 hover:bg-[#1d2a48]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to Workspace Billing
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/dashboard/admin/subscriptions"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 text-xs font-medium text-blue-300 transition-colors hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-blue-200"
+          >
+            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+            Manage Subscriptions
+          </Link>
+          <Link
+            href="/dashboard/billing"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-700/80 bg-[#162038] px-3.5 text-xs font-medium text-slate-100 transition-colors hover:border-slate-500 hover:bg-[#1d2a48]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to Workspace Billing
+          </Link>
+        </div>
       </div>
 
       {data.migrationPending && (
@@ -438,6 +484,26 @@ export function PlatformBillingAdminView({
               >
                 Razorpay Configured:{" "}
                 {data.platformStatus.razorpayConfigured ? "Yes" : "No"}
+              </Badge>
+              <Badge
+                variant={
+                  data.platformStatus.razorpayMode === "live"
+                    ? "success"
+                    : "brand"
+                }
+              >
+                Razorpay Mode:{" "}
+                {data.platformStatus.razorpayMode === "live" ? "LIVE" : "TEST"}
+              </Badge>
+              <Badge
+                variant={
+                  data.platformStatus.razorpayPlanConfigured
+                    ? "success"
+                    : "warning"
+                }
+              >
+                Monthly Plan Configured:{" "}
+                {data.platformStatus.razorpayPlanConfigured ? "Yes" : "No"}
               </Badge>
             </div>
           </div>
@@ -617,6 +683,20 @@ export function PlatformBillingAdminView({
         >
           <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
           4. Provider Invoices &amp; Rate Card
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "razorpay_payments"}
+          onClick={() => setActiveTab("razorpay_payments")}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
+            activeTab === "razorpay_payments"
+              ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
+              : "border-slate-800 bg-[#0B1120] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+          }`}
+        >
+          <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+          5. Razorpay Payments ({data.razorpayPayments.length})
         </button>
       </div>
 
@@ -1823,6 +1903,123 @@ export function PlatformBillingAdminView({
             </Card>
           </div>
         </div>
+      )}
+
+      {/* Tab 5: Cross-Tenant Razorpay Payments */}
+      {activeTab === "razorpay_payments" && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <CreditCard
+                    className="h-4 w-4 text-blue-400"
+                    aria-hidden="true"
+                  />
+                  Razorpay Payments ({data.razorpayPayments.length})
+                </CardTitle>
+                <CardDescription>
+                  Cross-tenant audit log for Installation Fees (₹10,000),
+                  Monthly Subscriptions (₹2,499/mo), and WhatsApp Recharges.
+                </CardDescription>
+              </div>
+              <Badge
+                variant={
+                  data.platformStatus.razorpayMode === "live"
+                    ? "success"
+                    : "brand"
+                }
+              >
+                Mode:{" "}
+                {data.platformStatus.razorpayMode === "live" ? "LIVE" : "TEST"}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            {data.razorpayPayments.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  icon={<CreditCard className="h-5 w-5" />}
+                  title="No Razorpay Payments Yet"
+                  description="Installation fees, monthly subscriptions, and WhatsApp wallet recharge orders will appear here once initiated."
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[960px] text-left text-xs">
+                  <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">Business</th>
+                      <th className="px-4 py-3 font-medium">Purpose</th>
+                      <th className="px-4 py-3 font-medium">
+                        Order / Subscription ID
+                      </th>
+                      <th className="px-4 py-3 font-medium">Payment ID</th>
+                      <th className="px-4 py-3 font-medium text-right">
+                        Amount
+                      </th>
+                      <th className="px-4 py-3 font-medium">Verification</th>
+                      <th className="px-4 py-3 font-medium">Status</th>
+                      <th className="px-4 py-3 font-medium">Created</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {data.razorpayPayments.map((payment) => {
+                      const biz = businessMap.get(payment.business_id);
+                      return (
+                        <tr
+                          key={payment.id}
+                          className="hover:bg-slate-800/30 transition-colors"
+                        >
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-slate-100">
+                              {biz?.name ?? payment.business_id.slice(0, 8)}
+                            </div>
+                            {biz?.email && (
+                              <div className="text-[11px] text-slate-400">
+                                {biz.email}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            {razorpayPurposeBadge(payment.purpose)}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11px] text-slate-200">
+                            {payment.gateway_order_id ??
+                              payment.gateway_subscription_id ??
+                              "—"}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
+                            {payment.gateway_payment_id ?? "—"}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-semibold text-white">
+                            {formatInrFromPaise(payment.amount_paise)}
+                          </td>
+                          <td className="px-4 py-3">
+                            {payment.webhook_verified ? (
+                              <Badge variant="success">Webhook Verified</Badge>
+                            ) : (
+                              <Badge variant="warning">Awaiting Webhook</Badge>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            {razorpayPaymentStatusBadge(payment.status)}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-slate-400">
+                            {formatDateTimeInTimezone(
+                              payment.created_at,
+                              timezone
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
     </div>
   );

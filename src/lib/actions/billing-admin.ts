@@ -13,7 +13,9 @@ import {
   validateWalletRefundInput,
 } from "@/lib/validation";
 import type {
+  BusinessSubscriptionStatus,
   ProviderInvoiceStatus,
+  SubscriptionSetupFeeStatus,
   WalletLedgerDirection,
   WhatsAppPricingCategory,
 } from "@/types/database";
@@ -451,5 +453,102 @@ export async function updatePricingRateCardAction(
   return {
     success: true,
     message: `Updated ${pricingCategory} WhatsApp pricing rate card.`,
+  };
+}
+
+const VALID_SUBSCRIPTION_STATUSES = new Set<BusinessSubscriptionStatus>([
+  "trial",
+  "pending",
+  "active",
+  "past_due",
+  "paused",
+  "cancelled",
+  "expired",
+]);
+
+const VALID_SETUP_FEE_STATUSES = new Set<SubscriptionSetupFeeStatus>([
+  "pending",
+  "paid",
+  "waived",
+]);
+
+export async function adminUpdateSubscriptionAction(
+  _prevState: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const admin = await requirePlatformAdminContext();
+  if (!admin.ok) {
+    return { success: false, error: admin.error };
+  }
+
+  const businessId = String(formData.get("businessId") ?? "").trim();
+  const subscriptionStatusRaw = String(
+    formData.get("subscriptionStatus") ?? ""
+  ).trim();
+  const setupFeeStatusRaw = String(formData.get("setupFeeStatus") ?? "").trim();
+  const notes = String(formData.get("notes") ?? "").trim();
+
+  const fieldErrors: Record<string, string[]> = {};
+  if (!isValidUuid(businessId)) {
+    fieldErrors.businessId = ["Valid business ID is required."];
+  }
+  if (
+    !VALID_SUBSCRIPTION_STATUSES.has(
+      subscriptionStatusRaw as BusinessSubscriptionStatus
+    )
+  ) {
+    fieldErrors.subscriptionStatus = [
+      "Subscription status must be one of trial, pending, active, past_due, paused, cancelled, or expired.",
+    ];
+  }
+  if (
+    !VALID_SETUP_FEE_STATUSES.has(
+      setupFeeStatusRaw as SubscriptionSetupFeeStatus
+    )
+  ) {
+    fieldErrors.setupFeeStatus = [
+      "Setup fee status must be one of pending, paid, or waived.",
+    ];
+  }
+  if (notes.length > 500) {
+    fieldErrors.notes = ["Notes must be 500 characters or fewer."];
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return {
+      success: false,
+      error: "Please correct the subscription fields.",
+      fieldErrors,
+    };
+  }
+
+  const subscriptionStatus =
+    subscriptionStatusRaw as BusinessSubscriptionStatus;
+  const setupFeeStatus = setupFeeStatusRaw as SubscriptionSetupFeeStatus;
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase
+    .from("business_subscriptions")
+    .upsert(
+      {
+        business_id: businessId,
+        subscription_status: subscriptionStatus,
+        setup_fee_status: setupFeeStatus,
+        notes,
+      },
+      { onConflict: "business_id" }
+    );
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  revalidatePath("/dashboard/billing");
+  revalidatePath("/dashboard/admin/billing");
+  revalidatePath("/dashboard/admin/subscriptions");
+
+  return {
+    success: true,
+    message: "Business subscription updated.",
   };
 }

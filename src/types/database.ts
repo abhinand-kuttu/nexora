@@ -47,7 +47,31 @@ export type MarketingDeliveryStatus =
   | "skipped";
 
 export type SubscriptionSetupFeeStatus = "pending" | "paid" | "waived";
-export type BusinessSubscriptionStatus = "trial" | "active" | "past_due" | "paused";
+export type BusinessSubscriptionStatus =
+  | "trial"
+  | "pending"
+  | "active"
+  | "past_due"
+  | "paused"
+  | "cancelled"
+  | "expired";
+export type RazorpayAuthorizationStatus =
+  | "pending"
+  | "authorized"
+  | "active"
+  | "halted"
+  | "cancelled"
+  | "completed";
+export type RazorpayPaymentPurpose =
+  | "installation_fee"
+  | "monthly_subscription"
+  | "whatsapp_recharge";
+export type RazorpayPaymentStatus =
+  | "created"
+  | "authorized"
+  | "paid"
+  | "failed"
+  | "refunded";
 export type WhatsAppPricingCategory =
   | "marketing"
   | "utility"
@@ -1075,39 +1099,84 @@ export interface Database {
         Row: {
           id: string;
           business_id: string;
+          plan_code: string;
+          plan_name: string;
           setup_fee_paise: number;
           setup_fee_status: SubscriptionSetupFeeStatus;
           monthly_fee_paise: number;
           subscription_status: BusinessSubscriptionStatus;
           current_period_start: string | null;
           current_period_end: string | null;
+          cancelled_at: string | null;
+          cancel_at_period_end: boolean;
+          failed_payment_count: number;
+          last_failed_payment_at: string | null;
+          expired_at: string | null;
           notes: string;
+          razorpay_plan_id: string | null;
+          razorpay_subscription_id: string | null;
+          razorpay_customer_id: string | null;
+          razorpay_short_url: string | null;
+          authorization_status: RazorpayAuthorizationStatus;
+          last_webhook_event_id: string | null;
+          last_payment_id: string | null;
+          last_payment_at: string | null;
           created_at: string;
           updated_at: string;
         };
         Insert: {
           id?: string;
           business_id: string;
+          plan_code?: string;
+          plan_name?: string;
           setup_fee_paise?: number;
           setup_fee_status?: SubscriptionSetupFeeStatus;
           monthly_fee_paise?: number;
           subscription_status?: BusinessSubscriptionStatus;
           current_period_start?: string | null;
           current_period_end?: string | null;
+          cancelled_at?: string | null;
+          cancel_at_period_end?: boolean;
+          failed_payment_count?: number;
+          last_failed_payment_at?: string | null;
+          expired_at?: string | null;
           notes?: string;
+          razorpay_plan_id?: string | null;
+          razorpay_subscription_id?: string | null;
+          razorpay_customer_id?: string | null;
+          razorpay_short_url?: string | null;
+          authorization_status?: RazorpayAuthorizationStatus;
+          last_webhook_event_id?: string | null;
+          last_payment_id?: string | null;
+          last_payment_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           id?: string;
           business_id?: string;
+          plan_code?: string;
+          plan_name?: string;
           setup_fee_paise?: number;
           setup_fee_status?: SubscriptionSetupFeeStatus;
           monthly_fee_paise?: number;
           subscription_status?: BusinessSubscriptionStatus;
           current_period_start?: string | null;
           current_period_end?: string | null;
+          cancelled_at?: string | null;
+          cancel_at_period_end?: boolean;
+          failed_payment_count?: number;
+          last_failed_payment_at?: string | null;
+          expired_at?: string | null;
           notes?: string;
+          razorpay_plan_id?: string | null;
+          razorpay_subscription_id?: string | null;
+          razorpay_customer_id?: string | null;
+          razorpay_short_url?: string | null;
+          authorization_status?: RazorpayAuthorizationStatus;
+          last_webhook_event_id?: string | null;
+          last_payment_id?: string | null;
+          last_payment_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -1117,6 +1186,91 @@ export interface Database {
             columns: ["business_id"];
             isOneToOne: true;
             referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      razorpay_payments: {
+        Row: {
+          id: string;
+          business_id: string;
+          purpose: RazorpayPaymentPurpose;
+          gateway_order_id: string | null;
+          gateway_subscription_id: string | null;
+          gateway_payment_id: string | null;
+          amount_paise: number;
+          currency: string;
+          status: RazorpayPaymentStatus;
+          signature_verified: boolean;
+          webhook_verified: boolean;
+          verified_webhook_event_id: string | null;
+          verified_at: string | null;
+          recharge_order_id: string | null;
+          requested_by: string | null;
+          metadata: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          purpose: RazorpayPaymentPurpose;
+          gateway_order_id?: string | null;
+          gateway_subscription_id?: string | null;
+          gateway_payment_id?: string | null;
+          amount_paise: number;
+          currency?: string;
+          status?: RazorpayPaymentStatus;
+          signature_verified?: boolean;
+          webhook_verified?: boolean;
+          verified_webhook_event_id?: string | null;
+          verified_at?: string | null;
+          recharge_order_id?: string | null;
+          requested_by?: string | null;
+          metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          purpose?: RazorpayPaymentPurpose;
+          gateway_order_id?: string | null;
+          gateway_subscription_id?: string | null;
+          gateway_payment_id?: string | null;
+          amount_paise?: number;
+          currency?: string;
+          status?: RazorpayPaymentStatus;
+          signature_verified?: boolean;
+          webhook_verified?: boolean;
+          verified_webhook_event_id?: string | null;
+          verified_at?: string | null;
+          recharge_order_id?: string | null;
+          requested_by?: string | null;
+          metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "razorpay_payments_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "razorpay_payments_recharge_order_id_fkey";
+            columns: ["recharge_order_id"];
+            isOneToOne: false;
+            referencedRelation: "whatsapp_recharge_orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "razorpay_payments_requested_by_fkey";
+            columns: ["requested_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
             referencedColumns: ["id"];
           },
         ];
@@ -1585,6 +1739,8 @@ export type MarketingMessageLogRow =
 export type PlatformAdminRow = Database["public"]["Tables"]["platform_admins"]["Row"];
 export type BusinessSubscriptionRow =
   Database["public"]["Tables"]["business_subscriptions"]["Row"];
+export type RazorpayPaymentRow =
+  Database["public"]["Tables"]["razorpay_payments"]["Row"];
 export type WhatsAppPricingConfigRow =
   Database["public"]["Tables"]["whatsapp_pricing_configs"]["Row"];
 export type WhatsAppBillingWalletRow =

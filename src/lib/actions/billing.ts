@@ -5,9 +5,11 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
 import {
   getRazorpayCredentials,
-  isPaymentGatewayLiveEnabled,
+  getRazorpayMode,
+  isRazorpayCheckoutAllowed,
   isRazorpayConfigured,
 } from "@/lib/billing/config";
+import { createRazorpayOrder } from "@/lib/billing/razorpay";
 import {
   normalizeWhatsAppPhone,
   validateLowBalanceAlertsInput,
@@ -154,19 +156,22 @@ export async function createRazorpayRechargeOrderAction(
     };
   }
 
-  if (!isPaymentGatewayLiveEnabled()) {
-    return {
-      success: false,
-      error:
-        "Online wallet recharges are currently disabled (PAYMENT_GATEWAY_LIVE_ENABLED is not set to true).",
-    };
-  }
-
   if (!isRazorpayConfigured()) {
     return {
       success: false,
       error:
         "Razorpay gateway credentials are incomplete. Configure RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, and RAZORPAY_WEBHOOK_SECRET.",
+    };
+  }
+
+  if (!isRazorpayCheckoutAllowed()) {
+    const mode = getRazorpayMode();
+    return {
+      success: false,
+      error:
+        mode === "test"
+          ? "Test mode requires an rzp_test_ key. Live keys are blocked unless RAZORPAY_MODE=live and PAYMENT_GATEWAY_LIVE_ENABLED=true."
+          : "Online live wallet recharges are currently disabled (PAYMENT_GATEWAY_LIVE_ENABLED is not set to true or key is not rzp_live_).",
     };
   }
 
@@ -186,49 +191,31 @@ export async function createRazorpayRechargeOrderAction(
   const totalChargePaise = walletCreditPaise + gatewayTaxPaise;
   const businessId = workspace.activeBusiness.id;
   const creds = getRazorpayCredentials();
+  const mode = getRazorpayMode();
   const receipt = `nx_${businessId.slice(0, 8)}_${Date.now()}`;
-  const authHeader = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString(
-    "base64"
-  );
 
   let gatewayOrderId = "";
   try {
-    const response = await fetch("https://api.razorpay.com/v1/orders", {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${authHeader}`,
-        "Content-Type": "application/json",
+    const order = await createRazorpayOrder({
+      keyId: creds.keyId,
+      keySecret: creds.keySecret,
+      amountPaise: totalChargePaise,
+      currency: "INR",
+      receipt,
+      notes: {
+        business_id: businessId,
+        purpose: "whatsapp_recharge",
+        requested_by: workspace.user.id,
       },
-      body: JSON.stringify({
-        amount: totalChargePaise,
-        currency: "INR",
-        receipt,
-        notes: {
-          business_id: businessId,
-          requested_by: workspace.user.id,
-        },
-      }),
     });
-
-    const json = (await response.json().catch(() => ({}))) as {
-      id?: string;
-      error?: { description?: string };
-    };
-
-    if (!response.ok || !json.id) {
-      return {
-        success: false,
-        error:
-          json.error?.description ??
-          `Razorpay order creation failed with status ${response.status}.`,
-      };
-    }
-
-    gatewayOrderId = json.id;
-  } catch {
+    gatewayOrderId = order.id;
+  } catch (err) {
     return {
       success: false,
-      error: "Unable to reach Razorpay Orders API. Please try again.",
+      error:
+        err instanceof Error
+          ? err.message
+          : "Unable to reach Razorpay Orders API. Please try again.",
     };
   }
 
@@ -245,7 +232,7 @@ export async function createRazorpayRechargeOrderAction(
       total_charge_paise: totalChargePaise,
       status: "created",
       requested_by: workspace.user.id,
-      metadata: { receipt },
+      metadata: { receipt, mode },
     })
     .select("id, gateway_order_id, total_charge_paise, currency")
     .single();
@@ -263,6 +250,30 @@ export async function createRazorpayRechargeOrderAction(
       success: false,
       error:
         insertError?.message ?? "Failed to record recharge order in database.",
+    };
+  }
+
+  // Track matching row in razorpay_payments (best-effort if new migration not yet applied)
+  const { error: rzpInsertError } = await supabase
+    .from("razorpay_payments")
+    .insert({
+      business_id: businessId,
+      purpose: "whatsapp_recharge",
+      gateway_order_id: orderRow.gateway_order_id,
+      amount_paise: orderRow.total_charge_paise,
+      currency: orderRow.currency,
+      status: "created",
+      signature_verified: false,
+      webhook_verified: false,
+      recharge_order_id: orderRow.id,
+      requested_by: workspace.user.id,
+      metadata: { receipt, mode },
+    });
+
+  if (rzpInsertError && !isMissingPhase5TableError(rzpInsertError)) {
+    return {
+      success: false,
+      error: rzpInsertError.message,
     };
   }
 

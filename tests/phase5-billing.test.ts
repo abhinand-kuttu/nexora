@@ -354,10 +354,14 @@ describe("Phase 5 Database Schema, Immutability, RLS & Webhook Security Audits",
     assert.ok(paymentWebhook.includes('{ name: "HMAC", hash: "SHA-256" }'));
     assert.ok(paymentWebhook.includes("status: 401"));
     assert.ok(
-      paymentWebhook.includes('Deno.env.get("PAYMENT_GATEWAY_LIVE_ENABLED") !== "true"')
+      paymentWebhook.includes('Deno.env.get("PAYMENT_GATEWAY_LIVE_ENABLED") === "true"') ||
+        paymentWebhook.includes('Deno.env.get("PAYMENT_GATEWAY_LIVE_ENABLED") !== "true"')
     );
+    assert.match(paymentWebhook, /Deno\.env\.get\("RAZORPAY_MODE"\).*=== "test"/);
     assert.match(paymentWebhook, /\.rpc\(\s*"apply_verified_razorpay_topup"/);
     assert.match(paymentWebhook, /\.rpc\(\s*"apply_verified_razorpay_refund"/);
+    assert.match(paymentWebhook, /\.rpc\(\s*"apply_verified_razorpay_installation_payment"/);
+    assert.match(paymentWebhook, /\.rpc\(\s*"apply_verified_razorpay_subscription_event"/);
 
     const sql = fs.readFileSync(
       path.join(
@@ -377,11 +381,31 @@ describe("Phase 5 Database Schema, Immutability, RLS & Webhook Security Audits",
       "utf8"
     );
     assert.ok(billingActions.includes("createRazorpayRechargeOrderAction"));
-    assert.ok(billingActions.includes("isPaymentGatewayLiveEnabled()"));
+    assert.ok(billingActions.includes("isRazorpayCheckoutAllowed()"));
     assert.equal(
       billingActions.includes('.from("whatsapp_wallet_ledger")'),
       false,
       "billing.ts server actions must never insert into whatsapp_wallet_ledger directly"
+    );
+
+    const razorpayActions = fs.readFileSync(
+      path.join(PROJECT_ROOT, "src", "lib", "actions", "razorpay.ts"),
+      "utf8"
+    );
+    assert.ok(razorpayActions.includes("createInstallationOrderAction"));
+    assert.ok(razorpayActions.includes("createMonthlySubscriptionAction"));
+    assert.ok(razorpayActions.includes("verifyRazorpayCheckoutSignatureAction"));
+    assert.equal(
+      razorpayActions.includes('.from("whatsapp_wallet_ledger")'),
+      false,
+      "razorpay.ts must never credit whatsapp_wallet_ledger from client callbacks"
+    );
+    assert.equal(
+      /\.from\("business_subscriptions"\)\s*\.(?:insert|update|upsert|delete)\(/.test(
+        razorpayActions
+      ),
+      false,
+      "razorpay.ts must never mutate business_subscriptions from client callbacks"
     );
   });
 

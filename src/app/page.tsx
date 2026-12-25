@@ -87,13 +87,21 @@ export default function HomePage() {
       <header className="border-b border-slate-800/80 bg-[#080D1B]/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <NexoraLogo />
-          <Suspense
-            fallback={
-              <div className="h-9 w-36 animate-pulse rounded-xl bg-slate-800/70" />
-            }
-          >
-            <HeaderSessionCta />
-          </Suspense>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/pricing"
+              className="inline-flex h-9 items-center rounded-xl px-3 text-xs font-medium text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors"
+            >
+              Pricing
+            </Link>
+            <Suspense
+              fallback={
+                <div className="h-9 w-36 animate-pulse rounded-xl bg-slate-800/70" />
+              }
+            >
+              <HeaderSessionCta />
+            </Suspense>
+          </div>
         </div>
       </header>
 

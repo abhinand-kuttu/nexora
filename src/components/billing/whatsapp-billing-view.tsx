@@ -26,6 +26,13 @@ import {
   type CreatedRazorpayOrderData,
 } from "@/lib/actions/billing";
 import {
+  cancelMonthlySubscriptionAction,
+  createInstallationOrderAction,
+  createMonthlySubscriptionAction,
+  verifyRazorpayCheckoutSignatureAction,
+} from "@/lib/actions/razorpay";
+import { openRazorpayStandardCheckout } from "@/components/billing/razorpay-checkout";
+import {
   calculateUsagePriceBreakdown,
   DEFAULT_INSTALLATION_FEE_PAISE,
   DEFAULT_LOW_BALANCE_THRESHOLD_PAISE,
@@ -38,12 +45,18 @@ import { formatDateTimeInTimezone } from "@/lib/format";
 import type {
   BusinessMemberRole,
   BusinessSubscriptionStatus,
+  RazorpayPaymentPurpose,
+  RazorpayPaymentStatus,
   RechargeOrderStatus,
   SubscriptionSetupFeeStatus,
   WalletLedgerEntryType,
   WhatsAppPricingCategory,
 } from "@/types/database";
-import type { ActionResult, BusinessBillingDashboardData } from "@/types/nexora";
+import type {
+  ActionResult,
+  BillingPlatformStatus,
+  BusinessBillingDashboardData,
+} from "@/types/nexora";
 import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,6 +70,7 @@ import {
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/modal";
 
 const RECHARGE_PRESETS_INR = [500, 1000, 2500, 5000] as const;
 
@@ -79,12 +93,18 @@ function subscriptionStatusBadge(status: BusinessSubscriptionStatus) {
   switch (status) {
     case "active":
       return <Badge variant="success">Subscription Active</Badge>;
+    case "pending":
+      return <Badge variant="warning">Pending Activation</Badge>;
     case "trial":
       return <Badge variant="brand">Trial Plan</Badge>;
     case "past_due":
       return <Badge variant="danger">Past Due</Badge>;
     case "paused":
       return <Badge variant="warning">Paused</Badge>;
+    case "cancelled":
+      return <Badge variant="default">Cancelled</Badge>;
+    case "expired":
+      return <Badge variant="danger">Expired</Badge>;
   }
 }
 
@@ -133,6 +153,94 @@ function ledgerEntryTypeBadge(entryType: WalletLedgerEntryType) {
 
 function formatBpsPercent(bps: number): string {
   return `${(bps / 100).toFixed(2)}%`;
+}
+
+function razorpayPurposeBadge(purpose: RazorpayPaymentPurpose) {
+  const map: Record<
+    RazorpayPaymentPurpose,
+    { variant: BadgeVariant; label: string }
+  > = {
+    installation_fee: { variant: "brand", label: "Installation Fee" },
+    monthly_subscription: {
+      variant: "demo",
+      label: "Monthly Subscription",
+    },
+    whatsapp_recharge: { variant: "default", label: "WhatsApp Recharge" },
+  };
+  const cfg = map[purpose];
+  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+}
+
+function razorpayPaymentStatusBadge(status: RazorpayPaymentStatus) {
+  const map: Record<
+    RazorpayPaymentStatus,
+    { variant: BadgeVariant; label: string }
+  > = {
+    created: { variant: "default", label: "Created" },
+    authorized: { variant: "warning", label: "Authorized" },
+    paid: { variant: "success", label: "Paid" },
+    failed: { variant: "danger", label: "Failed" },
+    refunded: { variant: "brand", label: "Refunded" },
+  };
+  const cfg = map[status];
+  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+}
+
+function renderRazorpayModeBadge(platformStatus: BillingPlatformStatus) {
+  if (!platformStatus.razorpayConfigured) {
+    return (
+      <Badge variant="warning">
+        <Lock className="h-3 w-3" aria-hidden="true" />
+        Razorpay Keys Required
+      </Badge>
+    );
+  }
+  if (
+    platformStatus.razorpayMode === "test" &&
+    platformStatus.razorpayCheckoutAllowed
+  ) {
+    return <Badge variant="brand">Razorpay Test Mode</Badge>;
+  }
+  if (
+    platformStatus.razorpayMode === "live" &&
+    platformStatus.paymentGatewayLiveEnabled &&
+    platformStatus.razorpayCheckoutAllowed
+  ) {
+    return <Badge variant="success">Razorpay Live</Badge>;
+  }
+  return (
+    <Badge variant="warning">
+      <Lock className="h-3 w-3" aria-hidden="true" />
+      Gateway Disabled
+    </Badge>
+  );
+}
+
+function getRazorpayBlockedReason(
+  platformStatus: BillingPlatformStatus
+): string | null {
+  if (platformStatus.razorpayCheckoutAllowed) {
+    return null;
+  }
+  if (!platformStatus.razorpayConfigured) {
+    const missing =
+      platformStatus.missingRazorpayVars.length > 0
+        ? ` (${platformStatus.missingRazorpayVars.join(", ")})`
+        : "";
+    return platformStatus.razorpayMode === "test"
+      ? `Razorpay Test keys (rzp_test_...) are not configured yet${missing}.`
+      : `Razorpay credentials are incomplete${missing}.`;
+  }
+  if (platformStatus.razorpayMode === "test") {
+    return "Test mode requires an rzp_test_ key. Live keys are blocked until PAYMENT_GATEWAY_LIVE_ENABLED=true.";
+  }
+  return "Live Razorpay payments are disabled until approval (PAYMENT_GATEWAY_LIVE_ENABLED is not enabled).";
+}
+
+interface CheckoutNotice {
+  variant: "success" | "info" | "warning" | "error";
+  title: string;
+  message: string;
 }
 
 export function WhatsAppBillingView({
@@ -192,19 +300,287 @@ export function WhatsAppBillingView({
     ? 0
     : Math.round(parsedAmountInr * 100);
 
+  const [planNotice, setPlanNotice] = useState<CheckoutNotice | null>(null);
+  const [isPayingInstallation, setIsPayingInstallation] = useState(false);
+  const [isSubscribing, setIsSubscribing] = useState(false);
+  const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [rechargeNotice, setRechargeNotice] = useState<CheckoutNotice | null>(
+    null
+  );
+
   const [rechargeState, rechargeFormAction, isCreatingOrder] = useActionState(
     async (
       prev: ActionResult<CreatedRazorpayOrderData> | null,
       formData: FormData
     ) => {
+      setRechargeNotice(null);
       const res = await createRazorpayRechargeOrderAction(prev, formData);
-      if (res.success) {
+      if (res.success && res.data) {
+        const orderData = res.data;
+        const launched = await openRazorpayStandardCheckout({
+          keyId: orderData.keyId,
+          name: "Nexora",
+          description: `WhatsApp Wallet Recharge (${formatInrFromPaise(orderData.amountPaise)})`,
+          orderId: orderData.gatewayOrderId,
+          amountPaise: orderData.amountPaise,
+          currency: orderData.currency,
+          notes: {
+            business_name: businessName,
+            purpose: "whatsapp_recharge",
+          },
+          onSuccess: async (checkoutResponse) => {
+            const verification = await verifyRazorpayCheckoutSignatureAction({
+              kind: "order",
+              paymentId: checkoutResponse.razorpay_payment_id,
+              orderId:
+                checkoutResponse.razorpay_order_id ?? orderData.gatewayOrderId,
+              signature: checkoutResponse.razorpay_signature,
+            });
+            if (verification.success) {
+              setRechargeNotice({
+                variant: "success",
+                title: "Recharge Payment Verified",
+                message:
+                  "Signature verified. Wallet balance credits automatically once the verified Razorpay webhook confirms settlement.",
+              });
+            } else {
+              setRechargeNotice({
+                variant: "error",
+                title: "Signature Verification Failed",
+                message:
+                  verification.error ??
+                  "Unable to verify Razorpay payment signature.",
+              });
+            }
+            router.refresh();
+          },
+          onDismiss: () => {
+            setRechargeNotice({
+              variant: "info",
+              title: "Checkout Closed",
+              message:
+                "Razorpay Checkout was closed before completion. No wallet balance has been credited.",
+            });
+          },
+          onError: (message) => {
+            setRechargeNotice({
+              variant: "error",
+              title: "Payment Failed",
+              message,
+            });
+          },
+        });
+        if (!launched.opened && launched.error) {
+          setRechargeNotice({
+            variant: "error",
+            title: "Unable to Open Checkout",
+            message: launched.error,
+          });
+        }
         router.refresh();
       }
       return res;
     },
     null
   );
+
+  const handleInstallationCheckout = async () => {
+    setPlanNotice(null);
+    setIsPayingInstallation(true);
+    try {
+      const res = await createInstallationOrderAction();
+      if (!res.success || !res.data) {
+        setPlanNotice({
+          variant: "error",
+          title: "Installation Order Failed",
+          message:
+            res.error ?? "Unable to create Razorpay installation fee order.",
+        });
+        return;
+      }
+      const orderData = res.data;
+      const launched = await openRazorpayStandardCheckout({
+        keyId: orderData.keyId,
+        name: "Nexora",
+        description: `One-time Installation Fee (${formatInrFromPaise(orderData.amountPaise)})`,
+        orderId: orderData.gatewayOrderId,
+        amountPaise: orderData.amountPaise,
+        currency: orderData.currency,
+        prefill: {
+          name: orderData.businessName,
+          email: orderData.userEmail,
+        },
+        notes: {
+          business_name: orderData.businessName,
+          purpose: "installation_fee",
+        },
+        onSuccess: async (checkoutResponse) => {
+          const verification = await verifyRazorpayCheckoutSignatureAction({
+            kind: "order",
+            paymentId: checkoutResponse.razorpay_payment_id,
+            orderId:
+              checkoutResponse.razorpay_order_id ?? orderData.gatewayOrderId,
+            signature: checkoutResponse.razorpay_signature,
+          });
+          if (verification.success) {
+            setPlanNotice({
+              variant: "success",
+              title: "Installation Payment Verified",
+              message:
+                "Signature verified. Setup fee status updates automatically once the verified Razorpay webhook settles.",
+            });
+          } else {
+            setPlanNotice({
+              variant: "error",
+              title: "Signature Verification Failed",
+              message:
+                verification.error ??
+                "Unable to verify installation payment signature.",
+            });
+          }
+          router.refresh();
+        },
+        onDismiss: () => {
+          setPlanNotice({
+            variant: "info",
+            title: "Checkout Closed",
+            message:
+              "Installation fee checkout was closed before payment completed.",
+          });
+        },
+        onError: (message) => {
+          setPlanNotice({
+            variant: "error",
+            title: "Installation Payment Failed",
+            message,
+          });
+        },
+      });
+      if (!launched.opened && launched.error) {
+        setPlanNotice({
+          variant: "error",
+          title: "Unable to Open Checkout",
+          message: launched.error,
+        });
+      }
+      router.refresh();
+    } finally {
+      setIsPayingInstallation(false);
+    }
+  };
+
+  const handleSubscriptionCheckout = async () => {
+    setPlanNotice(null);
+    setIsSubscribing(true);
+    try {
+      const res = await createMonthlySubscriptionAction();
+      if (!res.success || !res.data) {
+        setPlanNotice({
+          variant: "error",
+          title: "Subscription Creation Failed",
+          message:
+            res.error ?? "Unable to create Razorpay monthly subscription.",
+        });
+        return;
+      }
+      const subData = res.data;
+      const launched = await openRazorpayStandardCheckout({
+        keyId: subData.keyId,
+        name: "Nexora",
+        description: `Monthly Nexora Subscription (${formatInrFromPaise(subData.amountPaise)}/mo)`,
+        subscriptionId: subData.subscriptionId,
+        currency: subData.currency,
+        prefill: {
+          name: subData.businessName,
+          email: subData.userEmail,
+        },
+        notes: {
+          business_name: subData.businessName,
+          purpose: "monthly_subscription",
+        },
+        onSuccess: async (checkoutResponse) => {
+          const verification = await verifyRazorpayCheckoutSignatureAction({
+            kind: "subscription",
+            paymentId: checkoutResponse.razorpay_payment_id,
+            subscriptionId:
+              checkoutResponse.razorpay_subscription_id ??
+              subData.subscriptionId,
+            signature: checkoutResponse.razorpay_signature,
+          });
+          if (verification.success) {
+            setPlanNotice({
+              variant: "success",
+              title: "Subscription Authorization Verified",
+              message:
+                "Subscription authorization verified. Active status updates automatically once the verified Razorpay webhook confirms.",
+            });
+          } else {
+            setPlanNotice({
+              variant: "error",
+              title: "Signature Verification Failed",
+              message:
+                verification.error ??
+                "Unable to verify subscription authorization signature.",
+            });
+          }
+          router.refresh();
+        },
+        onDismiss: () => {
+          setPlanNotice({
+            variant: "info",
+            title: "Checkout Closed",
+            message:
+              "Subscription authorization checkout was closed before completion.",
+          });
+        },
+        onError: (message) => {
+          setPlanNotice({
+            variant: "error",
+            title: "Subscription Authorization Failed",
+            message,
+          });
+        },
+      });
+      if (!launched.opened && launched.error) {
+        setPlanNotice({
+          variant: "error",
+          title: "Unable to Open Checkout",
+          message: launched.error,
+        });
+      }
+      router.refresh();
+    } finally {
+      setIsSubscribing(false);
+    }
+  };
+
+  const handleConfirmCancelSubscription = async () => {
+    setCancelError(null);
+    setPlanNotice(null);
+    setIsCancelling(true);
+    try {
+      const res = await cancelMonthlySubscriptionAction(true);
+      if (!res.success) {
+        setCancelError(
+          res.error ?? "Unable to cancel monthly subscription."
+        );
+        return;
+      }
+      setIsCancelDialogOpen(false);
+      setPlanNotice({
+        variant: "success",
+        title: "Subscription Cancellation Requested",
+        message:
+          res.message ??
+          "Cancellation scheduled for the end of the current billing cycle.",
+      });
+      router.refresh();
+    } finally {
+      setIsCancelling(false);
+    }
+  };
 
   // Low-balance alert settings state
   const defaultThresholdInr = wallet
@@ -236,18 +612,49 @@ export function WhatsAppBillingView({
   // Bottom history tabs
   const [activeTab, setActiveTab] = useState<BillingHistoryTab>("recharges");
 
+  const razorpayBlockedReason = getRazorpayBlockedReason(data.platformStatus);
+
   const rechargeDisabledReason = !canManage
     ? "Only business owners or admins can initiate wallet recharges."
     : data.migrationPending
       ? "Run the Phase 5 database migration first."
-      : !data.platformStatus.paymentGatewayLiveEnabled
-        ? "Live Razorpay payments are disabled until approval"
-        : null;
+      : razorpayBlockedReason;
 
   const isRechargeSubmitDisabled =
     Boolean(rechargeDisabledReason) ||
     Boolean(clientAmountError) ||
     isCreatingOrder;
+
+  const isSetupFeePaidOrWaived =
+    data.subscription?.setup_fee_status === "paid" ||
+    data.subscription?.setup_fee_status === "waived";
+  const isSubscriptionActive =
+    data.subscription?.subscription_status === "active";
+
+  const canCancelSubscription = Boolean(
+    canManage &&
+      !data.migrationPending &&
+      data.subscription?.razorpay_subscription_id &&
+      (data.subscription.subscription_status === "active" ||
+        data.subscription.subscription_status === "past_due")
+  );
+
+  const isInstallationButtonDisabled =
+    isSetupFeePaidOrWaived ||
+    !canManage ||
+    data.migrationPending ||
+    !data.platformStatus.razorpayCheckoutAllowed ||
+    isPayingInstallation ||
+    isSubscribing;
+
+  const isSubscribeButtonDisabled =
+    isSubscriptionActive ||
+    !canManage ||
+    data.migrationPending ||
+    !data.platformStatus.razorpayCheckoutAllowed ||
+    !data.platformStatus.razorpayPlanConfigured ||
+    isSubscribing ||
+    isPayingInstallation;
 
   const setupFeePaise =
     data.subscription?.setup_fee_paise ?? DEFAULT_INSTALLATION_FEE_PAISE;
@@ -269,6 +676,7 @@ export function WhatsAppBillingView({
             ) : (
               <Badge variant="warning">Live Billing Disabled</Badge>
             )}
+            {renderRazorpayModeBadge(data.platformStatus)}
           </div>
           <p className="text-sm text-slate-400">
             Prepaid WhatsApp API recharge wallet, transparent per-message rate
@@ -338,7 +746,7 @@ export function WhatsAppBillingView({
 
       {/* Commercial Pricing Summary Strip */}
       <Card className="border-slate-800/80">
-        <CardContent className="p-4 sm:p-5">
+        <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-slate-300">
               <div className="flex items-center gap-2">
@@ -383,8 +791,85 @@ export function WhatsAppBillingView({
               )}
             </div>
           </div>
+
+          {planNotice && (
+            <Alert variant={planNotice.variant} title={planNotice.title}>
+              {planNotice.message}
+            </Alert>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3.5">
+            <p className="text-xs text-slate-400">
+              {!canManage
+                ? "Only business owners or admins can initiate installation or subscription payments."
+                : razorpayBlockedReason
+                  ? razorpayBlockedReason
+                  : !data.platformStatus.razorpayPlanConfigured
+                    ? "Monthly subscription plan ID (RAZORPAY_MONTHLY_PLAN_ID) is not configured yet."
+                    : "Pay one-time setup or authorize recurring monthly billing via Razorpay Standard Checkout."}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={isSetupFeePaidOrWaived ? "secondary" : "primary"}
+                disabled={isInstallationButtonDisabled}
+                isLoading={isPayingInstallation}
+                loadingText="Opening Checkout..."
+                onClick={handleInstallationCheckout}
+              >
+                {data.subscription?.setup_fee_status === "paid"
+                  ? "Installation Paid"
+                  : data.subscription?.setup_fee_status === "waived"
+                    ? "Installation Waived"
+                    : "Pay Installation Fee (₹10,000)"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={isSubscriptionActive ? "secondary" : "outline"}
+                disabled={isSubscribeButtonDisabled}
+                isLoading={isSubscribing}
+                loadingText="Opening Checkout..."
+                onClick={handleSubscriptionCheckout}
+              >
+                {isSubscriptionActive
+                  ? "Subscription Active"
+                  : "Subscribe (₹2,499/mo)"}
+              </Button>
+              {canCancelSubscription && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  disabled={isCancelling || isPayingInstallation || isSubscribing}
+                  onClick={() => {
+                    setCancelError(null);
+                    setIsCancelDialogOpen(true);
+                  }}
+                >
+                  Cancel Subscription
+                </Button>
+              )}
+            </div>
+          </div>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={isCancelDialogOpen}
+        onClose={() => {
+          if (!isCancelling) setIsCancelDialogOpen(false);
+        }}
+        onConfirm={handleConfirmCancelSubscription}
+        title="Cancel Monthly Subscription?"
+        description="Your NEXORA PRO monthly subscription (₹2,499/mo) will be scheduled to cancel at the end of the current billing cycle. Your subscription status will update to cancelled automatically once the verified Razorpay webhook confirms."
+        confirmLabel="Confirm Cancellation"
+        variant="danger"
+        isLoading={isCancelling}
+        error={cancelError}
+      />
 
       {/* KPI Cards (5 compact cards) */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
@@ -505,19 +990,21 @@ export function WhatsAppBillingView({
                     ₹1,00,000).
                   </CardDescription>
                 </div>
-                {data.platformStatus.paymentGatewayLiveEnabled ? (
-                  <Badge variant="success">Razorpay Live</Badge>
-                ) : (
-                  <Badge variant="warning">
-                    <Lock className="h-3 w-3" aria-hidden="true" />
-                    Gateway Disabled
-                  </Badge>
-                )}
+                {renderRazorpayModeBadge(data.platformStatus)}
               </div>
             </CardHeader>
 
             <form action={rechargeFormAction}>
               <CardContent className="space-y-5">
+                {rechargeNotice && (
+                  <Alert
+                    variant={rechargeNotice.variant}
+                    title={rechargeNotice.title}
+                  >
+                    {rechargeNotice.message}
+                  </Alert>
+                )}
+
                 {rechargeState?.error && (
                   <Alert variant="error" title="Unable to Create Order">
                     {rechargeState.error}
@@ -623,134 +1110,35 @@ export function WhatsAppBillingView({
                   </p>
                 </div>
 
-                {!data.platformStatus.paymentGatewayLiveEnabled && (
+                {razorpayBlockedReason && (
                   <p className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
                     <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
-                    Live Razorpay payments are disabled until approval
+                    {razorpayBlockedReason}
                   </p>
                 )}
               </CardContent>
 
               <CardFooter className="flex-wrap">
                 <span className="text-xs text-slate-400">
-                  {rechargeDisabledReason ??
-                    "Creates an auditable INR recharge order via Razorpay."}
+                  {razorpayBlockedReason
+                    ? data.platformStatus.razorpayMode === "test"
+                      ? "Configure Razorpay Test keys (rzp_test_...) to enable checkout."
+                      : "Configure Razorpay keys & enable gateway to activate."
+                    : rechargeDisabledReason ??
+                      (data.platformStatus.razorpayMode === "test"
+                        ? "Opens Razorpay Standard Checkout in Test Mode."
+                        : "Creates an auditable INR recharge order via Razorpay.")}
                 </span>
                 <Button
                   type="submit"
                   disabled={isRechargeSubmitDisabled}
                   isLoading={isCreatingOrder}
-                  loadingText="Creating Order..."
+                  loadingText="Opening Checkout..."
                 >
                   Proceed to Razorpay
                 </Button>
               </CardFooter>
             </form>
-          </Card>
-
-          {/* Transparent Rate Card Breakdown */}
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <CardTitle className="flex items-center gap-2">
-                    <FileSpreadsheet
-                      className="h-4 w-4 text-blue-400"
-                      aria-hidden="true"
-                    />
-                    Transparent Per-Message Rate Card
-                  </CardTitle>
-                  <CardDescription>
-                    Meta / provider cost, Nexora margin, and GST shown
-                    separately — never bundled silently.
-                  </CardDescription>
-                </div>
-                {data.pricingConfigs.some((c) => c.is_draft_rate_card) && (
-                  <Badge variant="warning">Draft Reference Rate Card</Badge>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              {data.pricingConfigs.length === 0 ? (
-                <div className="p-6">
-                  <EmptyState
-                    icon={<FileSpreadsheet className="h-5 w-5" />}
-                    title="Rate Card Unavailable"
-                    description="Pricing categories will appear once the Phase 5 billing migration is applied."
-                  />
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[600px] text-left text-xs">
-                    <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
-                      <tr>
-                        <th className="px-5 py-3.5 font-medium">Category</th>
-                        <th className="px-4 py-3.5 font-medium text-right">
-                          Meta / Provider Cost
-                        </th>
-                        <th className="px-4 py-3.5 font-medium text-right">
-                          Nexora Margin (%)
-                        </th>
-                        <th className="px-4 py-3.5 font-medium text-right">
-                          Applicable GST (%)
-                        </th>
-                        <th className="px-5 py-3.5 font-medium text-right">
-                          Final Customer Charge
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/70">
-                      {data.pricingConfigs.map((cfg) => {
-                        const breakdown = calculateUsagePriceBreakdown({
-                          providerCostPaise: cfg.provider_cost_paise,
-                          serviceMarginBps: cfg.service_margin_bps,
-                          gstBps: cfg.gst_bps,
-                        });
-                        return (
-                          <tr
-                            key={cfg.id}
-                            className="hover:bg-slate-800/30 transition-colors"
-                          >
-                            <td className="px-5 py-3.5">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-medium text-slate-100">
-                                  {formatCategoryLabel(cfg.pricing_category)}
-                                </span>
-                                {cfg.is_draft_rate_card ? (
-                                  <Badge variant="warning">
-                                    Draft Reference Rate Card
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="success">Active</Badge>
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3.5 text-right font-mono text-slate-200">
-                              {formatInrFromPaise(breakdown.providerCostPaise)}
-                            </td>
-                            <td className="px-4 py-3.5 text-right font-mono text-slate-300">
-                              <div>{formatBpsPercent(cfg.service_margin_bps)}</div>
-                              <div className="text-[11px] text-slate-400">
-                                +{formatInrFromPaise(breakdown.serviceMarginPaise)}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3.5 text-right font-mono text-slate-300">
-                              <div>{formatBpsPercent(cfg.gst_bps)}</div>
-                              <div className="text-[11px] text-slate-400">
-                                +{formatInrFromPaise(breakdown.taxPaise)}
-                              </div>
-                            </td>
-                            <td className="px-5 py-3.5 text-right font-mono font-semibold text-white">
-                              {formatInrFromPaise(breakdown.finalChargePaise)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
           </Card>
         </div>
 
@@ -880,6 +1268,111 @@ export function WhatsAppBillingView({
         </div>
       </div>
 
+      {/* Full-Width Transparent Rate Card Breakdown */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <FileSpreadsheet
+                  className="h-4 w-4 text-blue-400"
+                  aria-hidden="true"
+                />
+                Transparent Per-Message Rate Card
+              </CardTitle>
+              <CardDescription>
+                Meta / provider cost, Nexora margin, and GST shown separately —
+                never bundled silently.
+              </CardDescription>
+            </div>
+            {data.pricingConfigs.some((c) => c.is_draft_rate_card) && (
+              <Badge variant="warning">Draft Reference Rate Card</Badge>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          {data.pricingConfigs.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                icon={<FileSpreadsheet className="h-5 w-5" />}
+                title="Rate Card Unavailable"
+                description="Pricing categories will appear once the Phase 5 billing migration is applied."
+              />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                  <tr>
+                    <th className="px-5 py-3.5 font-medium">Category</th>
+                    <th className="px-4 py-3.5 font-medium text-right">
+                      Meta / Provider Cost
+                    </th>
+                    <th className="px-4 py-3.5 font-medium text-right">
+                      Nexora Margin (%)
+                    </th>
+                    <th className="px-4 py-3.5 font-medium text-right">
+                      Applicable GST (%)
+                    </th>
+                    <th className="px-5 py-3.5 font-medium text-right">
+                      Final Customer Charge
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {data.pricingConfigs.map((cfg) => {
+                    const breakdown = calculateUsagePriceBreakdown({
+                      providerCostPaise: cfg.provider_cost_paise,
+                      serviceMarginBps: cfg.service_margin_bps,
+                      gstBps: cfg.gst_bps,
+                    });
+                    return (
+                      <tr
+                        key={cfg.id}
+                        className="hover:bg-slate-800/30 transition-colors"
+                      >
+                        <td className="px-5 py-3.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-slate-100">
+                              {formatCategoryLabel(cfg.pricing_category)}
+                            </span>
+                            {cfg.is_draft_rate_card ? (
+                              <Badge variant="warning">
+                                Draft Reference Rate Card
+                              </Badge>
+                            ) : (
+                              <Badge variant="success">Active</Badge>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-200">
+                          {formatInrFromPaise(breakdown.providerCostPaise)}
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                          <div>{formatBpsPercent(cfg.service_margin_bps)}</div>
+                          <div className="text-[11px] text-slate-400">
+                            +{formatInrFromPaise(breakdown.serviceMarginPaise)}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                          <div>{formatBpsPercent(cfg.gst_bps)}</div>
+                          <div className="text-[11px] text-slate-400">
+                            +{formatInrFromPaise(breakdown.taxPaise)}
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono font-semibold text-white">
+                          {formatInrFromPaise(breakdown.finalChargePaise)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Bottom Section: Tabbed History Tables */}
       <Card>
         <CardHeader>
@@ -951,85 +1444,161 @@ export function WhatsAppBillingView({
         </CardHeader>
 
         <CardContent className="p-0">
-          {activeTab === "recharges" &&
-            (data.rechargeOrders.length === 0 ? (
-              <div className="p-6">
-                <EmptyState
-                  icon={<CreditCard className="h-5 w-5" />}
-                  title="No Recharge Orders Yet"
-                  description="Wallet top-up orders initiated via Razorpay will appear here with webhook verification and reconciliation timestamps."
-                />
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-left text-xs">
-                  <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
-                    <tr>
-                      <th className="px-5 py-3.5 font-medium">Date</th>
-                      <th className="px-4 py-3.5 font-medium">
-                        Gateway Order ID
-                      </th>
-                      <th className="px-4 py-3.5 font-medium">Payment ID</th>
-                      <th className="px-4 py-3.5 font-medium text-right">
-                        Amount
-                      </th>
-                      <th className="px-4 py-3.5 font-medium">Status</th>
-                      <th className="px-5 py-3.5 font-medium">
-                        Verified / Reconciled
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/70">
-                    {data.rechargeOrders.map((order) => (
-                      <tr
-                        key={order.id}
-                        className="hover:bg-slate-800/30 transition-colors"
-                      >
-                        <td className="px-5 py-3.5 whitespace-nowrap text-slate-300">
-                          {formatDateTimeInTimezone(order.created_at, timezone)}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono text-slate-200">
-                          {order.gateway_order_id}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono text-slate-400">
-                          {order.gateway_payment_id ?? "—"}
-                        </td>
-                        <td className="px-4 py-3.5 text-right font-mono">
-                          <div className="font-semibold text-white">
-                            {formatInrFromPaise(order.wallet_credit_paise)}
-                          </div>
-                          {order.refunded_paise > 0 && (
-                            <div className="text-[11px] text-rose-300">
-                              Refunded:{" "}
-                              {formatInrFromPaise(order.refunded_paise)}
+          {activeTab === "recharges" && (
+            <div className="divide-y divide-slate-800/80">
+              {data.rechargeOrders.length === 0 ? (
+                <div className="p-6">
+                  <EmptyState
+                    icon={<CreditCard className="h-5 w-5" />}
+                    title="No Recharge Orders Yet"
+                    description="Wallet top-up orders initiated via Razorpay will appear here with webhook verification and reconciliation timestamps."
+                  />
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[720px] text-left text-xs">
+                    <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                      <tr>
+                        <th className="px-5 py-3.5 font-medium">Date</th>
+                        <th className="px-4 py-3.5 font-medium">
+                          Gateway Order ID
+                        </th>
+                        <th className="px-4 py-3.5 font-medium">Payment ID</th>
+                        <th className="px-4 py-3.5 font-medium text-right">
+                          Amount
+                        </th>
+                        <th className="px-4 py-3.5 font-medium">Status</th>
+                        <th className="px-5 py-3.5 font-medium">
+                          Verified / Reconciled
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70">
+                      {data.rechargeOrders.map((order) => (
+                        <tr
+                          key={order.id}
+                          className="hover:bg-slate-800/30 transition-colors"
+                        >
+                          <td className="px-5 py-3.5 whitespace-nowrap text-slate-300">
+                            {formatDateTimeInTimezone(order.created_at, timezone)}
+                          </td>
+                          <td className="px-4 py-3.5 font-mono text-slate-200">
+                            {order.gateway_order_id}
+                          </td>
+                          <td className="px-4 py-3.5 font-mono text-slate-400">
+                            {order.gateway_payment_id ?? "—"}
+                          </td>
+                          <td className="px-4 py-3.5 text-right font-mono">
+                            <div className="font-semibold text-white">
+                              {formatInrFromPaise(order.wallet_credit_paise)}
                             </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          {rechargeStatusBadge(order.status)}
-                        </td>
-                        <td className="px-5 py-3.5 text-slate-400 space-y-0.5">
-                          <div>
-                            {order.verified_at
-                              ? `Verified: ${formatDateTimeInTimezone(order.verified_at, timezone)}`
-                              : "Unverified"}
-                          </div>
-                          {order.reconciled_at && (
-                            <div className="text-[11px] text-slate-500">
-                              Reconciled:{" "}
+                            {order.refunded_paise > 0 && (
+                              <div className="text-[11px] text-rose-300">
+                                Refunded:{" "}
+                                {formatInrFromPaise(order.refunded_paise)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            {rechargeStatusBadge(order.status)}
+                          </td>
+                          <td className="px-5 py-3.5 text-slate-400 space-y-0.5">
+                            <div>
+                              {order.verified_at
+                                ? `Verified: ${formatDateTimeInTimezone(order.verified_at, timezone)}`
+                                : "Unverified"}
+                            </div>
+                            {order.reconciled_at && (
+                              <div className="text-[11px] text-slate-500">
+                                Reconciled:{" "}
+                                {formatDateTimeInTimezone(
+                                  order.reconciled_at,
+                                  timezone
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {data.razorpayPayments.length > 0 && (
+                <div className="p-4 sm:p-5 space-y-3 bg-[#090F1D]/40">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold tracking-wide text-slate-200">
+                      All Razorpay Payment Attempts ({data.razorpayPayments.length})
+                    </h3>
+                    <span className="text-[11px] text-slate-400">
+                      Includes Installation Fee, Monthly Subscription, and WhatsApp Recharges
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto rounded-xl border border-slate-800/80">
+                    <table className="w-full min-w-[700px] text-left text-xs">
+                      <thead className="border-b border-slate-800/80 bg-[#090F1D]/80 text-[11px] uppercase tracking-wider text-slate-400">
+                        <tr>
+                          <th className="px-4 py-2.5 font-medium">Purpose</th>
+                          <th className="px-4 py-2.5 font-medium">
+                            Order / Subscription ID
+                          </th>
+                          <th className="px-4 py-2.5 font-medium">Payment ID</th>
+                          <th className="px-4 py-2.5 font-medium text-right">
+                            Amount
+                          </th>
+                          <th className="px-4 py-2.5 font-medium">
+                            Verification
+                          </th>
+                          <th className="px-4 py-2.5 font-medium">Status</th>
+                          <th className="px-4 py-2.5 font-medium">Created</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70">
+                        {data.razorpayPayments.map((payment) => (
+                          <tr
+                            key={payment.id}
+                            className="hover:bg-slate-800/30 transition-colors"
+                          >
+                            <td className="px-4 py-2.5">
+                              {razorpayPurposeBadge(payment.purpose)}
+                            </td>
+                            <td className="px-4 py-2.5 font-mono text-[11px] text-slate-200">
+                              {payment.gateway_order_id ??
+                                payment.gateway_subscription_id ??
+                                "—"}
+                            </td>
+                            <td className="px-4 py-2.5 font-mono text-[11px] text-slate-400">
+                              {payment.gateway_payment_id ?? "—"}
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-mono font-medium text-white">
+                              {formatInrFromPaise(payment.amount_paise)}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              {payment.webhook_verified ? (
+                                <Badge variant="success">Webhook Verified</Badge>
+                              ) : (
+                                <Badge variant="warning">Awaiting Webhook</Badge>
+                              )}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              {razorpayPaymentStatusBadge(payment.status)}
+                            </td>
+                            <td className="px-4 py-2.5 whitespace-nowrap text-slate-400">
                               {formatDateTimeInTimezone(
-                                order.reconciled_at,
+                                payment.created_at,
                                 timezone
                               )}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ))}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {activeTab === "usage" &&
             (data.usageEvents.length === 0 ? (
