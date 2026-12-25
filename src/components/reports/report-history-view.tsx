@@ -145,18 +145,18 @@ export function ReportHistoryView({
         <div className="space-y-1">
           <Link
             href="/dashboard/reports"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Reports
           </Link>
           <div className="flex items-center gap-2.5 pt-1">
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               WhatsApp Report History
             </h2>
             <Badge variant="brand">{counts.total} deliveries</Badge>
           </div>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Audit daily WhatsApp deliveries, failure reasons, and retry eligible
             failures.
           </p>
@@ -164,9 +164,9 @@ export function ReportHistoryView({
 
         <Link
           href="/dashboard/settings/whatsapp"
-          className="inline-flex h-10 w-fit items-center gap-2 rounded-xl border border-slate-700/80 bg-[#121A2D] px-4 text-sm font-medium text-slate-200 hover:border-slate-500 transition-colors"
+          className="inline-flex h-10 w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white transition-colors"
         >
-          <Settings className="h-4 w-4 text-blue-400" />
+          <Settings className="h-4 w-4 text-blue-600 dark:text-blue-400" />
           WhatsApp Settings
         </Link>
       </div>
@@ -174,7 +174,7 @@ export function ReportHistoryView({
       {migrationPending && (
         <Alert variant="warning" title="Phase 3 migration pending">
           Apply{" "}
-          <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
+          <code className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-mono text-amber-950 dark:bg-slate-900 dark:text-amber-200">
             supabase/migrations/20261216220000_phase3_whatsapp_reports.sql
           </code>{" "}
           in Supabase to enable WhatsApp delivery history logging.
@@ -197,32 +197,40 @@ export function ReportHistoryView({
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Total Logged Reports</p>
-            <p className="mt-1 text-2xl font-semibold text-white tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Total Logged Reports
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white tabular-nums">
               {counts.total}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Delivered (Sent)</p>
-            <p className="mt-1 text-2xl font-semibold text-emerald-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Delivered (Sent)
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {counts.sent}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Failed Deliveries</p>
-            <p className="mt-1 text-2xl font-semibold text-rose-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Failed Deliveries
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
               {counts.failed}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">In Progress / Pending</p>
-            <p className="mt-1 text-2xl font-semibold text-amber-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              In Progress / Pending
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
               {counts.pending}
             </p>
           </CardContent>
@@ -237,7 +245,7 @@ export function ReportHistoryView({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by recipient, date, or error message..."
-            className="w-full rounded-xl border border-slate-700/70 bg-[#0B1222]/90 py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500/80 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/35 dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500/80"
           />
         </div>
 
@@ -245,7 +253,7 @@ export function ReportHistoryView({
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           aria-label="Filter by delivery status"
-          className="h-10 rounded-xl border border-slate-700/70 bg-[#0B1222]/90 px-3.5 text-sm text-slate-100 focus:border-blue-500/80 focus:outline-none"
+          className="h-10 rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/35 dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:focus:border-blue-500/80"
         >
           <option value="all">All Statuses</option>
           <option value="sent">Sent</option>
@@ -271,7 +279,7 @@ export function ReportHistoryView({
             logs.length === 0 ? (
               <Link
                 href="/dashboard/settings/whatsapp"
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 text-sm font-medium text-white shadow-lg shadow-blue-950/50"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 text-sm font-medium text-white shadow-md shadow-blue-600/20 dark:shadow-lg dark:shadow-blue-950/50"
               >
                 <MessageSquare className="h-4 w-4" />
                 Configure WhatsApp Reports
@@ -283,7 +291,7 @@ export function ReportHistoryView({
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800/80 bg-[#0A101E]/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#0A101E]/90 dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-3.5">Report Date</th>
                   <th className="px-5 py-3.5">Recipient</th>
@@ -293,7 +301,7 @@ export function ReportHistoryView({
                   <th className="px-5 py-3.5 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                 {filteredLogs.map((log) => {
                   const retryEligible =
                     canRetry &&
@@ -304,11 +312,11 @@ export function ReportHistoryView({
                   return (
                     <tr
                       key={log.id}
-                      className="hover:bg-slate-800/25 transition-colors"
+                      className="hover:bg-slate-50 dark:hover:bg-slate-800/25 transition-colors"
                     >
                       <td className="px-5 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-white">
+                          <span className="font-medium text-slate-900 dark:text-white">
                             {log.report_period_start &&
                             log.report_period_start !== log.report_date
                               ? `${formatShortDate(log.report_period_start)} – ${formatShortDate(log.report_date)}`
@@ -321,12 +329,12 @@ export function ReportHistoryView({
                         </p>
                       </td>
 
-                      <td className="px-5 py-4 font-mono text-xs text-slate-200 whitespace-nowrap">
+                      <td className="px-5 py-4 font-mono text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap">
                         {log.recipient_number}
                       </td>
 
-                      <td className="px-5 py-4 text-xs text-slate-300 whitespace-nowrap">
-                        <span className="block font-medium text-slate-100">
+                      <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        <span className="block font-medium text-slate-900 dark:text-slate-100">
                           {log.delivery_time} ({log.timezone})
                         </span>
                         <span className="text-[11px] text-slate-500">
@@ -342,9 +350,9 @@ export function ReportHistoryView({
 
                       <td className="px-5 py-4 text-xs max-w-sm">
                         {log.status === "failed" ? (
-                          <div className="space-y-0.5 text-rose-300">
+                          <div className="space-y-0.5 text-rose-600 dark:text-rose-300">
                             {log.error_code && (
-                              <span className="font-mono text-[11px] text-rose-400 block">
+                              <span className="font-mono text-[11px] text-rose-700 dark:text-rose-400 block">
                                 [{log.error_code}]
                               </span>
                             )}
@@ -353,11 +361,11 @@ export function ReportHistoryView({
                             </span>
                           </div>
                         ) : log.provider_message_id ? (
-                          <span className="font-mono text-[11px] text-emerald-300 break-all">
+                          <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300 break-all">
                             {log.provider_message_id}
                           </span>
                         ) : (
-                          <span className="text-slate-500">—</span>
+                          <span className="text-slate-400 dark:text-slate-500">—</span>
                         )}
                       </td>
 
@@ -374,7 +382,7 @@ export function ReportHistoryView({
                             Retry
                           </Button>
                         ) : (
-                          <span className="text-xs text-slate-500">
+                          <span className="text-xs text-slate-400 dark:text-slate-500">
                             {log.status === "failed" &&
                             log.attempt_count >= log.max_attempts
                               ? "Max attempts"

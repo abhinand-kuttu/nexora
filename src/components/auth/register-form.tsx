@@ -32,16 +32,16 @@ export function RegisterForm() {
     return (
       <Card>
         <CardContent className="py-10 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 border border-emerald-400/25">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 dark:border-emerald-400/25">
             <MailCheck className="h-6 w-6" />
           </div>
           <div className="space-y-1.5">
-            <h2 className="text-lg font-semibold text-white">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
               Verify your email address
             </h2>
-            <p className="text-sm text-slate-400 leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
               We sent a confirmation link to{" "}
-              <span className="font-medium text-slate-200">
+              <span className="font-medium text-slate-900 dark:text-slate-200">
                 {state.data.email}
               </span>
               . Click the link to verify your account and continue to business
@@ -51,7 +51,7 @@ export function RegisterForm() {
           <div className="pt-2">
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-blue-400 hover:text-blue-300"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
             >
               Return to sign in
               <ArrowRight className="h-4 w-4" />
@@ -124,7 +124,7 @@ export function RegisterForm() {
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="rounded-md p-1 text-slate-400 hover:text-slate-200 focus:outline-none"
+                className="rounded-md p-1 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 focus:outline-none"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? (
@@ -159,11 +159,11 @@ export function RegisterForm() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
+        <p className="mt-6 text-center text-xs text-slate-600 dark:text-slate-400">
           Already registered?{" "}
           <Link
             href="/login"
-            className="font-semibold text-blue-400 hover:text-blue-300 transition-colors"
+            className="font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
           >
             Sign in instead
           </Link>

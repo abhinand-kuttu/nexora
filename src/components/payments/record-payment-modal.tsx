@@ -162,22 +162,22 @@ function RecordPaymentInner({
       />
 
       {activeBooking && (
-        <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800 bg-[#0A1120] p-3.5 text-xs tabular-nums">
+        <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-[#0A1120] p-3.5 text-xs tabular-nums">
           <div>
-            <p className="text-slate-400">Total Booking</p>
-            <p className="mt-0.5 font-semibold text-white">
+            <p className="text-slate-500 dark:text-slate-400">Total Booking</p>
+            <p className="mt-0.5 font-semibold text-slate-900 dark:text-white">
               {formatCurrency(activeBooking.total_amount, currency)}
             </p>
           </div>
           <div>
-            <p className="text-slate-400">Previously Paid</p>
-            <p className="mt-0.5 font-semibold text-emerald-400">
+            <p className="text-slate-500 dark:text-slate-400">Previously Paid</p>
+            <p className="mt-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
               {formatCurrency(activeBooking.amount_paid, currency)}
             </p>
           </div>
           <div>
-            <p className="text-slate-400">Remaining</p>
-            <p className="mt-0.5 font-semibold text-amber-400">
+            <p className="text-slate-500 dark:text-slate-400">Remaining</p>
+            <p className="mt-0.5 font-semibold text-amber-600 dark:text-amber-400">
               {formatCurrency(remainingBalance, currency)}
             </p>
           </div>

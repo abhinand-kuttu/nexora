@@ -132,12 +132,12 @@ export function CustomersView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               Customers
             </h2>
             <Badge variant="brand">{customers.length} total</Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Manage customer profiles, vehicle details, and visit history.
           </p>
         </div>
@@ -175,7 +175,7 @@ export function CustomersView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by customer name, phone, email, vehicle plate, or model..."
-              className="w-full rounded-xl border border-slate-700/70 bg-[#0B1222]/90 py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500/80 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/35 dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500/80 dark:focus:ring-blue-500/40"
             />
           </div>
         </CardContent>
@@ -203,7 +203,7 @@ export function CustomersView({
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800/80 bg-[#0A101E]/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#0A101E]/90 dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-3.5">Customer</th>
                   <th className="px-5 py-3.5">Vehicle</th>
@@ -214,20 +214,20 @@ export function CustomersView({
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                 {filtered.map((customer) => (
                   <tr
                     key={customer.id}
-                    className="hover:bg-slate-800/25 transition-colors"
+                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/25 transition-colors"
                   >
                     <td className="px-5 py-4">
                       <Link
                         href={`/dashboard/customers/${customer.id}`}
-                        className="font-medium text-white hover:text-blue-400 transition-colors"
+                        className="font-medium text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors"
                       >
                         {customer.full_name}
                       </Link>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                         <span className="inline-flex items-center gap-1 font-mono">
                           <Phone className="h-3 w-3" />
                           {customer.phone}
@@ -244,19 +244,19 @@ export function CustomersView({
                       {customer.vehicle_number || customer.vehicle_model ? (
                         <div className="space-y-0.5">
                           {customer.vehicle_number && (
-                            <span className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#0D1527] px-2 py-0.5 font-mono text-xs text-blue-300">
+                            <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-xs text-blue-700 dark:border-slate-700/80 dark:bg-[#0D1527] dark:text-blue-300">
                               <Car className="h-3 w-3" />
                               {customer.vehicle_number}
                             </span>
                           )}
                           {customer.vehicle_model && (
-                            <p className="text-xs text-slate-400">
+                            <p className="text-xs text-slate-600 dark:text-slate-400">
                               {customer.vehicle_model}
                             </p>
                           )}
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-500">—</span>
+                        <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
                       )}
                     </td>
 
@@ -266,11 +266,11 @@ export function CustomersView({
                       </Badge>
                     </td>
 
-                    <td className="px-5 py-4 font-medium text-slate-100 tabular-nums">
+                    <td className="px-5 py-4 font-medium text-slate-900 dark:text-slate-100 tabular-nums">
                       {formatCurrency(customer.totalSpent, currency)}
                     </td>
 
-                    <td className="px-5 py-4 text-xs text-slate-400">
+                    <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-400">
                       {customer.lastVisitDate
                         ? formatShortDate(customer.lastVisitDate)
                         : "Never"}
@@ -300,7 +300,7 @@ export function CustomersView({
                         <Link
                           href={`/dashboard/customers/${customer.id}`}
                           title="View profile & visit history"
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-700/80 bg-[#121A2D] px-2.5 text-xs font-medium text-slate-200 hover:border-blue-500/50 hover:text-white transition-colors"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-700 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-blue-500/50 dark:hover:text-white transition-colors"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           Profile
@@ -310,7 +310,7 @@ export function CustomersView({
                           onClick={() => handleOpenEdit(customer)}
                           title="Edit customer"
                           aria-label={`Edit ${customer.full_name}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/80 bg-[#121A2D] text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white transition-colors cursor-pointer"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -323,7 +323,7 @@ export function CustomersView({
                             }}
                             title="Delete customer"
                             aria-label={`Delete ${customer.full_name}`}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/80 bg-[#121A2D] text-slate-400 hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-300 transition-colors cursor-pointer"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-400 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/10 dark:hover:text-rose-300 transition-colors cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

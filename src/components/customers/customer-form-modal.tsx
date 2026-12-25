@@ -108,25 +108,25 @@ function CustomerFormInner({
         error={state?.fieldErrors?.notes?.[0]}
       />
 
-      <div className="rounded-xl border border-slate-800/90 bg-[#0B1222]/80 p-3.5">
+      <div className="rounded-xl border border-slate-200 bg-slate-50/90 dark:border-slate-800/90 dark:bg-[#0B1222]/80 p-3.5">
         <label className="flex items-start gap-3 cursor-pointer">
           <input
             type="checkbox"
             name="marketingOptIn"
             defaultChecked={Boolean(customer?.marketing_opt_in)}
-            className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-[#0B1222] text-blue-500 focus:ring-2 focus:ring-blue-500/40"
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 bg-white text-blue-600 dark:border-slate-600 dark:bg-[#0B1222] dark:text-blue-500 focus:ring-2 focus:ring-blue-500/40"
           />
           <span className="space-y-1">
-            <span className="block text-xs font-medium text-slate-200">
+            <span className="block text-xs font-medium text-slate-900 dark:text-slate-200">
               WhatsApp Marketing Opt-In
             </span>
-            <span className="block text-[11px] leading-relaxed text-slate-400">
+            <span className="block text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
               Only opted-in customers can receive promotional offers (unsubscribed customers are excluded).
             </span>
           </span>
         </label>
         {state?.fieldErrors?.marketingOptIn?.[0] && (
-          <p className="mt-2 text-xs text-rose-400" role="alert">
+          <p className="mt-2 text-xs text-rose-600 dark:text-rose-400" role="alert">
             {state.fieldErrors.marketingOptIn[0]}
           </p>
         )}

@@ -6,6 +6,7 @@ import type {
   BusinessMemberRow,
   BusinessRow,
   BusinessSubscriptionRow,
+  BusinessSubscriptionStatus,
   CustomerRow,
   MarketingCampaignRow,
   MarketingMessageLogRow,
@@ -15,6 +16,8 @@ import type {
   ProfileRow,
   RazorpayPaymentRow,
   ServiceRow,
+  SubscriptionSetupFeeStatus,
+  SupportRequestRow,
   WhatsAppBillingWalletRow,
   WhatsAppConnectionMethod,
   WhatsAppConnectionStatus,
@@ -333,4 +336,45 @@ export interface PlatformBillingAdminData {
   ledgerEntries: WhatsAppWalletLedgerRow[];
   usageEvents: WhatsAppProviderUsageEventRow[];
   providerInvoices: WhatsAppProviderInvoiceRow[];
+}
+
+export interface AdminBusinessDirectoryEntry {
+  id: string;
+  name: string;
+  ownerName: string;
+  email: string;
+  phone: string;
+  categoryName: string;
+  timezone: string;
+  currency: string;
+  createdAt: string;
+  customerCount: number;
+  bookingCount: number;
+  subscriptionStatus: BusinessSubscriptionStatus | null;
+  setupFeeStatus: SubscriptionSetupFeeStatus | null;
+  walletBalancePaise: number;
+}
+
+export interface AdminCustomerDirectoryEntry {
+  id: string;
+  businessId: string;
+  businessName: string;
+  fullName: string;
+  phone: string;
+  email: string | null;
+  vehicleNumber: string;
+  marketingOptIn: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AdminOperationsConsoleData {
+  authorized: boolean;
+  access: PlatformAdminAccessStatus;
+  migrationPending: boolean;
+  businesses: AdminBusinessDirectoryEntry[];
+  customers: AdminCustomerDirectoryEntry[];
+  supportRequests: SupportRequestRow[];
+  subscriptions: BusinessSubscriptionRow[];
+  wallets: WhatsAppBillingWalletRow[];
 }

@@ -1,6 +1,29 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --surface-1: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --panel-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.98) 100%);
+  --panel-shadow: 0 18px 40px -24px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --grid-glow: rgba(37, 99, 235, 0.08);
+  --grid-line: rgba(15, 23, 42, 0.04);
+  --scrollbar-track: #f1f5f9;
+  --scrollbar-thumb: rgba(100, 116, 139, 0.35);
+  --scrollbar-thumb-hover: rgba(100, 116, 139, 0.55);
+  --accent-blue: #2563eb;
+  --accent-indigo: #4f46e5;
+  --accent-cyan: #0284c7;
+}
+
+html.dark {
+  color-scheme: dark;
   --background: #060913;
   --foreground: #f8fafc;
   --surface-1: #0b1120;
@@ -8,6 +31,13 @@
   --surface-3: #172038;
   --border-subtle: rgba(148, 163, 184, 0.14);
   --border-strong: rgba(148, 163, 184, 0.24);
+  --panel-bg: linear-gradient(180deg, rgba(17, 24, 44, 0.92) 0%, rgba(11, 17, 32, 0.96) 100%);
+  --panel-shadow: 0 20px 50px -24px rgba(2, 6, 23, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --grid-glow: rgba(59, 130, 246, 0.14);
+  --grid-line: rgba(148, 163, 184, 0.04);
+  --scrollbar-track: #060913;
+  --scrollbar-thumb: rgba(148, 163, 184, 0.22);
+  --scrollbar-thumb-hover: rgba(148, 163, 184, 0.36);
   --accent-blue: #3b82f6;
   --accent-indigo: #6366f1;
   --accent-cyan: #38bdf8;
@@ -21,7 +51,7 @@
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
@@ -34,16 +64,16 @@ body {
 /* Subtle atmospheric grid + glow utilities */
 .nexora-grid-bg {
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(59, 130, 246, 0.14), transparent 70%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+    radial-gradient(ellipse 80% 50% at 50% -10%, var(--grid-glow), transparent 70%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 100% 100%, 48px 48px, 48px 48px;
 }
 
 .nexora-panel {
-  background: linear-gradient(180deg, rgba(17, 24, 44, 0.92) 0%, rgba(11, 17, 32, 0.96) 100%);
+  background: var(--panel-bg);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 20px 50px -24px rgba(2, 6, 23, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  box-shadow: var(--panel-shadow);
 }
 
 .tabular-nums {
@@ -65,21 +95,27 @@ body {
   animation: fadeInSlideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Custom dark scrollbar */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none !important;
+  }
+}
+
+/* Custom theme-aware scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #060913;
+  background: var(--scrollbar-track);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.22);
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.36);
+  background: var(--scrollbar-thumb-hover);
 }

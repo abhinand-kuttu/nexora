@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { io } from "next/cache";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { DashboardShellSkeleton } from "@/components/ui/skeleton";
+import { checkPlatformAdminAccess } from "@/lib/billing/admin";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
 
 async function AuthenticatedDashboardLayout({
@@ -11,7 +12,18 @@ async function AuthenticatedDashboardLayout({
 }) {
   await io();
   const workspace = await getWorkspaceContextOrRedirect();
-  return <DashboardShell workspace={workspace}>{children}</DashboardShell>;
+  const adminStatus = await checkPlatformAdminAccess(
+    workspace.user.id,
+    workspace.user.email
+  );
+  return (
+    <DashboardShell
+      workspace={workspace}
+      isPlatformAdmin={adminStatus.isAuthorized}
+    >
+      {children}
+    </DashboardShell>
+  );
 }
 
 export default function DashboardLayout({

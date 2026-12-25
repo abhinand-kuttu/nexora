@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -49,10 +50,10 @@ export async function getBusinessCategories(): Promise<BusinessCategoryRow[]> {
   return data ?? [];
 }
 
-export async function getAuthenticatedProfileOrNull(): Promise<{
+export const getAuthenticatedProfileOrNull = cache(async (): Promise<{
   user: { id: string; email: string };
   profile: ProfileRow;
-} | null> {
+} | null> => {
   await io();
   if (!isSupabaseConfigured()) {
     return null;
@@ -133,11 +134,11 @@ export async function getAuthenticatedProfileOrNull(): Promise<{
     user: { id: user.id, email: user.email ?? createdProfile.email },
     profile: createdProfile,
   };
-}
+});
 
-export async function getUserMemberships(
+export const getUserMemberships = cache(async (
   userId: string
-): Promise<MembershipWithBusiness[]> {
+): Promise<MembershipWithBusiness[]> => {
   if (!isSupabaseConfigured()) {
     return [];
   }
@@ -202,9 +203,9 @@ export async function getUserMemberships(
   }
 
   return memberships;
-}
+});
 
-export async function getWorkspaceContextOrRedirect(): Promise<WorkspaceContext> {
+export const getWorkspaceContextOrRedirect = cache(async (): Promise<WorkspaceContext> => {
   await io();
   if (!isSupabaseConfigured()) {
     redirect("/login?error=supabase_not_configured");
@@ -242,7 +243,7 @@ export async function getWorkspaceContextOrRedirect(): Promise<WorkspaceContext>
     activeRole: activeMembership.role as BusinessMemberRole,
     notificationPreferences: (prefs as NotificationPreferencesRow | null) ?? null,
   };
-}
+});
 
 export async function getOnboardingPageData(): Promise<{
   user: { id: string; email: string };

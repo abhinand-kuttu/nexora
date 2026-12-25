@@ -3,6 +3,8 @@ import type {
   MarketingTargetMode,
   PaymentMethod,
   ProviderInvoiceStatus,
+  SupportRequestStatus,
+  SupportTopic,
   WalletLedgerDirection,
   WhatsAppPricingCategory,
 } from "../types/database";
@@ -728,5 +730,105 @@ export function validatePricingRateCardInput(input: {
   ) {
     errors.gstBps = ["GST must be between 0 and 5000 bps (0%–50%)."];
   }
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+const VALID_SUPPORT_TOPICS: SupportTopic[] = [
+  "general",
+  "onboarding",
+  "billing",
+  "whatsapp",
+  "technical",
+];
+
+const VALID_SUPPORT_STATUSES: SupportRequestStatus[] = [
+  "open",
+  "in_progress",
+  "resolved",
+  "closed",
+];
+
+export interface SupportRequestInput {
+  name: string;
+  email: string;
+  phone?: string;
+  businessName?: string;
+  topic: SupportTopic;
+  subject: string;
+  message: string;
+}
+
+export function validateSupportRequestInput(
+  input: SupportRequestInput
+): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+
+  const name = input.name.trim();
+  if (name.length < 2 || name.length > 100) {
+    errors.name = ["Name must be between 2 and 100 characters."];
+  }
+
+  const email = input.email.trim();
+  if (email.length < 5 || email.length > 160 || !isValidEmail(email)) {
+    errors.email = ["Please enter a valid email address (5–160 characters)."];
+  }
+
+  const phone = (input.phone ?? "").trim();
+  if (phone && (phone.length > 32 || !isValidPhone(phone))) {
+    errors.phone = [
+      "Please enter a valid phone number (up to 32 characters) or leave blank.",
+    ];
+  }
+
+  const businessName = (input.businessName ?? "").trim();
+  if (businessName.length > 120) {
+    errors.businessName = ["Business name must be 120 characters or fewer."];
+  }
+
+  if (!VALID_SUPPORT_TOPICS.includes(input.topic)) {
+    errors.topic = [
+      "Select a valid support topic (General, Onboarding, Billing, WhatsApp, or Technical).",
+    ];
+  }
+
+  const subject = input.subject.trim();
+  if (subject.length < 3 || subject.length > 160) {
+    errors.subject = ["Subject must be between 3 and 160 characters."];
+  }
+
+  const message = input.message.trim();
+  if (message.length < 10 || message.length > 2000) {
+    errors.message = ["Message must be between 10 and 2000 characters."];
+  }
+
+  return Object.keys(errors).length > 0 ? errors : null;
+}
+
+export interface AdminSupportUpdateInput {
+  requestId: string;
+  status: SupportRequestStatus;
+  adminNotes?: string;
+}
+
+export function validateAdminSupportUpdateInput(
+  input: AdminSupportUpdateInput
+): Record<string, string[]> | null {
+  const errors: Record<string, string[]> = {};
+
+  if (!isValidUuid(input.requestId)) {
+    errors.requestId = ["Invalid support request identifier."];
+  }
+
+  if (!VALID_SUPPORT_STATUSES.includes(input.status)) {
+    errors.status = [
+      "Status must be one of open, in_progress, resolved, or closed.",
+    ];
+  }
+
+  const adminNotes = (input.adminNotes ?? "").trim();
+  if (adminNotes.length > 2000) {
+    errors.adminNotes = ["Admin notes must be 2000 characters or fewer."];
+  }
+
   return Object.keys(errors).length > 0 ? errors : null;
 }

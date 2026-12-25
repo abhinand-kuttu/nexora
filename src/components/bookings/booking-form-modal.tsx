@@ -80,9 +80,9 @@ function BookingFormInner({
       />
 
       {selectedService && (
-        <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#0A1120] px-4 py-2.5 text-xs">
-          <span className="text-slate-400">Booking Price Snapshot</span>
-          <span className="font-semibold text-white tabular-nums">
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-[#0A1120] px-4 py-2.5 text-xs">
+          <span className="text-slate-600 dark:text-slate-400">Booking Price Snapshot</span>
+          <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
             {formatCurrency(selectedService.price, currency)}
           </span>
         </div>

@@ -119,12 +119,12 @@ export function BookingsView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               Bookings
             </h2>
             <Badge variant="brand">{bookings.length} total</Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Schedule customer visits, track service status, and manage payments.
           </p>
         </div>
@@ -161,7 +161,7 @@ export function BookingsView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search customer, vehicle, service, or notes..."
-              className="w-full rounded-xl border border-slate-700/70 bg-[#0B1222]/90 py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500/80 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/35 dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500/80 dark:focus:ring-blue-500/40"
             />
           </div>
 
@@ -171,7 +171,7 @@ export function BookingsView({
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
               aria-label="Filter by date"
-              className="flex-1 rounded-xl border border-slate-700/70 bg-[#0B1222]/90 px-3 py-2 text-xs text-slate-100 focus:border-blue-500/80 focus:outline-none"
+              className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:focus:border-blue-500/80"
             />
             <button
               type="button"
@@ -180,8 +180,8 @@ export function BookingsView({
               }
               className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
                 dateFilter === todayIso
-                  ? "border-blue-500/40 bg-blue-500/15 text-white"
-                  : "border-slate-700/80 bg-[#0C1324] text-slate-300 hover:text-white"
+                  ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-white"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#0C1324] dark:text-slate-300 dark:hover:text-white"
               }`}
             >
               Today
@@ -190,7 +190,7 @@ export function BookingsView({
               <button
                 type="button"
                 onClick={() => setDateFilter("")}
-                className="rounded-xl border border-slate-800 px-2.5 py-2 text-xs text-slate-400 hover:text-white cursor-pointer"
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-transparent dark:text-slate-400 dark:hover:text-white cursor-pointer"
               >
                 Clear
               </button>
@@ -202,11 +202,17 @@ export function BookingsView({
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               aria-label="Filter by status"
-              className="w-full rounded-xl border border-slate-700/70 bg-[#0B1222]/90 px-3 py-2.5 text-xs text-slate-100 focus:border-blue-500/80 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:focus:border-blue-500/80"
             >
-              <option value="all">All Statuses</option>
+              <option value="all" className="bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100">
+                All Statuses
+              </option>
               {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
+                <option
+                  key={opt.value}
+                  value={opt.value}
+                  className="bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100"
+                >
                   {opt.label}
                 </option>
               ))}
@@ -244,7 +250,7 @@ export function BookingsView({
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800/80 bg-[#0A101E]/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#0A101E]/90 dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-3.5">Date &amp; Time</th>
                   <th className="px-5 py-3.5">Customer &amp; Service</th>
@@ -254,7 +260,7 @@ export function BookingsView({
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                 {filtered.map((b) => {
                   const remaining = roundMoney(
                     Math.max(0, b.total_amount - b.amount_paid)
@@ -264,13 +270,13 @@ export function BookingsView({
                   return (
                     <tr
                       key={b.id}
-                      className="hover:bg-slate-800/25 transition-colors"
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/25 transition-colors"
                     >
                       <td className="px-5 py-4 whitespace-nowrap">
-                        <p className="font-medium text-white">
+                        <p className="font-medium text-slate-900 dark:text-white">
                           {formatShortDate(b.booking_date)}
                         </p>
-                        <p className="text-xs text-slate-400 tabular-nums">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                           {formatTime12h(b.booking_time)}
                         </p>
                       </td>
@@ -281,27 +287,27 @@ export function BookingsView({
                             {b.customer ? (
                               <Link
                                 href={`/dashboard/customers/${b.customer.id}`}
-                                className="font-medium text-white hover:text-blue-400 transition-colors"
+                                className="font-medium text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors"
                               >
                                 {b.customer.full_name}
                               </Link>
                             ) : (
-                              <span className="font-medium text-slate-300">
+                              <span className="font-medium text-slate-700 dark:text-slate-300">
                                 Customer
                               </span>
                             )}
                             {b.customer?.vehicle_number && (
-                              <span className="font-mono text-[11px] text-blue-300">
+                              <span className="font-mono text-[11px] text-blue-700 dark:text-blue-300">
                                 {b.customer.vehicle_number}
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-300">{b.service_name}</p>
+                          <p className="text-xs text-slate-700 dark:text-slate-300">{b.service_name}</p>
                           {b.notes && (
                             <p className="text-xs text-slate-500">{b.notes}</p>
                           )}
                           {b.price_adjustment !== 0 && (
-                            <p className="text-[11px] text-indigo-300">
+                            <p className="text-[11px] text-indigo-700 dark:text-indigo-300">
                               Adjustment:{" "}
                               {b.price_adjustment > 0 ? "+" : ""}
                               {formatCurrency(b.price_adjustment, currency)} (
@@ -322,10 +328,14 @@ export function BookingsView({
                             )
                           }
                           aria-label={`Status for ${b.service_name}`}
-                          className="rounded-lg border border-slate-700/80 bg-[#0D1527] px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:border-blue-500 focus:outline-none cursor-pointer"
+                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700/80 dark:bg-[#0D1527] dark:text-slate-100 dark:focus:border-blue-500 cursor-pointer"
                         >
                           {STATUS_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
+                            <option
+                              key={opt.value}
+                              value={opt.value}
+                              className="bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100"
+                            >
                               {opt.label}
                             </option>
                           ))}
@@ -333,14 +343,14 @@ export function BookingsView({
                       </td>
 
                       <td className="px-5 py-4 text-xs tabular-nums whitespace-nowrap space-y-0.5">
-                        <p className="text-sm font-semibold text-white">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
                           {formatCurrency(b.total_amount, currency)}
                         </p>
-                        <p className="text-emerald-400">
+                        <p className="text-emerald-600 dark:text-emerald-400">
                           Paid: {formatCurrency(b.amount_paid, currency)}
                         </p>
                         {remaining > 0 && b.status !== "cancelled" && (
-                          <p className="text-amber-400">
+                          <p className="text-amber-600 dark:text-amber-400">
                             Due: {formatCurrency(remaining, currency)}
                           </p>
                         )}
@@ -356,7 +366,7 @@ export function BookingsView({
                             <button
                               type="button"
                               onClick={() => setPayBookingId(b.id)}
-                              className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-600/20 border border-blue-500/35 px-2.5 text-xs font-medium text-blue-200 hover:bg-blue-600/35 transition-colors cursor-pointer"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-600/20 dark:border-blue-500/35 dark:text-blue-200 dark:hover:bg-blue-600/35 transition-colors cursor-pointer"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
                               Pay
@@ -367,7 +377,7 @@ export function BookingsView({
                               type="button"
                               onClick={() => setAdjustBooking(b)}
                               title="Adjust booking price"
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-700/80 bg-[#121A2D] px-2.5 text-xs font-medium text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white transition-colors cursor-pointer"
                             >
                               <SlidersHorizontal className="h-3.5 w-3.5" />
                               Adjust

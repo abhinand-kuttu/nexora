@@ -1,14 +1,8 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Building2,
-  Settings2,
-  ShieldCheck,
-} from "lucide-react";
+import { Building2, Settings2, ShieldCheck } from "lucide-react";
 import { adminUpdateSubscriptionAction } from "@/lib/actions/billing-admin";
 import { formatInrFromPaise } from "@/lib/billing/pricing";
 import { formatDateTimeInTimezone } from "@/lib/format";
@@ -36,6 +30,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
+import { AdminNav } from "./admin-nav";
 
 function subscriptionStatusBadge(status: BusinessSubscriptionStatus) {
   const map: Record<
@@ -158,11 +153,13 @@ export function AdminSubscriptionsView({
 
   return (
     <div className="space-y-6 min-w-0">
+      <AdminNav />
+
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
               Subscription Management
             </h1>
             <Badge variant="brand">
@@ -170,19 +167,11 @@ export function AdminSubscriptionsView({
               Verified Platform Admin
             </Badge>
           </div>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Cross-tenant NEXORA PRO subscriptions, ₹10,000 installation fee
             statuses, billing periods, and Razorpay subscription IDs.
           </p>
         </div>
-
-        <Link
-          href="/dashboard/admin/billing"
-          className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-700/80 bg-[#162038] px-3.5 text-xs font-medium text-slate-100 transition-colors hover:border-slate-500 hover:bg-[#1d2a48]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to Billing Admin
-        </Link>
       </div>
 
       {data.migrationPending && (
@@ -194,39 +183,51 @@ export function AdminSubscriptionsView({
 
       {/* KPI Summary Row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 space-y-1">
-          <span className="text-xs text-slate-400">Active</span>
-          <p className="text-2xl font-semibold text-emerald-300">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-[#0B1120] space-y-1">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Active
+          </span>
+          <p className="text-2xl font-semibold text-emerald-600 dark:text-emerald-300 tabular-nums">
             {kpis.active}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 space-y-1">
-          <span className="text-xs text-slate-400">Pending</span>
-          <p className="text-2xl font-semibold text-amber-300">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-[#0B1120] space-y-1">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Pending
+          </span>
+          <p className="text-2xl font-semibold text-amber-600 dark:text-amber-300 tabular-nums">
             {kpis.pending}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 space-y-1">
-          <span className="text-xs text-slate-400">Past Due</span>
-          <p className="text-2xl font-semibold text-rose-300">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-[#0B1120] space-y-1">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Past Due
+          </span>
+          <p className="text-2xl font-semibold text-rose-600 dark:text-rose-300 tabular-nums">
             {kpis.pastDue}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 space-y-1">
-          <span className="text-xs text-slate-400">Cancelled</span>
-          <p className="text-2xl font-semibold text-slate-300">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-[#0B1120] space-y-1">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Cancelled
+          </span>
+          <p className="text-2xl font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
             {kpis.cancelled}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 space-y-1">
-          <span className="text-xs text-slate-400">Expired</span>
-          <p className="text-2xl font-semibold text-rose-400">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-[#0B1120] space-y-1">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Expired
+          </span>
+          <p className="text-2xl font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
             {kpis.expired}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4 space-y-1">
-          <span className="text-xs text-slate-400">Installation Paid</span>
-          <p className="text-2xl font-semibold text-blue-300">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-[#0B1120] space-y-1">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Installation Paid
+          </span>
+          <p className="text-2xl font-semibold text-blue-600 dark:text-blue-300 tabular-nums">
             {kpis.installationPaid}
           </p>
         </div>
@@ -253,51 +254,47 @@ export function AdminSubscriptionsView({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-left text-xs">
-                <thead className="border-y border-slate-800/80 bg-[#090F1D]/90 text-[11px] uppercase tracking-wider text-slate-400">
+              <table className="w-full min-w-[740px] text-left text-xs">
+                <thead className="border-y border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/90 dark:text-slate-400">
                   <tr>
-                    <th className="px-4 py-3 font-medium">Business</th>
-                    <th className="px-4 py-3 font-medium">Plan</th>
-                    <th className="px-4 py-3 font-medium">Installation</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium">Period Start–End</th>
-                    <th className="px-4 py-3 font-medium text-right">
-                      Failed Payments
-                    </th>
-                    <th className="px-4 py-3 font-medium">
-                      Razorpay Subscription ID
-                    </th>
-                    <th className="px-4 py-3 font-medium text-right">Action</th>
+                    <th className="px-3 py-3 font-medium">Business</th>
+                    <th className="px-3 py-3 font-medium">Plan &amp; Monthly</th>
+                    <th className="px-3 py-3 font-medium">Installation</th>
+                    <th className="px-3 py-3 font-medium">Status</th>
+                    <th className="px-3 py-3 font-medium">Billing Period</th>
+                    <th className="px-3 py-3 font-medium text-right">Failed</th>
+                    <th className="px-3 py-3 font-medium">Razorpay Sub ID</th>
+                    <th className="px-3 py-3 font-medium text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                   {data.businesses.map((biz) => {
                     const sub = subscriptionByBusinessMap.get(biz.id) ?? null;
                     return (
                       <tr
                         key={biz.id}
-                        className="hover:bg-slate-800/30 transition-colors"
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                       >
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-slate-100">
+                        <td className="px-3 py-3 max-w-[180px]">
+                          <div className="truncate font-medium text-slate-900 dark:text-slate-100">
                             {biz.name}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                             {biz.email}
                           </div>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-slate-200">
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <div className="font-medium text-slate-800 dark:text-slate-200">
                             {sub?.plan_name || "Nexora Pro"}
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                             {formatInrFromPaise(sub?.monthly_fee_paise ?? 249_900)}
                             /mo
                           </div>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-col gap-1">
-                            <span className="font-mono text-[11px] text-slate-300">
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <div className="flex flex-col items-start gap-1">
+                            <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
                               {formatInrFromPaise(
                                 sub?.setup_fee_paise ?? 1_000_000
                               )}
@@ -309,12 +306,12 @@ export function AdminSubscriptionsView({
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-3 whitespace-nowrap">
                           {sub ? (
-                            <div className="flex flex-col gap-1">
+                            <div className="flex flex-col items-start gap-1">
                               {subscriptionStatusBadge(sub.subscription_status)}
                               {sub.cancel_at_period_end && (
-                                <span className="text-[10px] text-amber-300">
+                                <span className="text-[10px] text-amber-600 dark:text-amber-300">
                                   Cancels at period end
                                 </span>
                               )}
@@ -323,10 +320,10 @@ export function AdminSubscriptionsView({
                             <Badge variant="default">Not Created</Badge>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-[11px] text-slate-300">
+                        <td className="px-3 py-3 text-[11px] text-slate-700 dark:text-slate-300">
                           {sub?.current_period_start || sub?.current_period_end ? (
                             <div className="space-y-0.5">
-                              <div>
+                              <div className="whitespace-nowrap">
                                 Start:{" "}
                                 {sub.current_period_start
                                   ? formatDateTimeInTimezone(
@@ -335,7 +332,7 @@ export function AdminSubscriptionsView({
                                     )
                                   : "—"}
                               </div>
-                              <div className="text-slate-400">
+                              <div className="whitespace-nowrap text-slate-500 dark:text-slate-400">
                                 End:{" "}
                                 {sub.current_period_end
                                   ? formatDateTimeInTimezone(
@@ -346,26 +343,37 @@ export function AdminSubscriptionsView({
                               </div>
                             </div>
                           ) : (
-                            <span className="text-slate-500">—</span>
+                            <span className="text-slate-400 dark:text-slate-500">
+                              —
+                            </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono">
+                        <td className="px-3 py-3 text-right font-mono tabular-nums">
                           <span
                             className={
                               (sub?.failed_payment_count ?? 0) > 0
-                                ? "font-semibold text-rose-300"
-                                : "text-slate-400"
+                                ? "font-semibold text-rose-600 dark:text-rose-300"
+                                : "text-slate-500 dark:text-slate-400"
                             }
                           >
                             {sub?.failed_payment_count ?? 0}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-slate-300">
-                          {sub?.razorpay_subscription_id || (
-                            <span className="text-slate-500">—</span>
+                        <td className="px-3 py-3 font-mono text-[11px] text-slate-700 dark:text-slate-300 max-w-[130px]">
+                          {sub?.razorpay_subscription_id ? (
+                            <span
+                              className="block truncate"
+                              title={sub.razorpay_subscription_id}
+                            >
+                              {sub.razorpay_subscription_id}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 dark:text-slate-500">
+                              —
+                            </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
                           <Button
                             type="button"
                             size="sm"
@@ -408,7 +416,11 @@ export function AdminSubscriptionsView({
         maxWidth="max-w-lg"
       >
         {selected && (
-          <form action={updateFormAction} className="space-y-4">
+          <form
+            key={selected.business.id}
+            action={updateFormAction}
+            className="space-y-4"
+          >
             <input
               type="hidden"
               name="businessId"
@@ -426,16 +438,20 @@ export function AdminSubscriptionsView({
               </Alert>
             )}
 
-            <div className="rounded-xl border border-slate-800 bg-[#090F1D]/80 p-3.5 text-xs text-slate-300 space-y-1">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 dark:border-slate-800 dark:bg-[#090F1D]/80 dark:text-slate-300 space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Business Email</span>
-                <span className="font-medium text-slate-100">
+                <span className="text-slate-500 dark:text-slate-400">
+                  Business Email
+                </span>
+                <span className="font-medium text-slate-900 dark:text-slate-100">
                   {selected.business.email}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Razorpay Sub ID</span>
-                <span className="font-mono text-slate-200">
+                <span className="text-slate-500 dark:text-slate-400">
+                  Razorpay Sub ID
+                </span>
+                <span className="font-mono text-slate-800 dark:text-slate-200">
                   {selected.subscription?.razorpay_subscription_id || "—"}
                 </span>
               </div>

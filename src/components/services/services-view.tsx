@@ -95,14 +95,14 @@ export function ServicesView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               Services
             </h2>
             <Badge variant="brand">
               {services.filter((s) => s.is_active).length} active
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Configure service packages, descriptions, durations, and pricing.
           </p>
         </div>
@@ -142,7 +142,7 @@ export function ServicesView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search services by name or description..."
-              className="w-full rounded-xl border border-slate-700/70 bg-[#0B1222]/90 py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500/80 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/35 dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500/80 dark:focus:ring-blue-500/40"
             />
           </div>
 
@@ -154,8 +154,8 @@ export function ServicesView({
                 onClick={() => setStatusFilter(tab)}
                 className={`rounded-xl border px-3 py-2 text-xs font-medium capitalize transition-colors cursor-pointer ${
                   statusFilter === tab
-                    ? "border-blue-500/40 bg-blue-500/15 text-white"
-                    : "border-slate-800 bg-[#0C1324] text-slate-400 hover:text-slate-200"
+                    ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-[#0C1324] dark:text-slate-400 dark:hover:text-slate-200"
                 }`}
               >
                 {tab}
@@ -202,34 +202,34 @@ export function ServicesView({
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-semibold text-white truncate">
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-white truncate">
                         {svc.name}
                       </h3>
                       <Badge variant={svc.is_active ? "success" : "default"}>
                         {svc.is_active ? "Active" : "Inactive"}
                       </Badge>
                     </div>
-                    <p className="inline-flex items-center gap-1 text-xs text-slate-400">
-                      <Clock className="h-3.5 w-3.5 text-slate-500" />
+                    <p className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
+                      <Clock className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
                       {svc.duration_minutes} mins
                     </p>
                   </div>
 
-                  <p className="text-lg font-semibold text-white tabular-nums shrink-0">
+                  <p className="text-lg font-semibold text-slate-900 dark:text-white tabular-nums shrink-0">
                     {formatCurrency(svc.price, currency)}
                   </p>
                 </div>
 
-                <p className="text-xs leading-relaxed text-slate-400 min-h-[36px]">
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 min-h-[36px]">
                   {svc.description || "No description provided."}
                 </p>
 
-                <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
+                <div className="flex items-center justify-between gap-2 border-t border-slate-200/80 dark:border-slate-800/80 pt-3">
                   <button
                     type="button"
                     disabled={isMutating}
                     onClick={() => handleToggleActive(svc)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-[#121A2D] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white transition-colors cursor-pointer"
                   >
                     <Power className="h-3.5 w-3.5" />
                     {svc.is_active ? "Deactivate" : "Activate"}
@@ -243,7 +243,7 @@ export function ServicesView({
                         setModalOpen(true);
                       }}
                       aria-label={`Edit ${svc.name}`}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/80 bg-[#121A2D] text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white transition-colors cursor-pointer"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -255,7 +255,7 @@ export function ServicesView({
                           setDeletingService(svc);
                         }}
                         aria-label={`Delete ${svc.name}`}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/80 bg-[#121A2D] text-slate-400 hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-300 transition-colors cursor-pointer"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-400 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/10 dark:hover:text-rose-300 transition-colors cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

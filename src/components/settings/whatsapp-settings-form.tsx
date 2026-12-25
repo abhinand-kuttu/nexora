@@ -195,15 +195,15 @@ export function WhatsAppSettingsForm({
           title="Phase 3 database migration pending"
         >
           Run{" "}
-          <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
+          <code className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-mono text-amber-950 dark:bg-slate-900 dark:text-amber-200">
             supabase/migrations/20261216220000_phase3_whatsapp_reports.sql
           </code>
           ,{" "}
-          <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
+          <code className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-mono text-amber-950 dark:bg-slate-900 dark:text-amber-200">
             20261216220500_phase3_whatsapp_cron.sql
           </code>
           , and{" "}
-          <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
+          <code className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-mono text-amber-950 dark:bg-slate-900 dark:text-amber-200">
             20261224113000_phase3_multi_tenant_whatsapp_connections.sql
           </code>{" "}
           in Supabase before saving automated WhatsApp settings.
@@ -251,7 +251,7 @@ export function WhatsAppSettingsForm({
           <Card>
             <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 dark:bg-emerald-500/15 dark:border-emerald-500/25 dark:text-emerald-400">
                   <MessageSquare className="h-4 w-4" />
                 </span>
                 <div>
@@ -269,27 +269,27 @@ export function WhatsAppSettingsForm({
 
             <CardContent className="space-y-5">
               <label
-                className={`flex items-start justify-between gap-4 rounded-xl border border-slate-800/80 bg-[#0B1222]/85 p-4 transition-colors ${
+                className={`flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/80 p-4 transition-colors dark:border-slate-800/80 dark:bg-[#0B1222]/85 ${
                   !canEdit || migrationPending
                     ? "opacity-60 cursor-not-allowed"
-                    : "hover:border-slate-700 cursor-pointer"
+                    : "hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer"
                 }`}
               >
                 <div className="space-y-0.5">
-                  <p className="text-sm font-medium text-slate-100">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                     Enable Weekly WhatsApp Reports
                   </p>
-                  <p className="text-xs leading-relaxed text-slate-400">
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                     Automatically deliver once per week (7-day owner summary) via
                     Supabase Cron even when your laptop or browser is closed.
                   </p>
                   {activeConnection.integrationPaused ? (
-                    <p className="pt-1 text-[11px] text-amber-300">
+                    <p className="pt-1 text-[11px] text-amber-700 dark:text-amber-300">
                       Automated delivery cannot be enabled while WhatsApp
                       integration is paused.
                     </p>
                   ) : activeConnection.status !== "connected" ? (
-                    <p className="pt-1 text-[11px] text-blue-300">
+                    <p className="pt-1 text-[11px] text-blue-700 dark:text-blue-300">
                       Connect a WhatsApp Business Account above before enabling
                       automated delivery.
                     </p>
@@ -301,7 +301,7 @@ export function WhatsAppSettingsForm({
                   checked={enabled}
                   onChange={(e) => setEnabled(e.target.checked)}
                   disabled={!canEdit || migrationPending}
-                  className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-900 text-blue-500 focus:ring-blue-500/40 cursor-pointer"
+                  className="mt-1 h-4 w-4 rounded border-slate-300 bg-white text-blue-600 focus:ring-blue-500/40 dark:border-slate-600 dark:bg-slate-900 dark:text-blue-500 cursor-pointer"
                 />
               </label>
 
@@ -358,8 +358,8 @@ export function WhatsAppSettingsForm({
                         onClick={() => setDeliveryTime(preset.value)}
                         className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                           deliveryTime === preset.value
-                            ? "border-blue-500/60 bg-blue-500/20 text-blue-200"
-                            : "border-slate-800 bg-[#0A1120] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                            ? "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-500/60 dark:bg-blue-500/20 dark:text-blue-200"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#0A1120] dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200"
                         }`}
                       >
                         {preset.label}
@@ -383,7 +383,7 @@ export function WhatsAppSettingsForm({
                 />
               </div>
 
-              <div className="rounded-xl border border-slate-800 bg-[#091020] p-4 space-y-2">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-4 space-y-2 dark:border-slate-800 dark:bg-[#091020]">
                 <label
                   className={`flex items-start gap-3 ${
                     !canEdit || migrationPending
@@ -397,20 +397,20 @@ export function WhatsAppSettingsForm({
                     checked={consentGranted}
                     onChange={(e) => setConsentGranted(e.target.checked)}
                     disabled={!canEdit || migrationPending}
-                    className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500/40 cursor-pointer"
+                    className="mt-1 h-4 w-4 rounded border-slate-300 bg-white text-emerald-600 focus:ring-emerald-500/40 dark:border-slate-600 dark:bg-slate-900 dark:text-emerald-500 cursor-pointer"
                   />
                   <div className="space-y-1 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-100">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       Explicit Owner Consent Required
                     </span>
-                    <p className="text-slate-400 leading-relaxed">
+                    <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
                       I authorize Nexora to send automated weekly owner business
                       summary messages to the WhatsApp number above via Meta&apos;s
                       official WhatsApp Business Cloud API.
                     </p>
                     {settings?.consent_granted && settings.consent_granted_at && (
-                      <p className="font-mono text-[11px] text-emerald-400">
+                      <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
                         Consent recorded:{" "}
                         {formatDateTimeInTimezone(
                           settings.consent_granted_at,
@@ -421,7 +421,7 @@ export function WhatsAppSettingsForm({
                   </div>
                 </label>
                 {saveState?.fieldErrors?.consentGranted?.[0] && (
-                  <p className="text-xs text-rose-400" role="alert">
+                  <p className="text-xs text-rose-600 dark:text-rose-400" role="alert">
                     {saveState.fieldErrors.consentGranted[0]}
                   </p>
                 )}
@@ -429,7 +429,7 @@ export function WhatsAppSettingsForm({
             </CardContent>
 
             <CardFooter className="flex-wrap gap-3">
-              <div className="flex items-center gap-2 text-xs text-slate-400">
+              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <span>Last Delivery:</span>
                 {deliveryStatusBadge(lastStatus)}
                 {settings?.last_delivery_at && (
@@ -564,15 +564,15 @@ export function WhatsAppSettingsForm({
                   loadingText="Sending hello_world ping..."
                   title={diagnosticsDisabledReason ?? undefined}
                 >
-                  <MessageSquare className="h-4 w-4 text-emerald-400" />
+                  <MessageSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   Send Sandbox Ping (hello_world)
                 </Button>
 
                 <Link
                   href="/dashboard/reports/history"
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-700/80 bg-[#121A2D] px-4 text-sm font-medium text-slate-200 hover:border-slate-500 transition-colors"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white transition-colors"
                 >
-                  <History className="h-4 w-4 text-blue-400" />
+                  <History className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                   View Report History
                 </Link>
               </div>
@@ -588,14 +588,14 @@ export function WhatsAppSettingsForm({
                     Calculated directly from collected payments &amp; bookings
                   </CardDescription>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-400">
-                  <Globe className="h-3 w-3 text-blue-400" />
+                <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  <Globe className="h-3 w-3 text-blue-600 dark:text-blue-400" />
                   {previewReport.timezone}
                 </span>
               </div>
             </CardHeader>
             <CardContent>
-              <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-slate-800 bg-[#080E1A] p-3.5 font-mono text-[11px] leading-relaxed text-slate-300">
+              <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-[11px] leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-[#080E1A] dark:text-slate-300">
                 {formatDailyReportPreviewMessage(previewReport)}
               </pre>
             </CardContent>

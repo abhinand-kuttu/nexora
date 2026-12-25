@@ -76,12 +76,12 @@ export function BusinessProfileForm({
           )}
 
           {/* Read-only Tenant Identifiers */}
-          <div className="grid gap-3 rounded-xl border border-slate-800 bg-[#0A1120]/90 p-4 sm:grid-cols-2">
+          <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/90 p-4 sm:grid-cols-2 dark:border-slate-800 dark:bg-[#0A1120]/90">
             <div>
               <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                 Unique Business ID
               </p>
-              <p className="mt-1 font-mono text-xs text-slate-200 break-all">
+              <p className="mt-1 font-mono text-xs text-slate-800 dark:text-slate-200 break-all">
                 {business.id}
               </p>
             </div>
@@ -89,7 +89,7 @@ export function BusinessProfileForm({
               <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                 Tenant Slug &amp; Category
               </p>
-              <p className="mt-1 font-mono text-xs text-blue-300">
+              <p className="mt-1 font-mono text-xs text-blue-700 dark:text-blue-300">
                 {business.slug} · {business.category?.name ?? "Car Wash"}
               </p>
             </div>
@@ -175,8 +175,8 @@ export function BusinessProfileForm({
         </CardContent>
 
         <CardFooter>
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             Protected by PostgreSQL RLS
           </span>
           <Button

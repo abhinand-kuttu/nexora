@@ -667,7 +667,7 @@ export function WhatsAppBillingView({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
               WhatsApp Billing &amp; Prepaid Wallet
             </h1>
             {data.platformStatus.whatsappBillingLiveEnabled &&
@@ -678,17 +678,20 @@ export function WhatsAppBillingView({
             )}
             {renderRazorpayModeBadge(data.platformStatus)}
           </div>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Prepaid WhatsApp API recharge wallet, transparent per-message rate
             card, and immutable audit ledger for{" "}
-            <span className="font-medium text-slate-200">{businessName}</span>.
+            <span className="font-medium text-slate-900 dark:text-slate-200">
+              {businessName}
+            </span>
+            .
           </p>
         </div>
 
         {isPlatformAdmin && (
           <Link
             href="/dashboard/admin/billing"
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 text-xs font-medium text-blue-300 transition-colors hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-blue-200"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 text-xs font-medium text-blue-700 transition-colors hover:border-blue-300 hover:bg-blue-100 hover:text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300 dark:hover:border-blue-400/50 dark:hover:bg-blue-500/20 dark:hover:text-blue-200"
           >
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             Platform Admin Console
@@ -704,7 +707,7 @@ export function WhatsAppBillingView({
             title="Phase 5 Database Migration Pending"
           >
             Apply{" "}
-            <code className="break-all rounded bg-slate-900/80 px-1.5 py-0.5 text-[11px] font-mono text-amber-200">
+            <code className="break-all rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-mono text-amber-950 dark:bg-slate-900/80 dark:text-amber-200">
               supabase/migrations/20261225120000_phase5_whatsapp_recharge_billing.sql
             </code>{" "}
             in Supabase before modifying low-balance alert settings or
@@ -731,11 +734,11 @@ export function WhatsAppBillingView({
             title="Low Wallet Balance Alert"
           >
             Your available WhatsApp wallet balance (
-            <strong className="text-white">
+            <strong className="text-rose-950 dark:text-white">
               {formatInrFromPaise(wallet.available_balance_paise)}
             </strong>
             ) is at or below your configured alert threshold (
-            <strong className="text-white">
+            <strong className="text-rose-950 dark:text-white">
               {formatInrFromPaise(wallet.low_balance_threshold_paise)}
             </strong>
             ). Recharge once live payments are enabled to prevent campaign
@@ -745,34 +748,34 @@ export function WhatsAppBillingView({
       </div>
 
       {/* Commercial Pricing Summary Strip */}
-      <Card className="border-slate-800/80">
+      <Card className="border-slate-200/90 dark:border-slate-800/80">
         <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-slate-300">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
               <div className="flex items-center gap-2">
-                <Receipt className="h-4 w-4 text-blue-400 shrink-0" aria-hidden="true" />
+                <Receipt className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
                 <span>
                   One-time Installation:{" "}
-                  <strong className="text-white">
+                  <strong className="text-slate-900 dark:text-white">
                     {setupFeePaise === 1_000_000
                       ? "₹10,000"
                       : formatInrFromPaise(setupFeePaise)}
                   </strong>
                 </span>
               </div>
-              <span className="hidden text-slate-600 sm:inline">·</span>
+              <span className="hidden text-slate-300 dark:text-slate-600 sm:inline">·</span>
               <div>
                 Monthly Nexora Subscription:{" "}
-                <strong className="text-white">
+                <strong className="text-slate-900 dark:text-white">
                   {monthlyFeePaise === 249_900
                     ? "₹2,499/mo"
                     : `${formatInrFromPaise(monthlyFeePaise)}/mo`}
                 </strong>
               </div>
-              <span className="hidden text-slate-600 sm:inline">·</span>
+              <span className="hidden text-slate-300 dark:text-slate-600 sm:inline">·</span>
               <div>
                 WhatsApp API Usage:{" "}
-                <strong className="text-white">
+                <strong className="text-slate-900 dark:text-white">
                   Separate Prepaid Recharge Wallet
                 </strong>
               </div>
@@ -798,8 +801,8 @@ export function WhatsAppBillingView({
             </Alert>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3.5">
-            <p className="text-xs text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 dark:border-slate-800/80 pt-3.5">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               {!canManage
                 ? "Only business owners or admins can initiate installation or subscription payments."
                 : razorpayBlockedReason
@@ -876,17 +879,17 @@ export function WhatsAppBillingView({
         <Card>
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-400">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Available Balance
               </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
                 <Wallet className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="text-2xl font-semibold tracking-tight text-white">
+            <p className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
               {formatInrFromPaise(availableBalancePaise)}
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Verified wallet credits minus actual deductions
             </p>
           </CardContent>
@@ -895,19 +898,19 @@ export function WhatsAppBillingView({
         <Card>
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-400">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Estimated Pending Usage
               </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
                 <Clock className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="text-2xl font-semibold tracking-tight text-white">
+            <p className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
               {formatInrFromPaise(
                 data.estimatedPendingUsage.totalEstimatedPaise
               )}
             </p>
-            <p className="text-[11px] text-amber-300/90">
+            <p className="text-[11px] text-amber-700 dark:text-amber-300/90">
               {data.estimatedPendingUsage.totalUnbilledMessages} unbilled
               message(s) · Not deducted from wallet
             </p>
@@ -917,17 +920,17 @@ export function WhatsAppBillingView({
         <Card>
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-400">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Estimated Remaining Balance
               </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
                 <IndianRupee className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="text-2xl font-semibold tracking-tight text-white">
+            <p className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
               {formatInrFromPaise(data.estimatedRemainingBalancePaise)}
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Read-only projection (floored at ₹0.00)
             </p>
           </CardContent>
@@ -936,17 +939,17 @@ export function WhatsAppBillingView({
         <Card>
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-400">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Actual Billed Usage
               </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="text-2xl font-semibold tracking-tight text-white">
+            <p className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
               {formatInrFromPaise(wallet?.total_usage_deducted_paise ?? 0)}
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Provider-verified webhook deductions only
             </p>
           </CardContent>
@@ -955,17 +958,17 @@ export function WhatsAppBillingView({
         <Card className="sm:col-span-2 lg:col-span-1">
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-400">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Total Recharged
               </span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-50 text-cyan-600 dark:bg-cyan-500/15 dark:text-cyan-400">
                 <ArrowDownLeft className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
-            <p className="text-2xl font-semibold tracking-tight text-white">
+            <p className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
               {formatInrFromPaise(wallet?.total_recharged_paise ?? 0)}
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Credited via verified Razorpay webhooks
             </p>
           </CardContent>
@@ -982,7 +985,7 @@ export function WhatsAppBillingView({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <CardTitle className="flex items-center gap-2">
-                    <CreditCard className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                    <CreditCard className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                     Recharge WhatsApp Wallet
                   </CardTitle>
                   <CardDescription>
@@ -1015,22 +1018,22 @@ export function WhatsAppBillingView({
                   <Alert variant="success" title="Recharge Order Created">
                     <div className="space-y-1.5">
                       <p>{rechargeState.message}</p>
-                      <div className="mt-2 rounded-lg border border-emerald-500/30 bg-[#090F1D]/70 p-3 text-xs text-slate-200 space-y-1">
+                      <div className="mt-2 rounded-lg border border-emerald-200 bg-white/90 p-3 text-xs text-slate-700 dark:border-emerald-500/30 dark:bg-[#090F1D]/70 dark:text-slate-200 space-y-1">
                         <div>
                           Gateway Order ID:{" "}
-                          <code className="font-mono text-emerald-300">
+                          <code className="font-mono text-emerald-700 dark:text-emerald-300">
                             {rechargeState.data.gatewayOrderId}
                           </code>
                         </div>
                         <div>
                           Internal Order ID:{" "}
-                          <code className="font-mono text-slate-300">
+                          <code className="font-mono text-slate-700 dark:text-slate-300">
                             {rechargeState.data.orderId}
                           </code>
                         </div>
                         <div>
                           Amount:{" "}
-                          <strong className="text-white">
+                          <strong className="text-slate-900 dark:text-white">
                             {formatInrFromPaise(rechargeState.data.amountPaise)}
                           </strong>{" "}
                           ({rechargeState.data.currency})
@@ -1042,7 +1045,7 @@ export function WhatsAppBillingView({
 
                 {/* Preset Chips */}
                 <div className="space-y-2">
-                  <span className="block text-xs font-medium tracking-wide text-slate-300">
+                  <span className="block text-xs font-medium tracking-wide text-slate-700 dark:text-slate-300">
                     Quick Amount Presets
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -1055,8 +1058,8 @@ export function WhatsAppBillingView({
                           onClick={() => setAmountInrInput(String(preset))}
                           className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
                             isSelected
-                              ? "border-blue-500/70 bg-blue-500/20 text-blue-200"
-                              : "border-slate-700/70 bg-[#0B1222]/80 text-slate-300 hover:border-slate-500 hover:text-white"
+                              ? "border-blue-500 bg-blue-50 text-blue-700 shadow-xs dark:border-blue-500/70 dark:bg-blue-500/20 dark:text-blue-200"
+                              : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/70 dark:bg-[#0B1222]/80 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white"
                           }`}
                         >
                           ₹{preset.toLocaleString("en-IN")}
@@ -1087,39 +1090,41 @@ export function WhatsAppBillingView({
                 />
 
                 {/* Transparent Checkout Summary */}
-                <div className="rounded-xl border border-slate-800 bg-[#090F1D]/80 p-4 space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between text-slate-300">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-4 space-y-2.5 text-xs dark:border-slate-800 dark:bg-[#090F1D]/80">
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                     <span>Wallet Credit Amount</span>
-                    <span className="font-semibold text-white">
+                    <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
                       {formatInrFromPaise(previewCreditPaise)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-slate-400">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                     <span>Gateway Convenience / Tax</span>
-                    <span>₹0.00</span>
+                    <span className="tabular-nums">₹0.00</span>
                   </div>
-                  <div className="border-t border-slate-800/80 pt-2.5 flex items-center justify-between text-sm font-semibold text-white">
+                  <div className="border-t border-slate-200/80 dark:border-slate-800/80 pt-2.5 flex items-center justify-between text-sm font-semibold text-slate-900 dark:text-white">
                     <span>Order Total</span>
-                    <span>{formatInrFromPaise(previewCreditPaise)}</span>
+                    <span className="tabular-nums">
+                      {formatInrFromPaise(previewCreditPaise)}
+                    </span>
                   </div>
-                  <p className="pt-1 text-[11px] leading-relaxed text-slate-400">
+                  <p className="pt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                     Razorpay checkout rule: wallet balance credits{" "}
-                    <strong className="text-slate-200">only</strong> after a
+                    <strong className="text-slate-800 dark:text-slate-200">only</strong> after a
                     verified server-side Razorpay webhook confirms payment
                     settlement.
                   </p>
                 </div>
 
                 {razorpayBlockedReason && (
-                  <p className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-                    <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                  <p className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200">
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                     {razorpayBlockedReason}
                   </p>
                 )}
               </CardContent>
 
               <CardFooter className="flex-wrap">
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   {razorpayBlockedReason
                     ? data.platformStatus.razorpayMode === "test"
                       ? "Configure Razorpay Test keys (rzp_test_...) to enable checkout."
@@ -1147,7 +1152,7 @@ export function WhatsAppBillingView({
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <BellRing className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                <BellRing className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                 Low-Balance Alert Preferences
               </CardTitle>
               <CardDescription>
@@ -1183,7 +1188,7 @@ export function WhatsAppBillingView({
                   value={lowBalanceAlertsEnabled ? "true" : "false"}
                 />
 
-                <label className="flex items-start gap-3 rounded-xl border border-slate-800 bg-[#090F1D]/70 p-3.5 cursor-pointer">
+                <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 cursor-pointer dark:border-slate-800 dark:bg-[#090F1D]/70">
                   <input
                     type="checkbox"
                     checked={lowBalanceAlertsEnabled}
@@ -1191,13 +1196,13 @@ export function WhatsAppBillingView({
                       setLowBalanceAlertsEnabled(e.target.checked)
                     }
                     disabled={!canManage || data.migrationPending}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-[#0B1222] text-blue-600 focus:ring-blue-500/50 disabled:cursor-not-allowed"
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 bg-white text-blue-600 focus:ring-blue-500/50 dark:border-slate-600 dark:bg-[#0B1222] disabled:cursor-not-allowed"
                   />
                   <div className="space-y-0.5">
-                    <span className="block text-xs font-medium text-slate-100">
+                    <span className="block text-xs font-medium text-slate-900 dark:text-slate-100">
                       Enable Low-Balance Alerts
                     </span>
-                    <span className="block text-[11px] text-slate-400">
+                    <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                       Highlight low balance warnings when available wallet
                       funds drop to or below your threshold.
                     </span>
@@ -1248,7 +1253,7 @@ export function WhatsAppBillingView({
               </CardContent>
 
               <CardFooter className="flex-wrap">
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   {wallet?.last_low_balance_alert_at
                     ? `Last alert: ${formatDateTimeInTimezone(wallet.last_low_balance_alert_at, timezone)}`
                     : "No low-balance alert triggered yet."}
@@ -1275,7 +1280,7 @@ export function WhatsAppBillingView({
             <div>
               <CardTitle className="flex items-center gap-2">
                 <FileSpreadsheet
-                  className="h-4 w-4 text-blue-400"
+                  className="h-4 w-4 text-blue-600 dark:text-blue-400"
                   aria-hidden="true"
                 />
                 Transparent Per-Message Rate Card
@@ -1302,7 +1307,7 @@ export function WhatsAppBillingView({
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-xs">
-                <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/70 dark:text-slate-400">
                   <tr>
                     <th className="px-5 py-3.5 font-medium">Category</th>
                     <th className="px-4 py-3.5 font-medium text-right">
@@ -1319,7 +1324,7 @@ export function WhatsAppBillingView({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                   {data.pricingConfigs.map((cfg) => {
                     const breakdown = calculateUsagePriceBreakdown({
                       providerCostPaise: cfg.provider_cost_paise,
@@ -1329,11 +1334,11 @@ export function WhatsAppBillingView({
                     return (
                       <tr
                         key={cfg.id}
-                        className="hover:bg-slate-800/30 transition-colors"
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                       >
                         <td className="px-5 py-3.5">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-slate-100">
+                            <span className="font-medium text-slate-900 dark:text-slate-100">
                               {formatCategoryLabel(cfg.pricing_category)}
                             </span>
                             {cfg.is_draft_rate_card ? (
@@ -1345,22 +1350,22 @@ export function WhatsAppBillingView({
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-slate-200">
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-700 dark:text-slate-200">
                           {formatInrFromPaise(breakdown.providerCostPaise)}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-600 dark:text-slate-300">
                           <div>{formatBpsPercent(cfg.service_margin_bps)}</div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
                             +{formatInrFromPaise(breakdown.serviceMarginPaise)}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-600 dark:text-slate-300">
                           <div>{formatBpsPercent(cfg.gst_bps)}</div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
                             +{formatInrFromPaise(breakdown.taxPaise)}
                           </div>
                         </td>
-                        <td className="px-5 py-3.5 text-right font-mono font-semibold text-white">
+                        <td className="px-5 py-3.5 text-right font-mono font-semibold text-slate-900 dark:text-white">
                           {formatInrFromPaise(breakdown.finalChargePaise)}
                         </td>
                       </tr>
@@ -1379,7 +1384,7 @@ export function WhatsAppBillingView({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <History className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                <History className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                 Wallet Activity &amp; Audit History
               </CardTitle>
               <CardDescription>
@@ -1408,8 +1413,8 @@ export function WhatsAppBillingView({
               onClick={() => setActiveTab("recharges")}
               className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
                 activeTab === "recharges"
-                  ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
-                  : "border-slate-800 bg-[#090F1D]/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                  ? "border-blue-500 bg-blue-50 text-blue-700 shadow-xs dark:border-blue-500/60 dark:bg-blue-500/15 dark:text-blue-200"
+                  : "border-slate-200 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#090F1D]/70 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200"
               }`}
             >
               Recharge History ({data.rechargeOrders.length})
@@ -1421,8 +1426,8 @@ export function WhatsAppBillingView({
               onClick={() => setActiveTab("usage")}
               className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
                 activeTab === "usage"
-                  ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
-                  : "border-slate-800 bg-[#090F1D]/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                  ? "border-blue-500 bg-blue-50 text-blue-700 shadow-xs dark:border-blue-500/60 dark:bg-blue-500/15 dark:text-blue-200"
+                  : "border-slate-200 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#090F1D]/70 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200"
               }`}
             >
               Actual Usage History ({data.usageEvents.length})
@@ -1434,8 +1439,8 @@ export function WhatsAppBillingView({
               onClick={() => setActiveTab("ledger")}
               className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
                 activeTab === "ledger"
-                  ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
-                  : "border-slate-800 bg-[#090F1D]/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                  ? "border-blue-500 bg-blue-50 text-blue-700 shadow-xs dark:border-blue-500/60 dark:bg-blue-500/15 dark:text-blue-200"
+                  : "border-slate-200 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#090F1D]/70 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200"
               }`}
             >
               Immutable Transaction Ledger ({data.ledgerEntries.length})
@@ -1445,7 +1450,7 @@ export function WhatsAppBillingView({
 
         <CardContent className="p-0">
           {activeTab === "recharges" && (
-            <div className="divide-y divide-slate-800/80">
+            <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
               {data.rechargeOrders.length === 0 ? (
                 <div className="p-6">
                   <EmptyState
@@ -1457,7 +1462,7 @@ export function WhatsAppBillingView({
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[720px] text-left text-xs">
-                    <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                    <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/70 dark:text-slate-400">
                       <tr>
                         <th className="px-5 py-3.5 font-medium">Date</th>
                         <th className="px-4 py-3.5 font-medium">
@@ -1473,27 +1478,27 @@ export function WhatsAppBillingView({
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/70">
+                    <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                       {data.rechargeOrders.map((order) => (
                         <tr
                           key={order.id}
-                          className="hover:bg-slate-800/30 transition-colors"
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                         >
-                          <td className="px-5 py-3.5 whitespace-nowrap text-slate-300">
+                          <td className="px-5 py-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300">
                             {formatDateTimeInTimezone(order.created_at, timezone)}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-slate-200">
+                          <td className="px-4 py-3.5 font-mono text-slate-800 dark:text-slate-200">
                             {order.gateway_order_id}
                           </td>
-                          <td className="px-4 py-3.5 font-mono text-slate-400">
+                          <td className="px-4 py-3.5 font-mono text-slate-500 dark:text-slate-400">
                             {order.gateway_payment_id ?? "—"}
                           </td>
                           <td className="px-4 py-3.5 text-right font-mono">
-                            <div className="font-semibold text-white">
+                            <div className="font-semibold text-slate-900 dark:text-white">
                               {formatInrFromPaise(order.wallet_credit_paise)}
                             </div>
                             {order.refunded_paise > 0 && (
-                              <div className="text-[11px] text-rose-300">
+                              <div className="text-[11px] text-rose-600 dark:text-rose-300">
                                 Refunded:{" "}
                                 {formatInrFromPaise(order.refunded_paise)}
                               </div>
@@ -1502,7 +1507,7 @@ export function WhatsAppBillingView({
                           <td className="px-4 py-3.5">
                             {rechargeStatusBadge(order.status)}
                           </td>
-                          <td className="px-5 py-3.5 text-slate-400 space-y-0.5">
+                          <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400 space-y-0.5">
                             <div>
                               {order.verified_at
                                 ? `Verified: ${formatDateTimeInTimezone(order.verified_at, timezone)}`
@@ -1526,18 +1531,18 @@ export function WhatsAppBillingView({
               )}
 
               {data.razorpayPayments.length > 0 && (
-                <div className="p-4 sm:p-5 space-y-3 bg-[#090F1D]/40">
+                <div className="p-4 sm:p-5 space-y-3 bg-slate-50/60 dark:bg-[#090F1D]/40">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold tracking-wide text-slate-200">
+                    <h3 className="text-xs font-semibold tracking-wide text-slate-800 dark:text-slate-200">
                       All Razorpay Payment Attempts ({data.razorpayPayments.length})
                     </h3>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
                       Includes Installation Fee, Monthly Subscription, and WhatsApp Recharges
                     </span>
                   </div>
-                  <div className="overflow-x-auto rounded-xl border border-slate-800/80">
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-transparent">
                     <table className="w-full min-w-[700px] text-left text-xs">
-                      <thead className="border-b border-slate-800/80 bg-[#090F1D]/80 text-[11px] uppercase tracking-wider text-slate-400">
+                      <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/80 dark:text-slate-400">
                         <tr>
                           <th className="px-4 py-2.5 font-medium">Purpose</th>
                           <th className="px-4 py-2.5 font-medium">
@@ -1554,24 +1559,24 @@ export function WhatsAppBillingView({
                           <th className="px-4 py-2.5 font-medium">Created</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/70">
+                      <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                         {data.razorpayPayments.map((payment) => (
                           <tr
                             key={payment.id}
-                            className="hover:bg-slate-800/30 transition-colors"
+                            className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                           >
                             <td className="px-4 py-2.5">
                               {razorpayPurposeBadge(payment.purpose)}
                             </td>
-                            <td className="px-4 py-2.5 font-mono text-[11px] text-slate-200">
+                            <td className="px-4 py-2.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
                               {payment.gateway_order_id ??
                                 payment.gateway_subscription_id ??
                                 "—"}
                             </td>
-                            <td className="px-4 py-2.5 font-mono text-[11px] text-slate-400">
+                            <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
                               {payment.gateway_payment_id ?? "—"}
                             </td>
-                            <td className="px-4 py-2.5 text-right font-mono font-medium text-white">
+                            <td className="px-4 py-2.5 text-right font-mono font-medium text-slate-900 dark:text-white">
                               {formatInrFromPaise(payment.amount_paise)}
                             </td>
                             <td className="px-4 py-2.5">
@@ -1584,7 +1589,7 @@ export function WhatsAppBillingView({
                             <td className="px-4 py-2.5">
                               {razorpayPaymentStatusBadge(payment.status)}
                             </td>
-                            <td className="px-4 py-2.5 whitespace-nowrap text-slate-400">
+                            <td className="px-4 py-2.5 whitespace-nowrap text-slate-500 dark:text-slate-400">
                               {formatDateTimeInTimezone(
                                 payment.created_at,
                                 timezone
@@ -1612,7 +1617,7 @@ export function WhatsAppBillingView({
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[820px] text-left text-xs">
-                  <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                  <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/70 dark:text-slate-400">
                     <tr>
                       <th className="px-5 py-3.5 font-medium">Date</th>
                       <th className="px-4 py-3.5 font-medium">Category</th>
@@ -1633,13 +1638,13 @@ export function WhatsAppBillingView({
                       <th className="px-5 py-3.5 font-medium">Source</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                     {data.usageEvents.map((event) => (
                       <tr
                         key={event.id}
-                        className="hover:bg-slate-800/30 transition-colors"
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                       >
-                        <td className="px-5 py-3.5 whitespace-nowrap text-slate-300">
+                        <td className="px-5 py-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300">
                           {formatDateTimeInTimezone(
                             event.occurred_at,
                             timezone
@@ -1650,19 +1655,19 @@ export function WhatsAppBillingView({
                             {formatCategoryLabel(event.pricing_category)}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-slate-300 max-w-[180px] truncate">
+                        <td className="px-4 py-3.5 font-mono text-slate-600 dark:text-slate-300 max-w-[180px] truncate">
                           {event.provider_message_id}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-600 dark:text-slate-300">
                           {formatInrFromPaise(event.provider_cost_paise)}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-600 dark:text-slate-300">
                           {formatInrFromPaise(event.service_margin_paise)}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono text-slate-300">
+                        <td className="px-4 py-3.5 text-right font-mono text-slate-600 dark:text-slate-300">
                           {formatInrFromPaise(event.tax_paise)}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono font-semibold text-white">
+                        <td className="px-4 py-3.5 text-right font-mono font-semibold text-slate-900 dark:text-white">
                           {formatInrFromPaise(event.final_charge_paise)}
                         </td>
                         <td className="px-4 py-3.5">
@@ -1678,7 +1683,7 @@ export function WhatsAppBillingView({
                             </Badge>
                           )}
                         </td>
-                        <td className="px-5 py-3.5 font-mono text-[11px] text-slate-400">
+                        <td className="px-5 py-3.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
                           {event.source}
                         </td>
                       </tr>
@@ -1705,7 +1710,7 @@ export function WhatsAppBillingView({
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[920px] text-left text-xs">
-                  <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                  <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/70 dark:text-slate-400">
                     <tr>
                       <th className="px-5 py-3.5 font-medium">Date</th>
                       <th className="px-4 py-3.5 font-medium">Type</th>
@@ -1725,13 +1730,13 @@ export function WhatsAppBillingView({
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                     {data.ledgerEntries.map((entry) => (
                       <tr
                         key={entry.id}
-                        className="hover:bg-slate-800/30 transition-colors"
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                       >
-                        <td className="px-5 py-3.5 whitespace-nowrap text-slate-300">
+                        <td className="px-5 py-3.5 whitespace-nowrap text-slate-600 dark:text-slate-300">
                           {formatDateTimeInTimezone(entry.created_at, timezone)}
                         </td>
                         <td className="px-4 py-3.5">
@@ -1747,26 +1752,26 @@ export function WhatsAppBillingView({
                         <td
                           className={`px-4 py-3.5 text-right font-mono font-semibold ${
                             entry.direction === "credit"
-                              ? "text-emerald-300"
-                              : "text-rose-300"
+                              ? "text-emerald-600 dark:text-emerald-300"
+                              : "text-rose-600 dark:text-rose-300"
                           }`}
                         >
                           {entry.direction === "credit" ? "+" : "-"}
                           {formatInrFromPaise(entry.amount_paise)}
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-[11px] text-slate-400">
+                        <td className="px-4 py-3.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
                           Meta {formatInrFromPaise(entry.provider_cost_paise)} ·
                           Margin{" "}
                           {formatInrFromPaise(entry.service_margin_paise)} · GST{" "}
                           {formatInrFromPaise(entry.tax_paise)}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-mono font-semibold text-white">
+                        <td className="px-4 py-3.5 text-right font-mono font-semibold text-slate-900 dark:text-white">
                           {formatInrFromPaise(entry.balance_after_paise)}
                         </td>
-                        <td className="px-4 py-3.5 text-slate-300 max-w-[220px]">
+                        <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300 max-w-[220px]">
                           {entry.description || "—"}
                         </td>
-                        <td className="px-5 py-3.5 font-mono text-[11px] text-slate-400 max-w-[180px] truncate">
+                        <td className="px-5 py-3.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 max-w-[180px] truncate">
                           {entry.idempotency_key}
                         </td>
                       </tr>

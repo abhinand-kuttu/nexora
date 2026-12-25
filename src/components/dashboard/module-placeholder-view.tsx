@@ -26,17 +26,17 @@ export function ModulePlaceholderView({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               {spec.title}
             </h2>
             <Badge variant="brand">{spec.phaseBadge}</Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-400">{spec.subtitle}</p>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{spec.subtitle}</p>
         </div>
 
         <Link
           href="/dashboard"
-          className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#121A2D] px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500 hover:bg-[#19243D] transition-colors"
+          className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-[#19243D] dark:hover:text-white transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Overview
@@ -58,7 +58,7 @@ export function ModulePlaceholderView({
             </Link>
             <Link
               href="/dashboard/settings"
-              className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-700/80 bg-[#121A2D] px-4 text-sm font-medium text-slate-200 hover:border-slate-500"
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white transition-colors"
             >
               Configure Workspace Settings
             </Link>
@@ -84,16 +84,16 @@ export function ModulePlaceholderView({
       <Card>
         <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/70 bg-[#141D34] text-blue-400">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-blue-600 dark:border-slate-700/70 dark:bg-[#141D34] dark:text-blue-400">
               <Database className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-xs font-semibold text-slate-200">
+              <p className="text-xs font-semibold text-slate-900 dark:text-slate-200">
                 Prepared Tenant-Scoped Schema Targets
               </p>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Planned PostgreSQL tables scoped by{" "}
-                <code className="font-mono text-slate-300">business_id</code>
+                <code className="font-mono text-slate-800 dark:text-slate-300">business_id</code>
               </p>
             </div>
           </div>
@@ -102,9 +102,9 @@ export function ModulePlaceholderView({
             {spec.plannedEntities.map((table) => (
               <span
                 key={table}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-[#0B1222] px-2.5 py-1 font-mono text-[11px] text-slate-300"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-700 dark:border-slate-700/80 dark:bg-[#0B1222] dark:text-slate-300"
               >
-                <ShieldCheck className="h-3 w-3 text-emerald-400" />
+                <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                 {table}
               </span>
             ))}

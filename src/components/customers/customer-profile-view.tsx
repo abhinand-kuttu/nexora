@@ -171,13 +171,13 @@ export function CustomerProfileView({
         <div className="space-y-1">
           <Link
             href="/dashboard/customers"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Customers
           </Link>
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               {customer.full_name}
             </h2>
             {customer.vehicle_number && (
@@ -213,9 +213,9 @@ export function CustomerProfileView({
           </Button>
           <Link
             href="/dashboard/bookings"
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-700/80 bg-[#121A2D] px-4 text-sm font-medium text-slate-200 hover:border-slate-500 transition-colors"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white transition-colors"
           >
-            <CalendarClock className="h-4 w-4 text-blue-400" />
+            <CalendarClock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             New booking
           </Link>
         </div>
@@ -237,8 +237,8 @@ export function CustomerProfileView({
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Total Service Amount</p>
-            <p className="mt-1 text-2xl font-semibold text-white tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Total Service Amount</p>
+            <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white tabular-nums">
               {formatCurrency(totalBilled, currency)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -249,8 +249,8 @@ export function CustomerProfileView({
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Total Amount Paid</p>
-            <p className="mt-1 text-2xl font-semibold text-emerald-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Total Amount Paid</p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {formatCurrency(totalPaid, currency)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -260,8 +260,8 @@ export function CustomerProfileView({
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Outstanding Balance</p>
-            <p className="mt-1 text-2xl font-semibold text-amber-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Outstanding Balance</p>
+            <p className="mt-1 text-2xl font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
               {formatCurrency(outstandingBalance, currency)}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -281,50 +281,50 @@ export function CustomerProfileView({
             <CardDescription>Contact and vehicle details</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-xs">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-800/70 pb-2.5">
-              <span className="inline-flex items-center gap-1.5 text-slate-400">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/70 pb-2.5">
+              <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                 <Phone className="h-3.5 w-3.5" />
                 Phone
               </span>
-              <span className="font-mono text-slate-100">{customer.phone}</span>
+              <span className="font-mono text-slate-900 dark:text-slate-100">{customer.phone}</span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-b border-slate-800/70 pb-2.5">
-              <span className="inline-flex items-center gap-1.5 text-slate-400">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/70 pb-2.5">
+              <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                 <Mail className="h-3.5 w-3.5" />
                 Email
               </span>
-              <span className="text-slate-100">{customer.email || "—"}</span>
+              <span className="text-slate-900 dark:text-slate-100">{customer.email || "—"}</span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-b border-slate-800/70 pb-2.5">
-              <span className="inline-flex items-center gap-1.5 text-slate-400">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/70 pb-2.5">
+              <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                 <Car className="h-3.5 w-3.5" />
                 Vehicle Number
               </span>
-              <span className="font-mono text-slate-100">
+              <span className="font-mono text-slate-900 dark:text-slate-100">
                 {customer.vehicle_number || "—"}
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-b border-slate-800/70 pb-2.5">
-              <span className="text-slate-400">Vehicle Model</span>
-              <span className="text-slate-100">{customer.vehicle_model || "—"}</span>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/70 pb-2.5">
+              <span className="text-slate-500 dark:text-slate-400">Vehicle Model</span>
+              <span className="text-slate-900 dark:text-slate-100">{customer.vehicle_model || "—"}</span>
             </div>
 
             <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 text-slate-400">
+              <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                 <StickyNote className="h-3.5 w-3.5" />
                 Notes
               </span>
-              <p className="rounded-xl border border-slate-800 bg-[#0A1120] p-3 text-slate-300 leading-relaxed">
+              <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-700 dark:border-slate-800 dark:bg-[#0A1120] dark:text-slate-300 leading-relaxed">
                 {customer.notes || "No special notes recorded."}
               </p>
             </div>
 
-            <div className="space-y-2.5 border-t border-slate-800/70 pt-3">
+            <div className="space-y-2.5 border-t border-slate-200/80 dark:border-slate-800/70 pt-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-slate-400">
+                <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                   <Megaphone className="h-3.5 w-3.5" />
                   WhatsApp Marketing
                 </span>
@@ -337,10 +337,10 @@ export function CustomerProfileView({
                 )}
               </div>
 
-              <div className="space-y-1 rounded-xl border border-slate-800 bg-[#0A1120] p-3 text-[11px] text-slate-400">
+              <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-[#0A1120] dark:text-slate-400">
                 <div className="flex items-center justify-between gap-2">
                   <span>Opted In At</span>
-                  <span className="text-slate-200">
+                  <span className="text-slate-900 dark:text-slate-200">
                     {customer.marketing_opt_in_at
                       ? formatDateTimeInTimezone(
                           customer.marketing_opt_in_at,
@@ -351,7 +351,7 @@ export function CustomerProfileView({
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span>Unsubscribed At</span>
-                  <span className="text-slate-200">
+                  <span className="text-slate-900 dark:text-slate-200">
                     {customer.marketing_unsubscribed_at
                       ? formatDateTimeInTimezone(
                           customer.marketing_unsubscribed_at,
@@ -406,7 +406,7 @@ export function CustomerProfileView({
               />
             </CardContent>
           ) : (
-            <div className="divide-y divide-slate-800/80">
+            <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
               {bookings.map((b) => {
                 const remaining = roundMoney(
                   Math.max(0, b.total_amount - b.amount_paid)
@@ -420,13 +420,13 @@ export function CustomerProfileView({
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-white">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
                           {b.service_name}
                         </p>
                         {bookingStatusBadge(b.status)}
                         {paymentStatusBadge(b.payment_status)}
                       </div>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
                         {formatShortDate(b.booking_date)} at{" "}
                         {formatTime12h(b.booking_time)}
                         {b.notes ? ` · ${b.notes}` : ""}
@@ -435,14 +435,14 @@ export function CustomerProfileView({
 
                     <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
                       <div className="text-left sm:text-right text-xs tabular-nums space-y-0.5">
-                        <p className="text-sm font-semibold text-white">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
                           {formatCurrency(b.total_amount, currency)}
                         </p>
-                        <p className="text-emerald-400">
+                        <p className="text-emerald-600 dark:text-emerald-400">
                           Paid: {formatCurrency(b.amount_paid, currency)}
                         </p>
                         {canPayBooking && (
-                          <p className="text-amber-400">
+                          <p className="text-amber-600 dark:text-amber-400">
                             Due: {formatCurrency(remaining, currency)}
                           </p>
                         )}
@@ -504,7 +504,7 @@ export function CustomerProfileView({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800/80 bg-[#0A101E]/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#0A101E]/90 dark:text-slate-400">
                 <tr>
                   <th className="px-6 py-3.5">Payment Date</th>
                   <th className="px-6 py-3.5">Booking / Service</th>
@@ -517,21 +517,21 @@ export function CustomerProfileView({
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                 {payments.map((p) => (
                   <tr
                     key={p.id}
-                    className="hover:bg-slate-800/25 transition-colors"
+                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/25 transition-colors"
                   >
-                    <td className="px-6 py-4 text-xs text-slate-300 whitespace-nowrap">
+                    <td className="px-6 py-4 text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
                       {formatShortDate(p.payment_date)}
                     </td>
                     <td className="px-6 py-4">
-                      <p className="font-medium text-white">
+                      <p className="font-medium text-slate-900 dark:text-white">
                         {p.booking?.service_name ?? "Service"}
                       </p>
                       {p.booking && (
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {formatShortDate(p.booking.booking_date)} · Total{" "}
                           {formatCurrency(p.booking.total_amount, currency)}
                         </p>
@@ -543,15 +543,15 @@ export function CustomerProfileView({
                     <td className="px-6 py-4 whitespace-nowrap">
                       {p.booking ? paymentStatusBadge(p.booking.payment_status) : "—"}
                     </td>
-                    <td className="px-6 py-4 text-xs text-slate-400">
+                    <td className="px-6 py-4 text-xs text-slate-600 dark:text-slate-400">
                       {p.reference_number && (
-                        <span className="font-mono text-slate-300 block">
+                        <span className="font-mono text-slate-800 dark:text-slate-300 block">
                           Ref: {p.reference_number}
                         </span>
                       )}
                       <span>{p.notes || (p.reference_number ? "" : "—")}</span>
                     </td>
-                    <td className="px-6 py-4 text-right font-semibold text-emerald-400 tabular-nums whitespace-nowrap">
+                    <td className="px-6 py-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
                       {formatCurrency(p.amount, currency)}
                     </td>
                     {canDeletePayment && (
@@ -563,7 +563,7 @@ export function CustomerProfileView({
                             setDeletingPayment(p);
                           }}
                           aria-label="Delete payment entry"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/80 bg-[#121A2D] text-slate-400 hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-300 transition-colors cursor-pointer"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-400 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/10 dark:hover:text-rose-300 transition-colors cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

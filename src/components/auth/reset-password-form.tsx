@@ -74,7 +74,7 @@ export function ResetPasswordForm({ hasSession }: { hasSession: boolean }) {
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="rounded-md p-1 text-slate-400 hover:text-slate-200 focus:outline-none"
+                className="rounded-md p-1 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 focus:outline-none"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? (

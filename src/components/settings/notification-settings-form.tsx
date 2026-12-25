@@ -49,13 +49,19 @@ function CheckboxToggle({
 }) {
   return (
     <label
-      className={`flex items-start justify-between gap-4 rounded-xl border border-slate-800/80 bg-[#0B1222]/85 p-4 transition-colors ${
-        disabled ? "opacity-60 cursor-not-allowed" : "hover:border-slate-700 cursor-pointer"
+      className={`flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/80 p-4 transition-colors dark:border-slate-800/80 dark:bg-[#0B1222]/85 ${
+        disabled
+          ? "opacity-60 cursor-not-allowed"
+          : "hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer"
       }`}
     >
       <div className="space-y-0.5">
-        <p className="text-sm font-medium text-slate-100">{label}</p>
-        <p className="text-xs leading-relaxed text-slate-400">{description}</p>
+        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+          {label}
+        </p>
+        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+          {description}
+        </p>
       </div>
       <input
         type="checkbox"
@@ -63,7 +69,7 @@ function CheckboxToggle({
         defaultChecked={defaultChecked}
         disabled={disabled}
         onChange={(e) => onChangeChecked?.(e.target.checked)}
-        className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-900 text-blue-500 focus:ring-blue-500/40 cursor-pointer"
+        className="mt-1 h-4 w-4 rounded border-slate-300 bg-white text-blue-600 focus:ring-blue-500/40 dark:border-slate-600 dark:bg-slate-900 dark:text-blue-500 cursor-pointer"
       />
     </label>
   );
@@ -120,7 +126,7 @@ export function NotificationSettingsForm({
             <div className="flex items-center justify-between gap-2">
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-blue-400" />
+                  <Mail className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                   Email Notifications
                 </CardTitle>
                 <CardDescription>
@@ -162,7 +168,7 @@ export function NotificationSettingsForm({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-emerald-400" />
+                  <MessageSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   WhatsApp Daily Reports
                 </CardTitle>
                 <CardDescription>
@@ -183,7 +189,7 @@ export function NotificationSettingsForm({
               time, timezone scheduling, and test sends are now managed in{" "}
               <Link
                 href="/dashboard/settings/whatsapp"
-                className="font-semibold text-blue-200 underline underline-offset-2 hover:text-white"
+                className="font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-900 dark:text-blue-200 dark:hover:text-white"
               >
                 Settings → WhatsApp Reports
               </Link>
@@ -240,31 +246,31 @@ export function NotificationSettingsForm({
             />
 
             <div className="space-y-2 pt-1">
-              <p className="text-xs font-medium text-slate-300">
+              <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 Metrics Included in Future Daily Digest
               </p>
               <div className="grid gap-2 sm:grid-cols-3">
-                <label className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0B1222] px-3 py-2 text-xs text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs text-slate-700 cursor-pointer dark:border-slate-800 dark:bg-[#0B1222] dark:text-slate-300">
                   <input
                     type="checkbox"
                     name="whatsappIncludeRevenue"
                     defaultChecked={preferences?.whatsapp_include_revenue ?? true}
                     disabled={!canEdit}
-                    className="rounded border-slate-600 bg-slate-900 text-blue-500"
+                    className="rounded border-slate-300 bg-white text-blue-600 dark:border-slate-600 dark:bg-slate-900 dark:text-blue-500"
                   />
                   Revenue
                 </label>
-                <label className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0B1222] px-3 py-2 text-xs text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs text-slate-700 cursor-pointer dark:border-slate-800 dark:bg-[#0B1222] dark:text-slate-300">
                   <input
                     type="checkbox"
                     name="whatsappIncludeBookings"
                     defaultChecked={preferences?.whatsapp_include_bookings ?? true}
                     disabled={!canEdit}
-                    className="rounded border-slate-600 bg-slate-900 text-blue-500"
+                    className="rounded border-slate-300 bg-white text-blue-600 dark:border-slate-600 dark:bg-slate-900 dark:text-blue-500"
                   />
                   Bookings
                 </label>
-                <label className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0B1222] px-3 py-2 text-xs text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs text-slate-700 cursor-pointer dark:border-slate-800 dark:bg-[#0B1222] dark:text-slate-300">
                   <input
                     type="checkbox"
                     name="whatsappIncludePendingPayments"
@@ -272,24 +278,24 @@ export function NotificationSettingsForm({
                       preferences?.whatsapp_include_pending_payments ?? true
                     }
                     disabled={!canEdit}
-                    className="rounded border-slate-600 bg-slate-900 text-blue-500"
+                    className="rounded border-slate-300 bg-white text-blue-600 dark:border-slate-600 dark:bg-slate-900 dark:text-blue-500"
                   />
                   Pending Tabs
                 </label>
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-[#090F1D] p-3.5 text-xs space-y-1.5">
-              <div className="flex items-center justify-between text-slate-400">
-                <span className="inline-flex items-center gap-1.5 font-medium text-slate-300">
-                  <Bell className="h-3.5 w-3.5 text-blue-400" />
+            <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-[#090F1D]">
+              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                <span className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-300">
+                  <Bell className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                   Planned Digest Preview
                 </span>
                 <span className="font-mono text-[11px]">
                   {whatsappEnabled ? `Scheduled ${reportTime}` : "Disabled"}
                 </span>
               </div>
-              <p className="font-mono text-[11px] leading-relaxed text-slate-400">
+              <p className="font-mono text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
                 [Nexora Daily Summary · {business.name}] Revenue, booking count,
                 and unsettled balances formatted automatically at {reportTime}.
               </p>
@@ -297,9 +303,9 @@ export function NotificationSettingsForm({
           </CardContent>
 
           <CardFooter>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               Status:{" "}
-              <span className="font-mono text-slate-300">
+              <span className="font-mono text-slate-700 dark:text-slate-300">
                 {preferences?.whatsapp_integration_status ?? "coming_soon"}
               </span>
             </span>

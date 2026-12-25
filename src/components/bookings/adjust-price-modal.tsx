@@ -44,22 +44,22 @@ function AdjustPriceInner({
         </Alert>
       )}
 
-      <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-800 bg-[#0A1120] p-3.5 text-xs tabular-nums">
+      <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-[#0A1120] p-3.5 text-xs tabular-nums">
         <div>
-          <p className="text-slate-400">Base Service</p>
-          <p className="mt-0.5 font-semibold text-white">
+          <p className="text-slate-500 dark:text-slate-400">Base Service</p>
+          <p className="mt-0.5 font-semibold text-slate-900 dark:text-white">
             {formatCurrency(booking.service_price, currency)}
           </p>
         </div>
         <div>
-          <p className="text-slate-400">Current Total</p>
-          <p className="mt-0.5 font-semibold text-blue-300">
+          <p className="text-slate-500 dark:text-slate-400">Current Total</p>
+          <p className="mt-0.5 font-semibold text-blue-700 dark:text-blue-300">
             {formatCurrency(booking.total_amount, currency)}
           </p>
         </div>
         <div>
-          <p className="text-slate-400">Already Paid</p>
-          <p className="mt-0.5 font-semibold text-emerald-400">
+          <p className="text-slate-500 dark:text-slate-400">Already Paid</p>
+          <p className="mt-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
             {formatCurrency(booking.amount_paid, currency)}
           </p>
         </div>

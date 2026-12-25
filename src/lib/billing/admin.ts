@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { PlatformAdminAccessStatus } from "@/types/nexora";
 
@@ -39,10 +40,10 @@ export function isEmailAuthorizedPlatformAdmin(
  * Verifies BOTH env allowlist membership (`NEXORA_PLATFORM_ADMIN_EMAILS`)
  * AND presence of the user's row in `public.platform_admins` (via RLS-scoped query).
  */
-export async function checkPlatformAdminAccess(
+export const checkPlatformAdminAccess = cache(async (
   userId: string,
   email: string | null | undefined
-): Promise<PlatformAdminAccessStatus> {
+): Promise<PlatformAdminAccessStatus> => {
   const normalizedEmail = (email ?? "").trim().toLowerCase();
   const emailAuthorized = isEmailAuthorizedPlatformAdmin(normalizedEmail);
 
@@ -72,4 +73,4 @@ export async function checkPlatformAdminAccess(
     migrationPending: false,
     normalizedEmail,
   };
-}
+});

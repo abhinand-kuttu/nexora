@@ -95,6 +95,17 @@ export type UsageEventSource =
   | "meta_pricing_analytics"
   | "admin_reconciliation";
 export type ProviderInvoiceStatus = "draft" | "reconciled" | "paid";
+export type SupportTopic =
+  | "general"
+  | "onboarding"
+  | "billing"
+  | "whatsapp"
+  | "technical";
+export type SupportRequestStatus =
+  | "open"
+  | "in_progress"
+  | "resolved"
+  | "closed";
 
 export interface Database {
   public: {
@@ -1679,6 +1690,85 @@ export interface Database {
           },
         ];
       };
+      support_requests: {
+        Row: {
+          id: string;
+          business_id: string | null;
+          submitted_by: string | null;
+          name: string;
+          email: string;
+          phone: string;
+          business_name: string;
+          topic: SupportTopic;
+          subject: string;
+          message: string;
+          status: SupportRequestStatus;
+          admin_notes: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id?: string | null;
+          submitted_by?: string | null;
+          name: string;
+          email: string;
+          phone?: string;
+          business_name?: string;
+          topic?: SupportTopic;
+          subject: string;
+          message: string;
+          status?: SupportRequestStatus;
+          admin_notes?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string | null;
+          submitted_by?: string | null;
+          name?: string;
+          email?: string;
+          phone?: string;
+          business_name?: string;
+          topic?: SupportTopic;
+          subject?: string;
+          message?: string;
+          status?: SupportRequestStatus;
+          admin_notes?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_requests_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "support_requests_submitted_by_fkey";
+            columns: ["submitted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "support_requests_resolved_by_fkey";
+            columns: ["resolved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -1711,6 +1801,39 @@ export interface Database {
       is_platform_admin: {
         Args: Record<string, never>;
         Returns: boolean;
+      };
+      get_platform_admin_business_directory: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          name: string;
+          owner_name: string;
+          email: string;
+          phone: string;
+          category_name: string;
+          timezone: string;
+          currency: string;
+          created_at: string;
+          customer_count: number;
+          booking_count: number;
+        }[];
+      };
+      get_platform_admin_customers: {
+        Args: {
+          p_business_id?: string | null;
+        };
+        Returns: {
+          id: string;
+          business_id: string;
+          business_name: string;
+          full_name: string;
+          phone: string;
+          email: string | null;
+          vehicle_number: string;
+          marketing_opt_in: boolean;
+          is_active: boolean;
+          created_at: string;
+        }[];
       };
     };
   };
@@ -1753,3 +1876,5 @@ export type WhatsAppProviderUsageEventRow =
   Database["public"]["Tables"]["whatsapp_provider_usage_events"]["Row"];
 export type WhatsAppProviderInvoiceRow =
   Database["public"]["Tables"]["whatsapp_provider_invoices"]["Row"];
+export type SupportRequestRow =
+  Database["public"]["Tables"]["support_requests"]["Row"];

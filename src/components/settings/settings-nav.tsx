@@ -26,7 +26,7 @@ export function SettingsNav() {
   return (
     <nav
       aria-label="Settings sections"
-      className="flex flex-col sm:flex-row gap-2 border-b border-slate-800/80 pb-4"
+      className="flex flex-col sm:flex-row gap-2 border-b border-slate-200 dark:border-slate-800/80 pb-4"
     >
       {SETTINGS_TABS.map((tab) => {
         const isActive =
@@ -38,10 +38,11 @@ export function SettingsNav() {
           <Link
             key={tab.id}
             href={tab.href}
+            aria-current={isActive ? "page" : undefined}
             className={`flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all duration-150 ${
               isActive
-                ? "border-blue-500/40 bg-blue-500/15 text-white shadow-sm"
-                : "border-slate-800/80 bg-[#0C1324] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                ? "border-blue-300 bg-blue-50 text-blue-700 shadow-xs dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-white dark:shadow-sm"
+                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800/80 dark:bg-[#0C1324] dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200"
             }`}
           >
             <TabIcon id={tab.id} />

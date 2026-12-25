@@ -538,13 +538,16 @@ export function WhatsAppConnectionCard({
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/15 text-emerald-400">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400">
             <MessageSquare className="h-5 w-5" />
           </span>
           <div>
             <CardTitle>WhatsApp Business Connection</CardTitle>
             <CardDescription>
-              Connect <strong className="text-slate-200">{businessName}</strong>
+              Connect{" "}
+              <strong className="text-slate-900 dark:text-slate-200">
+                {businessName}
+              </strong>
               &apos;s own Meta Business Portfolio, WhatsApp Business Account
               (WABA), and phone number for isolated tenant reporting.
             </CardDescription>
@@ -626,15 +629,15 @@ export function WhatsAppConnectionCard({
               title="Meta OAuth app credentials not configured"
             >
               Configure{" "}
-              <code className="rounded bg-slate-900 px-1 py-0.5 font-mono text-[11px]">
+              <code className="rounded bg-blue-100 px-1 py-0.5 font-mono text-[11px] text-blue-950 dark:bg-slate-900 dark:text-blue-200">
                 NEXT_PUBLIC_META_APP_ID
               </code>
               ,{" "}
-              <code className="rounded bg-slate-900 px-1 py-0.5 font-mono text-[11px]">
+              <code className="rounded bg-blue-100 px-1 py-0.5 font-mono text-[11px] text-blue-950 dark:bg-slate-900 dark:text-blue-200">
                 META_APP_SECRET
               </code>
               , and{" "}
-              <code className="rounded bg-slate-900 px-1 py-0.5 font-mono text-[11px]">
+              <code className="rounded bg-blue-100 px-1 py-0.5 font-mono text-[11px] text-blue-950 dark:bg-slate-900 dark:text-blue-200">
                 WHATSAPP_TOKEN_ENCRYPTION_KEY
               </code>{" "}
               on the server to enable Meta WhatsApp sign-in.
@@ -643,10 +646,10 @@ export function WhatsAppConnectionCard({
 
         {/* Connected WABA & Phone Details */}
         {isConnected && (
-          <div className="rounded-xl border border-slate-800 bg-[#0A1120]/90 p-4 space-y-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-4 space-y-3 dark:border-slate-800 dark:bg-[#0A1120]/90">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 <span>Active Business WhatsApp Channel</span>
               </div>
               {activeConnection.qualityRating && (
@@ -663,11 +666,11 @@ export function WhatsAppConnectionCard({
                 <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                   Meta Business Portfolio
                 </dt>
-                <dd className="mt-0.5 text-sm font-medium text-slate-100 break-words">
+                <dd className="mt-0.5 text-sm font-medium text-slate-900 dark:text-slate-100 break-words">
                   {activeConnection.metaBusinessName ||
                     "Meta Business Portfolio"}
                 </dd>
-                <dd className="font-mono text-[11px] text-slate-400 break-all">
+                <dd className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all">
                   ID: {activeConnection.metaBusinessId ?? "—"}
                 </dd>
               </div>
@@ -676,10 +679,10 @@ export function WhatsAppConnectionCard({
                 <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                   WhatsApp Business Account
                 </dt>
-                <dd className="mt-0.5 text-sm font-medium text-slate-100 break-words">
+                <dd className="mt-0.5 text-sm font-medium text-slate-900 dark:text-slate-100 break-words">
                   {activeConnection.wabaName || "WhatsApp Business Account"}
                 </dd>
-                <dd className="font-mono text-[11px] text-slate-400 break-all">
+                <dd className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all">
                   ID: {activeConnection.wabaId ?? "—"}
                 </dd>
               </div>
@@ -688,10 +691,10 @@ export function WhatsAppConnectionCard({
                 <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                   Display Phone Number
                 </dt>
-                <dd className="mt-0.5 text-sm font-medium text-slate-100 break-words">
+                <dd className="mt-0.5 text-sm font-medium text-slate-900 dark:text-slate-100 break-words">
                   {activeConnection.displayPhoneNumber ?? "—"}
                 </dd>
-                <dd className="font-mono text-[11px] text-slate-400 break-all">
+                <dd className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all">
                   Phone ID: {activeConnection.phoneNumberId ?? "—"}
                 </dd>
               </div>
@@ -700,10 +703,10 @@ export function WhatsAppConnectionCard({
                 <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                   Verified Business Name
                 </dt>
-                <dd className="mt-0.5 text-sm font-medium text-slate-100 break-words">
+                <dd className="mt-0.5 text-sm font-medium text-slate-900 dark:text-slate-100 break-words">
                   {activeConnection.verifiedName || "—"}
                 </dd>
-                <dd className="text-[11px] text-slate-400">
+                <dd className="text-[11px] text-slate-500 dark:text-slate-400">
                   Connected:{" "}
                   {formatDateTimeInTimezone(
                     activeConnection.connectedAt,
@@ -714,16 +717,16 @@ export function WhatsAppConnectionCard({
             </dl>
 
             {!compact && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-800/80 pt-2.5 text-[11px] text-slate-400">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200/80 dark:border-slate-800/80 pt-2.5 text-[11px] text-slate-500 dark:text-slate-400">
                 <span>
                   Template:{" "}
-                  <code className="font-mono text-slate-200">
+                  <code className="font-mono text-slate-800 dark:text-slate-200">
                     {activeConnection.templateName}
                   </code>
                 </span>
                 <span>
                   Language:{" "}
-                  <code className="font-mono text-slate-200">
+                  <code className="font-mono text-slate-800 dark:text-slate-200">
                     {activeConnection.templateLanguage}
                   </code>
                 </span>
@@ -740,17 +743,19 @@ export function WhatsAppConnectionCard({
 
         {/* WABA & Phone Number Picker */}
         {showPicker && (
-          <div className="rounded-xl border border-blue-500/30 bg-[#091326]/95 p-4 space-y-4">
+          <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-4 dark:border-blue-500/30 dark:bg-[#091326]/95">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h4 className="text-sm font-semibold text-white">
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                   {activeConnection.status === "pending_selection"
                     ? "Select WhatsApp Business Account & Phone Number"
                     : "Switch Authorized Account or Phone Number"}
                 </h4>
-                <p className="mt-0.5 text-xs text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                   Choose which authorized WABA and phone number{" "}
-                  <strong className="text-slate-200">{businessName}</strong>{" "}
+                  <strong className="text-slate-900 dark:text-slate-200">
+                    {businessName}
+                  </strong>{" "}
                   should use for weekly reports.
                 </p>
               </div>
@@ -893,7 +898,7 @@ export function WhatsAppConnectionCard({
                 setDisconnectOpen(true);
               }}
               disabled={!canEdit || isDisconnecting}
-              className="border-rose-500/35 text-rose-300 hover:border-rose-400/60 hover:bg-rose-500/10 hover:text-rose-200"
+              className="border-rose-300 text-rose-700 hover:border-rose-400 hover:bg-rose-50 hover:text-rose-800 dark:border-rose-500/35 dark:text-rose-300 dark:hover:border-rose-400/60 dark:hover:bg-rose-500/10 dark:hover:text-rose-200"
             >
               <Unplug className="h-4 w-4" />
               Disconnect
@@ -905,7 +910,7 @@ export function WhatsAppConnectionCard({
             !isConnected && (
               <a
                 href="/api/whatsapp/oauth/start"
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-800 px-3 text-xs font-medium text-slate-300 hover:border-slate-700 hover:text-white transition-colors"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-transparent dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white transition-colors"
               >
                 Use OAuth Redirect
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -914,20 +919,22 @@ export function WhatsAppConnectionCard({
         </div>
 
         {connectBlockedReason && (
-          <p className="text-xs text-slate-400">{connectBlockedReason}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {connectBlockedReason}
+          </p>
         )}
       </CardContent>
 
       <CardFooter className="flex-wrap gap-3">
-        <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+        <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
           Per-business encrypted token storage · Zero cross-tenant sharing
         </span>
 
         {compact && (
           <Link
             href="/dashboard/settings/whatsapp"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-400 hover:text-blue-300 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
           >
             <span>Weekly Schedule &amp; Diagnostics</span>
             <ArrowRight className="h-3.5 w-3.5" />

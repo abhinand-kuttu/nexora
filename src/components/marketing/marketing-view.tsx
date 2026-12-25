@@ -495,7 +495,7 @@ export function MarketingView({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               Customer Marketing
             </h2>
             {isWabaConnected ? (
@@ -507,10 +507,13 @@ export function MarketingView({
               <Badge variant="warning">WhatsApp Not Connected</Badge>
             )}
           </div>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Re-engage opted-in customers with approved WhatsApp discount offers
             every 14 days from{" "}
-            <strong className="text-slate-200">{businessName}</strong>.
+            <strong className="text-slate-900 dark:text-slate-200">
+              {businessName}
+            </strong>
+            .
           </p>
         </div>
 
@@ -518,7 +521,7 @@ export function MarketingView({
           {!isWabaConnected ? (
             <Link
               href="/dashboard/settings/whatsapp"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 text-sm font-medium text-white shadow-lg shadow-blue-950/50 hover:from-blue-500 hover:to-indigo-500 border border-blue-400/20 transition-all"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 text-sm font-medium text-white shadow-md shadow-blue-600/20 dark:shadow-lg dark:shadow-blue-950/50 hover:from-blue-500 hover:to-indigo-500 border border-blue-500/20 dark:border-blue-400/20 transition-all"
             >
               <PlugZap className="h-4 w-4" />
               Connect WhatsApp
@@ -526,9 +529,9 @@ export function MarketingView({
           ) : (
             <Link
               href="/dashboard/settings/whatsapp"
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-700/80 bg-[#121A2D] px-4 text-sm font-medium text-slate-200 hover:border-slate-500 transition-colors"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white transition-colors"
             >
-              <PlugZap className="h-4 w-4 text-emerald-400" />
+              <PlugZap className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               WhatsApp Settings
             </Link>
           )}
@@ -538,11 +541,11 @@ export function MarketingView({
       {data.migrationPending && (
         <Alert variant="warning" title="Phase 4 database migration pending">
           Apply{" "}
-          <code className="break-all rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
+          <code className="break-all rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-mono text-amber-950 dark:bg-slate-900 dark:text-amber-200">
             supabase/migrations/20261224220000_phase4_customer_marketing.sql
           </code>{" "}
           and{" "}
-          <code className="break-all rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
+          <code className="break-all rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-mono text-amber-950 dark:bg-slate-900 dark:text-amber-200">
             supabase/migrations/20261224220500_phase4_marketing_cron.sql
           </code>{" "}
           in Supabase before creating or sending marketing campaigns.
@@ -561,13 +564,13 @@ export function MarketingView({
         <Alert variant="info" title="Connect WhatsApp Business Account first">
           Automated customer marketing sends directly from your business&apos;s
           own connected WABA using an approved Meta MARKETING template (
-          <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-mono">
+          <code className="rounded bg-blue-100 px-1.5 py-0.5 text-[11px] font-mono text-blue-950 dark:bg-slate-900 dark:text-blue-200">
             nexora_customer_promo
           </code>{" "}
           or your custom approved template name).{" "}
           <Link
             href="/dashboard/settings/whatsapp"
-            className="font-semibold text-blue-300 underline hover:text-blue-200"
+            className="font-semibold text-blue-700 underline hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-200"
           >
             Connect WhatsApp
           </Link>{" "}
@@ -595,8 +598,10 @@ export function MarketingView({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
         <Card>
           <CardContent className="p-4 sm:p-5">
-            <p className="text-xs text-slate-400">Eligible Opted-In</p>
-            <p className="mt-1 text-2xl font-semibold text-emerald-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Eligible Opted-In
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {data.summary.eligibleCount}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -607,8 +612,10 @@ export function MarketingView({
 
         <Card>
           <CardContent className="p-4 sm:p-5">
-            <p className="text-xs text-slate-400">Unsubscribed</p>
-            <p className="mt-1 text-2xl font-semibold text-rose-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Unsubscribed
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
               {data.summary.unsubscribedCount}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -619,8 +626,8 @@ export function MarketingView({
 
         <Card>
           <CardContent className="p-4 sm:p-5">
-            <p className="text-xs text-slate-400">Sent</p>
-            <p className="mt-1 text-2xl font-semibold text-blue-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Sent</p>
+            <p className="mt-1 text-2xl font-semibold text-blue-600 dark:text-blue-400 tabular-nums">
               {data.summary.sentCount}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -631,8 +638,10 @@ export function MarketingView({
 
         <Card>
           <CardContent className="p-4 sm:p-5">
-            <p className="text-xs text-slate-400">Delivered</p>
-            <p className="mt-1 text-2xl font-semibold text-emerald-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Delivered
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {data.summary.deliveredCount}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -643,8 +652,8 @@ export function MarketingView({
 
         <Card className="col-span-2 sm:col-span-1">
           <CardContent className="p-4 sm:p-5">
-            <p className="text-xs text-slate-400">Failed</p>
-            <p className="mt-1 text-2xl font-semibold text-amber-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Failed</p>
+            <p className="mt-1 text-2xl font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
               {data.summary.failedCount}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
@@ -666,7 +675,7 @@ export function MarketingView({
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <Megaphone className="h-4 w-4 text-blue-400" />
+                  <Megaphone className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                   {editingCampaignId
                     ? "Edit Marketing Campaign"
                     : "Create Marketing Campaign"}
@@ -776,7 +785,7 @@ export function MarketingView({
                   disabled={!canManage || data.migrationPending}
                   error={saveState?.fieldErrors?.promoMessage?.[0]}
                 />
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                   <span>
                     Included automatically with your business name &amp; opt-out
                     footer.
@@ -788,13 +797,13 @@ export function MarketingView({
               </div>
 
               {/* Target Audience Toggle */}
-              <div className="space-y-3 rounded-xl border border-slate-800/90 bg-[#0A1120] p-4">
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/90 p-4 dark:border-slate-800/90 dark:bg-[#0A1120]">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-slate-200">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-200">
                       Target Audience
                     </p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       Only eligible opted-in customers with valid E.164 numbers
                       can be targeted.
                     </p>
@@ -808,8 +817,8 @@ export function MarketingView({
                   <label
                     className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs transition-colors ${
                       targetMode === "selected"
-                        ? "border-blue-500/70 bg-blue-500/10 text-white"
-                        : "border-slate-800 bg-[#0B1222] text-slate-300 hover:border-slate-700"
+                        ? "border-blue-500 bg-blue-50 text-blue-800 shadow-xs dark:border-blue-500/70 dark:bg-blue-500/10 dark:text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-[#0B1222] dark:text-slate-300 dark:hover:border-slate-700"
                     }`}
                   >
                     <input
@@ -819,7 +828,7 @@ export function MarketingView({
                       checked={targetMode === "selected"}
                       onChange={() => setTargetMode("selected")}
                       disabled={!canManage || data.migrationPending}
-                      className="text-blue-500 focus:ring-blue-500/40"
+                      className="text-blue-600 focus:ring-blue-500/40"
                     />
                     <span className="font-medium">Selected Opted-In Customers</span>
                   </label>
@@ -827,8 +836,8 @@ export function MarketingView({
                   <label
                     className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs transition-colors ${
                       targetMode === "all_opted_in"
-                        ? "border-blue-500/70 bg-blue-500/10 text-white"
-                        : "border-slate-800 bg-[#0B1222] text-slate-300 hover:border-slate-700"
+                        ? "border-blue-500 bg-blue-50 text-blue-800 shadow-xs dark:border-blue-500/70 dark:bg-blue-500/10 dark:text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-[#0B1222] dark:text-slate-300 dark:hover:border-slate-700"
                     }`}
                   >
                     <input
@@ -838,7 +847,7 @@ export function MarketingView({
                       checked={targetMode === "all_opted_in"}
                       onChange={() => setTargetMode("all_opted_in")}
                       disabled={!canManage || data.migrationPending}
-                      className="text-blue-500 focus:ring-blue-500/40"
+                      className="text-blue-600 focus:ring-blue-500/40"
                     />
                     <span className="font-medium">
                       All Opted-In ({eligibleCustomers.length})
@@ -849,9 +858,9 @@ export function MarketingView({
                 {targetMode === "selected" && (
                   <div className="space-y-2.5 pt-1">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                      <span className="text-slate-400">
+                      <span className="text-slate-500 dark:text-slate-400">
                         Selected:{" "}
-                        <strong className="text-slate-200">
+                        <strong className="text-slate-900 dark:text-slate-200">
                           {
                             selectedCustomerIds.filter((id) =>
                               eligibleCustomerIdSet.has(id)
@@ -870,16 +879,16 @@ export function MarketingView({
                               )
                             }
                             disabled={!canManage || data.migrationPending}
-                            className="text-blue-400 hover:text-blue-300 cursor-pointer disabled:opacity-50"
+                            className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer disabled:opacity-50"
                           >
                             Select all eligible
                           </button>
-                          <span className="text-slate-600">·</span>
+                          <span className="text-slate-300 dark:text-slate-600">·</span>
                           <button
                             type="button"
                             onClick={() => setSelectedCustomerIds([])}
                             disabled={!canManage || data.migrationPending}
-                            className="text-slate-400 hover:text-slate-200 cursor-pointer disabled:opacity-50"
+                            className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer disabled:opacity-50"
                           >
                             Clear
                           </button>
@@ -888,14 +897,14 @@ export function MarketingView({
                     </div>
 
                     {eligibleCustomers.length === 0 ? (
-                      <p className="rounded-xl border border-dashed border-slate-800 bg-[#0B1222]/70 p-3 text-xs text-slate-400">
+                      <p className="rounded-xl border border-dashed border-slate-300 bg-white/80 p-3 text-xs text-slate-600 dark:border-slate-800 dark:bg-[#0B1222]/70 dark:text-slate-400">
                         No eligible opted-in customers yet. Opt in customers
                         with valid international E.164 WhatsApp numbers (e.g.{" "}
                         <code className="font-mono">+15551234567</code>) below
                         or on the Customers page.
                       </p>
                     ) : (
-                      <div className="max-h-56 divide-y divide-slate-800/70 overflow-y-auto rounded-xl border border-slate-800 bg-[#0B1222]/90">
+                      <div className="max-h-56 divide-y divide-slate-200/80 overflow-y-auto rounded-xl border border-slate-200 bg-white dark:divide-slate-800/70 dark:border-slate-800 dark:bg-[#0B1222]/90">
                         {eligibleCustomers.map((customer) => {
                           const checked = selectedCustomerIds.includes(
                             customer.id
@@ -903,7 +912,7 @@ export function MarketingView({
                           return (
                             <label
                               key={customer.id}
-                              className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-xs hover:bg-slate-800/35 transition-colors"
+                              className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/35 transition-colors"
                             >
                               <div className="flex min-w-0 items-center gap-2.5">
                                 <input
@@ -915,13 +924,13 @@ export function MarketingView({
                                     toggleSelectedCustomer(customer.id)
                                   }
                                   disabled={!canManage || data.migrationPending}
-                                  className="h-4 w-4 shrink-0 rounded border-slate-600 bg-[#0B1222] text-blue-500 focus:ring-blue-500/40"
+                                  className="h-4 w-4 shrink-0 rounded border-slate-300 bg-white text-blue-600 focus:ring-blue-500/40 dark:border-slate-600 dark:bg-[#0B1222]"
                                 />
                                 <div className="min-w-0">
-                                  <p className="truncate font-medium text-slate-100">
+                                  <p className="truncate font-medium text-slate-900 dark:text-slate-100">
                                     {customer.full_name}
                                   </p>
-                                  <p className="truncate font-mono text-[11px] text-slate-400">
+                                  <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
                                     {customer.phone}
                                   </p>
                                 </div>
@@ -936,7 +945,7 @@ export function MarketingView({
                     )}
 
                     {saveState?.fieldErrors?.selectedCustomerIds?.[0] && (
-                      <p className="text-xs text-rose-400" role="alert">
+                      <p className="text-xs text-rose-600 dark:text-rose-400" role="alert">
                         {saveState.fieldErrors.selectedCustomerIds[0]}
                       </p>
                     )}
@@ -944,8 +953,10 @@ export function MarketingView({
                 )}
 
                 {excludedCount > 0 && (
-                  <p className="text-[11px] leading-relaxed text-slate-400">
-                    <strong className="text-slate-300">{excludedCount}</strong>{" "}
+                  <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                    <strong className="text-slate-700 dark:text-slate-300">
+                      {excludedCount}
+                    </strong>{" "}
                     customer(s) are excluded because they have not opted in,
                     unsubscribed, are inactive, or lack a valid international
                     E.164 WhatsApp number.
@@ -981,8 +992,8 @@ export function MarketingView({
                         disabled={!canManage || data.migrationPending}
                         className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
                           frequencyDays === preset
-                            ? "border-blue-500/70 bg-blue-500/15 text-blue-200"
-                            : "border-slate-700/80 bg-[#0B1222] text-slate-400 hover:border-slate-600 hover:text-slate-200"
+                            ? "border-blue-500 bg-blue-50 text-blue-700 dark:border-blue-500/70 dark:bg-blue-500/15 dark:text-blue-200"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#0B1222] dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200"
                         }`}
                       >
                         {preset} days
@@ -1005,7 +1016,7 @@ export function MarketingView({
             </CardContent>
 
             <CardFooter className="flex-wrap">
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Editing copy or template on an approved campaign resets status
                 to Draft for re-approval.
               </p>
@@ -1027,7 +1038,7 @@ export function MarketingView({
           <Card className="min-w-0 overflow-hidden">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 shrink-0 text-emerald-400" />
+                <MessageSquare className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 Live WhatsApp Preview
               </CardTitle>
               <CardDescription>
@@ -1037,17 +1048,17 @@ export function MarketingView({
             </CardHeader>
 
             <CardContent className="space-y-4">
-              <div className="rounded-2xl border border-slate-800 bg-[#070D19] p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5 text-xs">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3 dark:border-slate-800 dark:bg-[#070D19]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/80 pb-2.5 text-xs">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
                       <Sparkles className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-white">
+                      <p className="truncate font-semibold text-slate-900 dark:text-white">
                         {data.connection.verifiedName || businessName}
                       </p>
-                      <p className="truncate font-mono text-[10px] text-slate-400">
+                      <p className="truncate font-mono text-[10px] text-slate-500 dark:text-slate-400">
                         {data.connection.displayPhoneNumber ||
                           "Your connected WABA number"}
                       </p>
@@ -1058,7 +1069,7 @@ export function MarketingView({
                   </Badge>
                 </div>
 
-                <div className="rounded-2xl rounded-tl-sm border border-emerald-500/20 bg-[#0F2422]/85 p-3.5 text-xs leading-relaxed text-slate-100 shadow-inner">
+                <div className="rounded-2xl rounded-tl-sm border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs leading-relaxed text-slate-900 shadow-xs dark:border-emerald-500/20 dark:bg-[#0F2422]/85 dark:text-slate-100 dark:shadow-inner">
                   <p className="whitespace-pre-wrap break-words">{previewText}</p>
                 </div>
 
@@ -1068,16 +1079,16 @@ export function MarketingView({
                 </div>
               </div>
 
-              <div className="space-y-2 rounded-xl border border-slate-800/90 bg-[#0A1120] p-4 text-xs">
-                <div className="flex items-center gap-2 font-semibold text-slate-200">
-                  <ShieldCheck className="h-4 w-4 text-blue-400 shrink-0" />
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/90 p-4 text-xs dark:border-slate-800/90 dark:bg-[#0A1120]">
+                <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-200">
+                  <ShieldCheck className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
                   WhatsApp Marketing Policy Guardrails
                 </div>
-                <ul className="space-y-1.5 text-[11px] leading-relaxed text-slate-400 list-disc pl-4">
+                <ul className="space-y-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400 list-disc pl-4">
                   <li>
                     Uses your business&apos;s own connected WABA &amp; approved
                     Meta MARKETING template (
-                    <code className="font-mono text-slate-300">
+                    <code className="font-mono text-slate-800 dark:text-slate-300">
                       {templateName || "nexora_customer_promo"}
                     </code>
                     ).
@@ -1144,12 +1155,12 @@ export function MarketingView({
                 return (
                   <div
                     key={campaign.id}
-                    className="rounded-2xl border border-slate-800/90 bg-[#0A1120] p-4 sm:p-5 space-y-4"
+                    className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5 space-y-4 dark:border-slate-800/90 dark:bg-[#0A1120]"
                   >
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                       <div className="space-y-2 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base font-semibold text-white break-words">
+                          <h3 className="text-base font-semibold text-slate-900 dark:text-white break-words">
                             {campaign.title}
                           </h3>
                           {approvalBadge(campaign.approval_status)}
@@ -1167,14 +1178,14 @@ export function MarketingView({
                           </Badge>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                           {campaign.offer_label && (
-                            <span className="rounded-md border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 font-medium text-blue-300">
+                            <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-medium text-blue-700 dark:border-blue-500/25 dark:bg-blue-500/10 dark:text-blue-300">
                               {campaign.offer_label}
                             </span>
                           )}
                           {campaign.promo_code && (
-                            <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-slate-200">
+                            <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
                               Code: {campaign.promo_code}
                             </span>
                           )}
@@ -1189,17 +1200,17 @@ export function MarketingView({
                           </span>
                         </div>
 
-                        <p className="text-xs leading-relaxed text-slate-300 break-words">
+                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300 break-words">
                           {campaign.promo_message}
                         </p>
                       </div>
 
-                      <div className="shrink-0 space-y-1 text-left lg:text-right text-[11px] text-slate-400">
+                      <div className="shrink-0 space-y-1 text-left lg:text-right text-[11px] text-slate-500 dark:text-slate-400">
                         <p className="inline-flex items-center gap-1 lg:justify-end">
-                          <CalendarClock className="h-3.5 w-3.5 text-slate-500" />
+                          <CalendarClock className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
                           <span>
                             Next Run:{" "}
-                            <strong className="text-slate-200">
+                            <strong className="text-slate-800 dark:text-slate-200">
                               {campaign.next_run_at
                                 ? formatDateTimeInTimezone(
                                     campaign.next_run_at,
@@ -1211,7 +1222,7 @@ export function MarketingView({
                         </p>
                         <p>
                           Last Run:{" "}
-                          <strong className="text-slate-200">
+                          <strong className="text-slate-800 dark:text-slate-200">
                             {campaign.last_run_at
                               ? formatDateTimeInTimezone(
                                   campaign.last_run_at,
@@ -1223,7 +1234,7 @@ export function MarketingView({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
+                    <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 dark:border-slate-800/80 pt-3">
                       <Button
                         type="button"
                         size="sm"
@@ -1244,7 +1255,7 @@ export function MarketingView({
                           disabled={!canManage || isThisPending || data.migrationPending}
                           isLoading={isThisPending}
                           loadingText="Approving..."
-                          leftIcon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />}
+                          leftIcon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />}
                         >
                           Approve Message
                         </Button>
@@ -1293,7 +1304,7 @@ export function MarketingView({
                           campaign.automation_enabled ? (
                             <Pause className="h-3.5 w-3.5" />
                           ) : (
-                            <Play className="h-3.5 w-3.5 text-blue-400" />
+                            <Play className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                           )
                         }
                       >
@@ -1339,7 +1350,7 @@ export function MarketingView({
                             ? "Pause campaign before deleting"
                             : "Delete campaign"
                         }
-                        className="text-rose-300 hover:bg-rose-500/10 hover:text-rose-200"
+                        className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-200"
                         leftIcon={<Trash2 className="h-3.5 w-3.5" />}
                       >
                         Delete
@@ -1370,7 +1381,7 @@ export function MarketingView({
               value={customerSearch}
               onChange={(e) => setCustomerSearch(e.target.value)}
               placeholder="Search customer or phone..."
-              className="w-full rounded-xl border border-slate-700/70 bg-[#0B1222]/90 py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-500/80 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/35 dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500/80"
             />
           </div>
         </CardHeader>
@@ -1394,7 +1405,7 @@ export function MarketingView({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800/80 bg-[#0A101E]/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#0A101E]/90 dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-3.5">Customer</th>
                   <th className="px-5 py-3.5">Phone</th>
@@ -1403,7 +1414,7 @@ export function MarketingView({
                   <th className="px-5 py-3.5 text-right">Consent Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                 {filteredCustomers.map((customer) => {
                   const check = isCustomerEligibleForMarketing(customer);
                   const isRowLoading =
@@ -1412,28 +1423,28 @@ export function MarketingView({
                   return (
                     <tr
                       key={customer.id}
-                      className="hover:bg-slate-800/25 transition-colors"
+                      className="hover:bg-slate-50 dark:hover:bg-slate-800/25 transition-colors"
                     >
                       <td className="px-5 py-3.5">
                         <Link
                           href={`/dashboard/customers/${customer.id}`}
-                          className="font-medium text-white hover:text-blue-400 transition-colors"
+                          className="font-medium text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors"
                         >
                           {customer.full_name}
                         </Link>
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-xs text-slate-300 whitespace-nowrap">
+                      <td className="px-5 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5">
-                          <Phone className="h-3 w-3 text-slate-500" />
+                          <Phone className="h-3 w-3 text-slate-400 dark:text-slate-500" />
                           {customer.phone}
                         </span>
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap">
                         {customerConsentBadge(customer)}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-slate-400">
+                      <td className="px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400">
                         {check.eligible ? (
-                          <span className="text-emerald-300">
+                          <span className="text-emerald-700 dark:text-emerald-300">
                             Ready ({check.e164Phone})
                           </span>
                         ) : (
@@ -1483,7 +1494,7 @@ export function MarketingView({
               value={logStatusFilter}
               onChange={(e) => setLogStatusFilter(e.target.value)}
               aria-label="Filter delivery logs by status"
-              className="rounded-xl border border-slate-700/70 bg-[#0B1222]/90 px-3 py-2 text-xs text-slate-100 focus:border-blue-500/80 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/35 dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:focus:border-blue-500/80"
             >
               <option value="all">All statuses</option>
               <option value="pending">Pending</option>
@@ -1499,7 +1510,7 @@ export function MarketingView({
                 value={logSearch}
                 onChange={(e) => setLogSearch(e.target.value)}
                 placeholder="Search customer, campaign, error..."
-                className="w-full rounded-xl border border-slate-700/70 bg-[#0B1222]/90 py-2 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-blue-500/80 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/35 dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500/80"
               />
             </div>
           </div>
@@ -1524,7 +1535,7 @@ export function MarketingView({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800/80 bg-[#0A101E]/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#0A101E]/90 dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-3.5">Customer</th>
                   <th className="px-5 py-3.5">Phone</th>
@@ -1534,38 +1545,38 @@ export function MarketingView({
                   <th className="px-5 py-3.5">Error</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                 {filteredLogs.map((log) => (
                   <tr
                     key={log.id}
-                    className="hover:bg-slate-800/25 transition-colors"
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/25 transition-colors"
                   >
-                    <td className="px-5 py-3.5 font-medium text-white whitespace-nowrap">
+                    <td className="px-5 py-3.5 font-medium text-slate-900 dark:text-white whitespace-nowrap">
                       {log.customerName ?? "Customer"}
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-slate-300 whitespace-nowrap">
+                    <td className="px-5 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                       {log.customerPhone ?? log.recipient_phone}
                     </td>
-                    <td className="px-5 py-3.5 text-xs text-slate-200">
+                    <td className="px-5 py-3.5 text-xs text-slate-700 dark:text-slate-200">
                       {log.campaignTitle ?? "Campaign"}
                     </td>
                     <td className="px-5 py-3.5 whitespace-nowrap">
                       {deliveryStatusBadge(log.status)}
                     </td>
-                    <td className="px-5 py-3.5 text-xs text-slate-400 whitespace-nowrap">
+                    <td className="px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {formatDateTimeInTimezone(
                         log.sent_at ?? log.created_at,
                         timezone
                       )}
                     </td>
-                    <td className="px-5 py-3.5 text-xs text-rose-300 max-w-xs break-words">
+                    <td className="px-5 py-3.5 text-xs text-rose-600 dark:text-rose-300 max-w-xs break-words">
                       {log.error_message || log.error_code ? (
                         <span>
                           {log.error_code ? `[${log.error_code}] ` : ""}
                           {log.error_message ?? "Delivery failed"}
                         </span>
                       ) : (
-                        <span className="text-slate-500">—</span>
+                        <span className="text-slate-400 dark:text-slate-500">—</span>
                       )}
                     </td>
                   </tr>

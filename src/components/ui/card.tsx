@@ -23,7 +23,9 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={`border-b border-slate-800/80 px-6 py-5 ${className}`}>
+    <div
+      className={`border-b border-slate-200/80 dark:border-slate-800/80 px-6 py-5 ${className}`}
+    >
       {children}
     </div>
   );
@@ -37,7 +39,9 @@ export function CardTitle({
   className?: string;
 }) {
   return (
-    <h2 className={`text-base font-semibold tracking-tight text-slate-100 ${className}`}>
+    <h2
+      className={`text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100 ${className}`}
+    >
       {children}
     </h2>
   );
@@ -50,7 +54,13 @@ export function CardDescription({
   children: ReactNode;
   className?: string;
 }) {
-  return <p className={`mt-1 text-xs leading-relaxed text-slate-400 ${className}`}>{children}</p>;
+  return (
+    <p
+      className={`mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400 ${className}`}
+    >
+      {children}
+    </p>
+  );
 }
 
 export function CardContent({
@@ -72,7 +82,7 @@ export function CardFooter({
 }) {
   return (
     <div
-      className={`flex items-center justify-between gap-3 border-t border-slate-800/80 bg-[#090F1D]/60 px-6 py-4 rounded-b-2xl ${className}`}
+      className={`flex items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/80 dark:border-slate-800/80 dark:bg-[#090F1D]/60 px-6 py-4 rounded-b-2xl ${className}`}
     >
       {children}
     </div>

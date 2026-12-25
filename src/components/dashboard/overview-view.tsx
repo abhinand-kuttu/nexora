@@ -51,7 +51,7 @@ export function OverviewView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               {activeBusiness.name}
             </h2>
             <Badge variant="brand">
@@ -60,13 +60,13 @@ export function OverviewView({
             </Badge>
             <Badge variant="success">Live Data</Badge>
           </div>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Welcome back,{" "}
-            <span className="text-slate-200 font-medium">
+            <span className="text-slate-900 dark:text-slate-200 font-medium">
               {workspace.profile.full_name || activeBusiness.owner_name}
             </span>
             . Operational metrics for{" "}
-            <span className="font-mono text-slate-300">{analytics.todayIso}</span>{" "}
+            <span className="font-mono text-slate-800 dark:text-slate-300">{analytics.todayIso}</span>{" "}
             ({activeBusiness.timezone}).
           </p>
         </div>
@@ -74,14 +74,14 @@ export function OverviewView({
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             href="/dashboard/bookings"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#121A2D] px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500 hover:bg-[#19243D] transition-colors"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-[#19243D] dark:hover:text-white transition-colors"
           >
-            <Plus className="h-3.5 w-3.5 text-blue-400" />
+            <Plus className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
             New Booking
           </Link>
           <Link
             href="/dashboard/payments"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-3.5 text-xs font-medium text-white shadow-md shadow-blue-950/50 hover:from-blue-500 hover:to-indigo-500 transition-all"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-3.5 text-xs font-medium text-white shadow-md shadow-blue-600/20 dark:shadow-blue-950/50 hover:from-blue-500 hover:to-indigo-500 transition-all"
           >
             <CreditCard className="h-3.5 w-3.5" />
             Record Payment
@@ -95,24 +95,24 @@ export function OverviewView({
       <section aria-label="Live business analytics">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           {/* 1. Total Customers */}
-          <Card className="hover:border-slate-600/80 transition-all">
+          <Card className="hover:border-slate-300 dark:hover:border-slate-600/80 transition-all">
             <CardContent className="p-5 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-medium text-slate-400">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Total Customers
                   </p>
-                  <p className="mt-1 text-2xl font-semibold text-white tabular-nums">
+                  <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white tabular-nums">
                     {analytics.totalCustomers}
                   </p>
                 </div>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/70 bg-[#141D34]">
-                  <Users className="h-4 w-4 text-blue-400" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700/70 dark:bg-[#141D34]">
+                  <Users className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 </span>
               </div>
               <Link
                 href="/dashboard/customers"
-                className="inline-flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300"
+                className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
               >
                 Manage directory
                 <ArrowUpRight className="h-3 w-3" />
@@ -121,22 +121,22 @@ export function OverviewView({
           </Card>
 
           {/* 2. Today's Bookings */}
-          <Card className="hover:border-slate-600/80 transition-all">
+          <Card className="hover:border-slate-300 dark:hover:border-slate-600/80 transition-all">
             <CardContent className="p-5 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-medium text-slate-400">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Today&apos;s Bookings
                   </p>
-                  <p className="mt-1 text-2xl font-semibold text-white tabular-nums">
+                  <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white tabular-nums">
                     {analytics.todaysBookingsCount}
                   </p>
                 </div>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/70 bg-[#141D34]">
-                  <CalendarCheck className="h-4 w-4 text-cyan-400" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700/70 dark:bg-[#141D34]">
+                  <CalendarCheck className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 {pending + confirmed} upcoming · {inProgress} active · {completed} done
                 {cancelled > 0 ? ` · ${cancelled} cancelled` : ""}
               </p>
@@ -144,68 +144,68 @@ export function OverviewView({
           </Card>
 
           {/* 3. Today's Revenue Recorded (Billed) */}
-          <Card className="hover:border-slate-600/80 transition-all">
+          <Card className="hover:border-slate-300 dark:hover:border-slate-600/80 transition-all">
             <CardContent className="p-5 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <p className="text-xs font-medium text-slate-400">
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       Today&apos;s Revenue Recorded
                     </p>
                   </div>
-                  <p className="mt-1 text-2xl font-semibold text-white tabular-nums">
+                  <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white tabular-nums">
                     {formatCurrency(analytics.todaysRevenueRecorded, currency)}
                   </p>
                 </div>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/70 bg-[#141D34]">
-                  <DollarSign className="h-4 w-4 text-indigo-400" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700/70 dark:bg-[#141D34]">
+                  <DollarSign className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Total value billed on today&apos;s bookings
               </p>
             </CardContent>
           </Card>
 
           {/* 4. Money Actually Collected Today */}
-          <Card className="hover:border-slate-600/80 transition-all">
+          <Card className="hover:border-slate-300 dark:hover:border-slate-600/80 transition-all">
             <CardContent className="p-5 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-medium text-slate-400">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Money Collected Today
                   </p>
-                  <p className="mt-1 text-2xl font-semibold text-emerald-400 tabular-nums">
+                  <p className="mt-1 text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                     {formatCurrency(analytics.todaysMoneyCollected, currency)}
                   </p>
                 </div>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/70 bg-[#141D34]">
-                  <Wallet className="h-4 w-4 text-emerald-400" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700/70 dark:bg-[#141D34]">
+                  <Wallet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Actual cash, UPI &amp; card payments received today
               </p>
             </CardContent>
           </Card>
 
           {/* 5. Outstanding Balances */}
-          <Card className="hover:border-slate-600/80 transition-all">
+          <Card className="hover:border-slate-300 dark:hover:border-slate-600/80 transition-all">
             <CardContent className="p-5 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-medium text-slate-400">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     Outstanding Balances
                   </p>
-                  <p className="mt-1 text-2xl font-semibold text-amber-400 tabular-nums">
+                  <p className="mt-1 text-2xl font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
                     {formatCurrency(analytics.outstandingBalanceTotal, currency)}
                   </p>
                 </div>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/70 bg-[#141D34]">
-                  <ClockAlert className="h-4 w-4 text-amber-400" />
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700/70 dark:bg-[#141D34]">
+                  <ClockAlert className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Across {analytics.outstandingBookingsCount} unpaid/partial booking(s)
               </p>
             </CardContent>
@@ -225,7 +225,7 @@ export function OverviewView({
             </div>
             <Link
               href="/dashboard/reports"
-              className="inline-flex items-center gap-1 text-xs font-medium text-blue-400 hover:text-blue-300 shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 shrink-0"
             >
               Full reports
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -242,7 +242,7 @@ export function OverviewView({
                   <div className="flex flex-wrap justify-center gap-2.5">
                     <Link
                       href="/dashboard/customers"
-                      className="inline-flex h-9 items-center rounded-xl border border-slate-700/80 bg-[#121A2D] px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+                      className="inline-flex h-9 items-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 transition-colors"
                     >
                       Add Customer
                     </Link>
@@ -257,24 +257,24 @@ export function OverviewView({
               />
             </CardContent>
           ) : (
-            <div className="divide-y divide-slate-800/80">
+            <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
               {analytics.recentActivity.map((entry) => (
                 <Link
                   key={entry.id}
                   href={entry.href}
-                  className="flex flex-col gap-2 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-800/25 transition-colors"
+                  className="flex flex-col gap-2 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-50/80 dark:hover:bg-slate-800/25 transition-colors"
                 >
                   <div className="space-y-0.5 min-w-0">
-                    <p className="text-sm font-medium text-slate-100 truncate">
+                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
                       {entry.title}
                     </p>
-                    <p className="text-xs text-slate-400 truncate">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                       {entry.subtitle}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-sm font-semibold text-white tabular-nums">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
                       {formatCurrency(entry.amount, currency)}
                     </span>
                     <Badge variant={entry.tone} className="capitalize">
@@ -302,43 +302,43 @@ export function OverviewView({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-[#0A1120]/90 p-3.5 space-y-2 text-xs">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-[#0A1120]/90 p-3.5 space-y-2 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">All-Time Revenue Recorded</span>
-                <span className="font-semibold text-white tabular-nums">
+                <span className="text-slate-600 dark:text-slate-400">All-Time Revenue Recorded</span>
+                <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
                   {formatCurrency(analytics.totalRevenueRecordedAllTime, currency)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-400">All-Time Money Collected</span>
-                <span className="font-semibold text-emerald-400 tabular-nums">
+                <span className="text-slate-600 dark:text-slate-400">All-Time Money Collected</span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {formatCurrency(analytics.totalMoneyCollectedAllTime, currency)}
                 </span>
               </div>
-              <div className="flex items-center justify-between border-t border-slate-800 pt-2">
-                <span className="text-slate-400">Total Unsettled Balance</span>
-                <span className="font-semibold text-amber-400 tabular-nums">
+              <div className="flex items-center justify-between border-t border-slate-200 dark:border-slate-800 pt-2">
+                <span className="text-slate-600 dark:text-slate-400">Total Unsettled Balance</span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
                   {formatCurrency(analytics.outstandingBalanceTotal, currency)}
                 </span>
               </div>
             </div>
 
             <dl className="space-y-2.5 text-xs">
-              <div className="flex items-start justify-between gap-3 border-b border-slate-800/70 pb-2">
-                <dt className="text-slate-400">Business ID</dt>
-                <dd className="font-mono text-right text-slate-200 break-all">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800/70 pb-2">
+                <dt className="text-slate-500 dark:text-slate-400">Business ID</dt>
+                <dd className="font-mono text-right text-slate-800 dark:text-slate-200 break-all">
                   {activeBusiness.id}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-3 border-b border-slate-800/70 pb-2">
-                <dt className="text-slate-400">Role</dt>
-                <dd className="capitalize font-medium text-blue-300">
+              <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800/70 pb-2">
+                <dt className="text-slate-500 dark:text-slate-400">Role</dt>
+                <dd className="capitalize font-medium text-blue-700 dark:text-blue-300">
                   {activeRole}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-slate-400">Phone</dt>
-                <dd className="font-mono text-slate-200">
+                <dt className="text-slate-500 dark:text-slate-400">Phone</dt>
+                <dd className="font-mono text-slate-800 dark:text-slate-200">
                   {activeBusiness.phone}
                 </dd>
               </div>
@@ -346,7 +346,7 @@ export function OverviewView({
 
             <Link
               href="/dashboard/settings"
-              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#121A2D] px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500 transition-colors"
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-[#19243D] dark:hover:text-white transition-colors"
             >
               <Settings className="h-3.5 w-3.5" />
               Workspace Settings

@@ -108,10 +108,11 @@ export function BusinessOnboardingForm({
           {/* Extensible Business Category Selector */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="block text-xs font-medium tracking-wide text-slate-300">
-                Business Category <span className="text-blue-400">*</span>
+              <label className="block text-xs font-medium tracking-wide text-slate-700 dark:text-slate-300">
+                Business Category{" "}
+                <span className="text-blue-600 dark:text-blue-400">*</span>
               </label>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
                 Extensible category catalog
               </span>
             </div>
@@ -129,18 +130,18 @@ export function BusinessOnboardingForm({
                     onClick={() => isActive && setSelectedCategoryId(category.id)}
                     className={`flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all duration-150 ${
                       isSelected
-                        ? "border-blue-500/80 bg-blue-500/12 ring-1 ring-blue-500/40"
+                        ? "border-blue-500 bg-blue-50/90 ring-1 ring-blue-500/35 dark:border-blue-500/80 dark:bg-blue-500/12 dark:ring-blue-500/40"
                         : isActive
-                        ? "border-slate-700/70 bg-[#0B1222]/80 hover:border-slate-500 cursor-pointer"
-                        : "border-slate-800/80 bg-[#090E1B]/60 opacity-60 cursor-not-allowed"
+                        ? "border-slate-200 bg-white hover:border-slate-400 dark:border-slate-700/70 dark:bg-[#0B1222]/80 dark:hover:border-slate-500 cursor-pointer"
+                        : "border-slate-200/80 bg-slate-50/70 dark:border-slate-800/80 dark:bg-[#090E1B]/60 opacity-60 cursor-not-allowed"
                     }`}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
                       <span
                         className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
                           isSelected
-                            ? "border-blue-400/30 bg-blue-500/20 text-blue-300"
-                            : "border-slate-700/70 bg-slate-800/80 text-slate-400"
+                            ? "border-blue-200 bg-blue-100 text-blue-600 dark:border-blue-400/30 dark:bg-blue-500/20 dark:text-blue-300"
+                            : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700/70 dark:bg-slate-800/80 dark:text-slate-400"
                         }`}
                       >
                         <CategoryIcon iconKey={category.icon_key} />
@@ -149,7 +150,7 @@ export function BusinessOnboardingForm({
                         isSelected ? (
                           <Badge variant="brand">
                             <CheckCircle2 className="h-3 w-3" />
-                            Active Demo
+                            Selected
                           </Badge>
                         ) : (
                           <Badge variant="success">Available</Badge>
@@ -163,10 +164,10 @@ export function BusinessOnboardingForm({
                     </div>
 
                     <div>
-                      <p className="text-sm font-semibold text-slate-100">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         {category.name}
                       </p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                         {category.description}
                       </p>
                     </div>
@@ -176,7 +177,7 @@ export function BusinessOnboardingForm({
             </div>
 
             {state?.fieldErrors?.categoryId?.[0] && (
-              <p className="text-xs text-rose-400" role="alert">
+              <p className="text-xs text-rose-600 dark:text-rose-400" role="alert">
                 {state.fieldErrors.categoryId[0]}
               </p>
             )}
@@ -262,9 +263,9 @@ export function BusinessOnboardingForm({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-800/80 bg-[#0A101F]/80 px-4 py-3 text-xs text-slate-400">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/90 dark:border-slate-800/80 dark:bg-[#0A101F]/80 px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
             <span className="inline-flex items-center gap-2">
-              <MapPin className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+              <MapPin className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
               Your business will receive an isolated UUID and owner membership.
             </span>
           </div>

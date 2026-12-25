@@ -37,12 +37,12 @@ export function ReportsView({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               Reports &amp; Financial Summary
             </h2>
             <Badge variant="brand">Live Ledger</Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Clear breakdown between revenue recorded on bookings and cash/digital
             payments collected.
           </p>
@@ -51,16 +51,16 @@ export function ReportsView({
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/dashboard/reports/history"
-            className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#121A2D] px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500 transition-colors"
+            className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white transition-colors"
           >
-            <History className="h-3.5 w-3.5 text-blue-400" />
+            <History className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
             WhatsApp History
           </Link>
           <Link
             href="/dashboard/settings/whatsapp"
-            className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#121A2D] px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500 transition-colors"
+            className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white transition-colors"
           >
-            <MessageSquare className="h-3.5 w-3.5 text-emerald-400" />
+            <MessageSquare className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             WhatsApp Settings
           </Link>
         </div>
@@ -71,32 +71,40 @@ export function ReportsView({
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Today&apos;s Revenue Recorded</p>
-            <p className="mt-1 text-2xl font-semibold text-white tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Today&apos;s Revenue Recorded
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white tabular-nums">
               {formatCurrency(analytics.todaysRevenueRecorded, currency)}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Today&apos;s Money Collected</p>
-            <p className="mt-1 text-2xl font-semibold text-emerald-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Today&apos;s Money Collected
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {formatCurrency(analytics.todaysMoneyCollected, currency)}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">All-Time Revenue Recorded</p>
-            <p className="mt-1 text-2xl font-semibold text-white tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              All-Time Revenue Recorded
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white tabular-nums">
               {formatCurrency(analytics.totalRevenueRecordedAllTime, currency)}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Outstanding Receivables</p>
-            <p className="mt-1 text-2xl font-semibold text-amber-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Outstanding Receivables
+            </p>
+            <p className="mt-1 text-2xl font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
               {formatCurrency(analytics.outstandingBalanceTotal, currency)}
             </p>
           </CardContent>
@@ -125,16 +133,16 @@ export function ReportsView({
               return (
                 <div key={method.key} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-200">
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
                       {method.label}
                     </span>
-                    <span className="font-mono text-slate-300 tabular-nums">
+                    <span className="font-mono text-slate-600 dark:text-slate-300 tabular-nums">
                       {formatCurrency(amount, currency)} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-slate-800/90 overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800/90 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all"
+                      className="h-full rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-500 dark:to-indigo-500 transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -148,7 +156,7 @@ export function ReportsView({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-blue-400" />
+              <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               Top Services by Revenue Recorded
             </CardTitle>
             <CardDescription>
@@ -163,21 +171,21 @@ export function ReportsView({
                 description="Create bookings for your services to generate live service performance analytics."
               />
             ) : (
-              <div className="divide-y divide-slate-800/80">
+              <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
                 {analytics.topServices.map((svc) => (
                   <div
                     key={svc.serviceName}
                     className="flex items-center justify-between py-3 text-sm"
                   >
                     <div>
-                      <p className="font-medium text-slate-100">
+                      <p className="font-medium text-slate-900 dark:text-slate-100">
                         {svc.serviceName}
                       </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {svc.bookingCount} booking(s)
                       </p>
                     </div>
-                    <p className="font-semibold text-white tabular-nums">
+                    <p className="font-semibold text-slate-900 dark:text-white tabular-nums">
                       {formatCurrency(svc.revenueRecorded, currency)}
                     </p>
                   </div>

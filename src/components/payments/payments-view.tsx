@@ -201,12 +201,12 @@ export function PaymentsView({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-semibold tracking-tight text-white">
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
               Payments
             </h2>
             <Badge variant="brand">{payments.length} receipts</Badge>
           </div>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Record full or partial payments, track balances, and audit payment
             history.
           </p>
@@ -236,32 +236,32 @@ export function PaymentsView({
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Revenue Recorded (Active Bookings)</p>
-            <p className="mt-1 text-2xl font-semibold text-white tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Revenue Recorded (Active Bookings)</p>
+            <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white tabular-nums">
               {formatCurrency(summary.billed, currency)}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Money Collected (All Time)</p>
-            <p className="mt-1 text-2xl font-semibold text-emerald-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Money Collected (All Time)</p>
+            <p className="mt-1 text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
               {formatCurrency(summary.collectedAll, currency)}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Money Collected Today</p>
-            <p className="mt-1 text-2xl font-semibold text-blue-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Money Collected Today</p>
+            <p className="mt-1 text-2xl font-semibold text-blue-600 dark:text-blue-400 tabular-nums">
               {formatCurrency(summary.collectedToday, currency)}
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs text-slate-400">Outstanding Balances</p>
-            <p className="mt-1 text-2xl font-semibold text-amber-400 tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Outstanding Balances</p>
+            <p className="mt-1 text-2xl font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
               {formatCurrency(summary.outstanding, currency)}
             </p>
           </CardContent>
@@ -284,13 +284,13 @@ export function PaymentsView({
 
         {openBalanceBookings.length === 0 ? (
           <CardContent>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               No unsettled balances right now. All non-cancelled bookings are paid
               in full.
             </p>
           </CardContent>
         ) : (
-          <div className="divide-y divide-slate-800/80">
+          <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
             {openBalanceBookings.map((b) => {
               const remaining = roundMoney(
                 Math.max(0, b.total_amount - b.amount_paid)
@@ -302,25 +302,25 @@ export function PaymentsView({
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium text-white">
+                      <span className="text-sm font-medium text-slate-900 dark:text-white">
                         {b.customer?.full_name ?? "Customer"}
                       </span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-600 dark:text-slate-400">
                         · {b.service_name}
                       </span>
                       {paymentStatusBadge(b.payment_status)}
                     </div>
-                    <p className="text-xs text-slate-400 tabular-nums">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                       {formatShortDate(b.booking_date)} · Total:{" "}
-                      <span className="text-slate-200">
+                      <span className="text-slate-900 dark:text-slate-200">
                         {formatCurrency(b.total_amount, currency)}
                       </span>{" "}
                       · Paid:{" "}
-                      <span className="text-emerald-400">
+                      <span className="text-emerald-600 dark:text-emerald-400">
                         {formatCurrency(b.amount_paid, currency)}
                       </span>{" "}
                       · Remaining:{" "}
-                      <span className="font-semibold text-amber-400">
+                      <span className="font-semibold text-amber-600 dark:text-amber-400">
                         {formatCurrency(remaining, currency)}
                       </span>
                     </p>
@@ -363,7 +363,7 @@ export function PaymentsView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search customer, service, reference #, or notes..."
-              className="w-full rounded-xl border border-slate-700/70 bg-[#0B1222]/90 py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500/80 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/35 dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500/80 dark:focus:ring-blue-500/40"
             />
           </div>
 
@@ -373,7 +373,7 @@ export function PaymentsView({
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
               aria-label="Filter payments by date"
-              className="flex-1 rounded-xl border border-slate-700/70 bg-[#0B1222]/90 px-3 py-2 text-xs text-slate-100 focus:border-blue-500/80 focus:outline-none"
+              className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:focus:border-blue-500/80"
             />
             <button
               type="button"
@@ -382,8 +382,8 @@ export function PaymentsView({
               }
               className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
                 dateFilter === todayIso
-                  ? "border-blue-500/40 bg-blue-500/15 text-white"
-                  : "border-slate-700/80 bg-[#0C1324] text-slate-300 hover:text-white"
+                  ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/40 dark:bg-blue-500/15 dark:text-white"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#0C1324] dark:text-slate-300 dark:hover:text-white"
               }`}
             >
               Today
@@ -392,7 +392,7 @@ export function PaymentsView({
               <button
                 type="button"
                 onClick={() => setDateFilter("")}
-                className="rounded-xl border border-slate-800 px-2.5 py-2 text-xs text-slate-400 hover:text-white cursor-pointer"
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-transparent dark:text-slate-400 dark:hover:text-white cursor-pointer"
               >
                 Clear
               </button>
@@ -404,10 +404,14 @@ export function PaymentsView({
               value={methodFilter}
               onChange={(e) => setMethodFilter(e.target.value)}
               aria-label="Filter by payment method"
-              className="w-full rounded-xl border border-slate-700/70 bg-[#0B1222]/90 px-3 py-2.5 text-xs text-slate-100 focus:border-blue-500/80 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:focus:border-blue-500/80"
             >
               {METHOD_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
+                <option
+                  key={opt.value}
+                  value={opt.value}
+                  className="bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100"
+                >
                   {opt.label}
                 </option>
               ))}
@@ -419,10 +423,14 @@ export function PaymentsView({
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               aria-label="Filter by payment status"
-              className="w-full rounded-xl border border-slate-700/70 bg-[#0B1222]/90 px-3 py-2.5 text-xs text-slate-100 focus:border-blue-500/80 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700/70 dark:bg-[#0B1222]/90 dark:text-slate-100 dark:focus:border-blue-500/80"
             >
               {PAYMENT_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
+                <option
+                  key={opt.value}
+                  value={opt.value}
+                  className="bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100"
+                >
                   {opt.label}
                 </option>
               ))}
@@ -449,7 +457,7 @@ export function PaymentsView({
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-800/80 bg-[#0A101E]/90 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <thead className="border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#0A101E]/90 dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-3.5">Payment Date</th>
                   <th className="px-5 py-3.5">Customer &amp; Booking</th>
@@ -460,7 +468,7 @@ export function PaymentsView({
                   {canDelete && <th className="px-5 py-3.5 text-right">Action</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                 {filteredPayments.map((p) => {
                   const bookingRemaining = p.booking
                     ? roundMoney(
@@ -474,9 +482,9 @@ export function PaymentsView({
                   return (
                     <tr
                       key={p.id}
-                      className="hover:bg-slate-800/25 transition-colors"
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/25 transition-colors"
                     >
-                      <td className="px-5 py-4 text-xs text-slate-300 whitespace-nowrap">
+                      <td className="px-5 py-4 text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
                         {formatShortDate(p.payment_date)}
                       </td>
 
@@ -484,16 +492,16 @@ export function PaymentsView({
                         {p.booking?.customer ? (
                           <Link
                             href={`/dashboard/customers/${p.booking.customer.id}`}
-                            className="font-medium text-white hover:text-blue-400 transition-colors"
+                            className="font-medium text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors"
                           >
                             {p.booking.customer.full_name}
                           </Link>
                         ) : (
-                          <span className="font-medium text-slate-200">
+                          <span className="font-medium text-slate-800 dark:text-slate-200">
                             Customer
                           </span>
                         )}
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {p.booking?.service_name ?? "Service"}
                         </p>
                       </td>
@@ -502,9 +510,9 @@ export function PaymentsView({
                         {methodBadge(p.payment_method)}
                       </td>
 
-                      <td className="px-5 py-4 text-xs text-slate-400">
+                      <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-400">
                         {p.reference_number && (
-                          <span className="font-mono text-slate-300 block">
+                          <span className="font-mono text-slate-800 dark:text-slate-300 block">
                             Ref: {p.reference_number}
                           </span>
                         )}
@@ -516,7 +524,7 @@ export function PaymentsView({
                           <div className="space-y-1">
                             {paymentStatusBadge(p.booking.payment_status)}
                             {bookingRemaining > 0 && (
-                              <p className="text-amber-400">
+                              <p className="text-amber-600 dark:text-amber-400">
                                 Rem: {formatCurrency(bookingRemaining, currency)}
                               </p>
                             )}
@@ -526,7 +534,7 @@ export function PaymentsView({
                         )}
                       </td>
 
-                      <td className="px-5 py-4 text-right font-semibold text-emerald-400 tabular-nums whitespace-nowrap">
+                      <td className="px-5 py-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums whitespace-nowrap">
                         {formatCurrency(p.amount, currency)}
                       </td>
 
@@ -539,7 +547,7 @@ export function PaymentsView({
                               setDeletingPayment(p);
                             }}
                             aria-label="Delete payment entry"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700/80 bg-[#121A2D] text-slate-400 hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-300 transition-colors cursor-pointer"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-400 dark:hover:border-rose-500/50 dark:hover:bg-rose-500/10 dark:hover:text-rose-300 transition-colors cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

@@ -1,10 +1,8 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   Building2,
   CreditCard,
   FileSpreadsheet,
@@ -56,6 +54,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { AdminNav } from "./admin-nav";
 
 type AdminSectionTab =
   | "reconciliation"
@@ -398,11 +397,13 @@ export function PlatformBillingAdminView({
 
   return (
     <div className="space-y-6 min-w-0">
+      <AdminNav />
+
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
               Platform Billing Admin Console
             </h1>
             <Badge variant="brand">
@@ -410,35 +411,18 @@ export function PlatformBillingAdminView({
               Verified Platform Admin
             </Badge>
           </div>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Cross-tenant WhatsApp recharge reconciliation, immutable wallet
             refunds &amp; adjustments, provider invoices, and global rate card
             controls.
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/dashboard/admin/subscriptions"
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 text-xs font-medium text-blue-300 transition-colors hover:border-blue-400/50 hover:bg-blue-500/20 hover:text-blue-200"
-          >
-            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-            Manage Subscriptions
-          </Link>
-          <Link
-            href="/dashboard/billing"
-            className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-700/80 bg-[#162038] px-3.5 text-xs font-medium text-slate-100 transition-colors hover:border-slate-500 hover:bg-[#1d2a48]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Back to Workspace Billing
-          </Link>
         </div>
       </div>
 
       {data.migrationPending && (
         <Alert variant="warning" title="Phase 5 Database Migration Pending">
           Apply{" "}
-          <code className="rounded bg-slate-900/80 px-1.5 py-0.5 text-[11px] text-amber-200">
+          <code className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-950 dark:bg-slate-900/80 dark:text-amber-200">
             supabase/migrations/20261225120000_phase5_whatsapp_recharge_billing.sql
           </code>{" "}
           before running billing admin mutations.
@@ -511,31 +495,35 @@ export function PlatformBillingAdminView({
 
         <CardContent className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-xl border border-slate-800 bg-[#090F1D]/80 p-4 space-y-1">
-              <span className="text-xs text-slate-400">Active Businesses</span>
-              <p className="text-2xl font-semibold text-white">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-1 dark:border-slate-800 dark:bg-[#090F1D]/80">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Active Businesses
+              </span>
+              <p className="text-2xl font-semibold text-slate-900 dark:text-white tabular-nums">
                 {data.businesses.length}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#090F1D]/80 p-4 space-y-1">
-              <span className="text-xs text-slate-400">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-1 dark:border-slate-800 dark:bg-[#090F1D]/80">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 Total Wallet Balances
               </span>
-              <p className="text-2xl font-semibold text-emerald-300">
+              <p className="text-2xl font-semibold text-emerald-600 dark:text-emerald-300 tabular-nums">
                 {formatInrFromPaise(platformTotals.totalBalancePaise)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#090F1D]/80 p-4 space-y-1">
-              <span className="text-xs text-slate-400">Total Recharged</span>
-              <p className="text-2xl font-semibold text-white">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-1 dark:border-slate-800 dark:bg-[#090F1D]/80">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Total Recharged
+              </span>
+              <p className="text-2xl font-semibold text-slate-900 dark:text-white tabular-nums">
                 {formatInrFromPaise(platformTotals.totalRechargedPaise)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#090F1D]/80 p-4 space-y-1">
-              <span className="text-xs text-slate-400">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-1 dark:border-slate-800 dark:bg-[#090F1D]/80">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 Total Provider Usage Deducted
               </span>
-              <p className="text-2xl font-semibold text-blue-300">
+              <p className="text-2xl font-semibold text-blue-600 dark:text-blue-300 tabular-nums">
                 {formatInrFromPaise(platformTotals.totalUsageDeductedPaise)}
               </p>
             </div>
@@ -548,9 +536,9 @@ export function PlatformBillingAdminView({
               description="Workspace businesses and their WhatsApp billing wallets will appear here once provisioned."
             />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-800/80">
-              <table className="w-full min-w-[780px] text-left text-xs">
-                <thead className="border-b border-slate-800/80 bg-[#090F1D]/90 text-[11px] uppercase tracking-wider text-slate-400">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800/80">
+              <table className="w-full min-w-[740px] text-left text-xs">
+                <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/90 dark:text-slate-400">
                   <tr>
                     <th className="px-4 py-3 font-medium">Business</th>
                     <th className="px-4 py-3 font-medium">Subscription</th>
@@ -566,20 +554,20 @@ export function PlatformBillingAdminView({
                     <th className="px-4 py-3 font-medium">Wallet Billing</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                   {data.businesses.map((biz) => {
                     const wallet = walletByBusinessMap.get(biz.id);
                     const sub = subscriptionByBusinessMap.get(biz.id);
                     return (
                       <tr
                         key={biz.id}
-                        className="hover:bg-slate-800/30 transition-colors"
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                       >
                         <td className="px-4 py-3">
-                          <div className="font-medium text-slate-100">
+                          <div className="font-medium text-slate-900 dark:text-slate-100">
                             {biz.name}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
                             {biz.email}
                           </div>
                         </td>
@@ -590,17 +578,17 @@ export function PlatformBillingAdminView({
                             <Badge variant="default">Not Created</Badge>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono font-semibold text-white">
+                        <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 dark:text-white">
                           {formatInrFromPaise(
                             wallet?.available_balance_paise ?? 0
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono text-slate-300">
+                        <td className="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-300">
                           {formatInrFromPaise(
                             wallet?.total_recharged_paise ?? 0
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono text-slate-300">
+                        <td className="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-300">
                           {formatInrFromPaise(
                             wallet?.total_usage_deducted_paise ?? 0
                           )}
@@ -622,7 +610,7 @@ export function PlatformBillingAdminView({
         </CardContent>
       </Card>
 
-      {/* 4 Focused Admin Tabs */}
+      {/* 5 Focused Admin Tabs */}
       <div
         role="tablist"
         aria-label="Platform billing admin operations"
@@ -635,8 +623,8 @@ export function PlatformBillingAdminView({
           onClick={() => setActiveTab("reconciliation")}
           className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
             activeTab === "reconciliation"
-              ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
-              : "border-slate-800 bg-[#0B1120] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+              ? "border-blue-300 bg-blue-50 text-blue-700 shadow-xs dark:border-blue-500/60 dark:bg-blue-500/15 dark:text-blue-200"
+              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#0B1120] dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200"
           }`}
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -649,8 +637,8 @@ export function PlatformBillingAdminView({
           onClick={() => setActiveTab("refunds")}
           className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
             activeTab === "refunds"
-              ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
-              : "border-slate-800 bg-[#0B1120] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+              ? "border-blue-300 bg-blue-50 text-blue-700 shadow-xs dark:border-blue-500/60 dark:bg-blue-500/15 dark:text-blue-200"
+              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#0B1120] dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200"
           }`}
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -663,8 +651,8 @@ export function PlatformBillingAdminView({
           onClick={() => setActiveTab("adjustments")}
           className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
             activeTab === "adjustments"
-              ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
-              : "border-slate-800 bg-[#0B1120] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+              ? "border-blue-300 bg-blue-50 text-blue-700 shadow-xs dark:border-blue-500/60 dark:bg-blue-500/15 dark:text-blue-200"
+              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#0B1120] dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200"
           }`}
         >
           <Scale className="h-3.5 w-3.5" aria-hidden="true" />
@@ -677,8 +665,8 @@ export function PlatformBillingAdminView({
           onClick={() => setActiveTab("invoices_rates")}
           className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
             activeTab === "invoices_rates"
-              ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
-              : "border-slate-800 bg-[#0B1120] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+              ? "border-blue-300 bg-blue-50 text-blue-700 shadow-xs dark:border-blue-500/60 dark:bg-blue-500/15 dark:text-blue-200"
+              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#0B1120] dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200"
           }`}
         >
           <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
@@ -691,8 +679,8 @@ export function PlatformBillingAdminView({
           onClick={() => setActiveTab("razorpay_payments")}
           className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
             activeTab === "razorpay_payments"
-              ? "border-blue-500/60 bg-blue-500/15 text-blue-200"
-              : "border-slate-800 bg-[#0B1120] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+              ? "border-blue-300 bg-blue-50 text-blue-700 shadow-xs dark:border-blue-500/60 dark:bg-blue-500/15 dark:text-blue-200"
+              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#0B1120] dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200"
           }`}
         >
           <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
@@ -707,7 +695,7 @@ export function PlatformBillingAdminView({
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <RefreshCw
-                  className="h-4 w-4 text-blue-400"
+                  className="h-4 w-4 text-blue-600 dark:text-blue-400"
                   aria-hidden="true"
                 />
                 Reconcile Recharge Order
@@ -780,7 +768,7 @@ export function PlatformBillingAdminView({
                 />
               </CardContent>
               <CardFooter>
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   Auditable admin action
                 </span>
                 <Button
@@ -816,7 +804,7 @@ export function PlatformBillingAdminView({
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[680px] text-left text-xs">
-                    <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                    <thead className="border-y border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/70 dark:text-slate-400">
                       <tr>
                         <th className="px-4 py-3 font-medium">Business</th>
                         <th className="px-4 py-3 font-medium">Order / Payment</th>
@@ -830,19 +818,19 @@ export function PlatformBillingAdminView({
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/70">
+                    <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                       {data.rechargeOrders.map((order) => {
                         const biz = businessMap.get(order.business_id);
                         return (
                           <tr
                             key={order.id}
-                            className="hover:bg-slate-800/30 transition-colors"
+                            className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                           >
                             <td className="px-4 py-3">
-                              <div className="font-medium text-slate-100">
+                              <div className="font-medium text-slate-900 dark:text-slate-100">
                                 {biz?.name ?? order.business_id.slice(0, 8)}
                               </div>
-                              <div className="text-[11px] text-slate-400">
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                 {formatDateTimeInTimezone(
                                   order.created_at,
                                   timezone
@@ -850,23 +838,23 @@ export function PlatformBillingAdminView({
                               </div>
                             </td>
                             <td className="px-4 py-3 font-mono">
-                              <div className="text-slate-200">
+                              <div className="text-slate-800 dark:text-slate-200">
                                 {order.gateway_order_id}
                               </div>
-                              <div className="text-[11px] text-slate-400">
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                 {order.gateway_payment_id ?? "No payment ID"}
                               </div>
                             </td>
-                            <td className="px-4 py-3 text-right font-mono font-semibold text-white">
+                            <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 dark:text-white">
                               {formatInrFromPaise(order.wallet_credit_paise)}
                             </td>
                             <td className="px-4 py-3">
                               {rechargeStatusBadge(order.status)}
                             </td>
-                            <td className="px-4 py-3 text-slate-400 max-w-[180px]">
+                            <td className="px-4 py-3 text-slate-500 dark:text-slate-400 max-w-[180px]">
                               {order.reconciled_at ? (
                                 <div className="space-y-0.5">
-                                  <div className="text-slate-300">
+                                  <div className="text-slate-700 dark:text-slate-300">
                                     {formatDateTimeInTimezone(
                                       order.reconciled_at,
                                       timezone
@@ -919,15 +907,17 @@ export function PlatformBillingAdminView({
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <RotateCcw
-                  className="h-4 w-4 text-rose-400"
+                  className="h-4 w-4 text-rose-600 dark:text-rose-400"
                   aria-hidden="true"
                 />
                 Issue Immutable Wallet Refund
               </CardTitle>
               <CardDescription>
                 Debits the business wallet via an immutable{" "}
-                <code className="text-slate-300">refund</code> ledger entry for
-                a settled paid recharge order.
+                <code className="rounded bg-slate-100 px-1 py-0.5 text-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
+                  refund
+                </code>{" "}
+                ledger entry for a settled paid recharge order.
               </CardDescription>
             </CardHeader>
             <form action={refundAction}>
@@ -1023,7 +1013,7 @@ export function PlatformBillingAdminView({
                 />
               </CardContent>
               <CardFooter>
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   Creates an immutable debit entry
                 </span>
                 <Button
@@ -1048,7 +1038,10 @@ export function PlatformBillingAdminView({
             <CardHeader>
               <CardTitle>Refundable Paid Orders</CardTitle>
               <CardDescription>
-                Only orders with status <code className="text-slate-300">paid</code>{" "}
+                Only orders with status{" "}
+                <code className="rounded bg-slate-100 px-1 py-0.5 text-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
+                  paid
+                </code>{" "}
                 and remaining refundable balance are eligible.
               </CardDescription>
             </CardHeader>
@@ -1064,7 +1057,7 @@ export function PlatformBillingAdminView({
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[640px] text-left text-xs">
-                    <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                    <thead className="border-y border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/70 dark:text-slate-400">
                       <tr>
                         <th className="px-4 py-3 font-medium">Business</th>
                         <th className="px-4 py-3 font-medium">Gateway Order</th>
@@ -1082,7 +1075,7 @@ export function PlatformBillingAdminView({
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/70">
+                    <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                       {refundableOrders.map((order) => {
                         const remainingPaise =
                           order.wallet_credit_paise - order.refunded_paise;
@@ -1090,21 +1083,21 @@ export function PlatformBillingAdminView({
                         return (
                           <tr
                             key={order.id}
-                            className="hover:bg-slate-800/30 transition-colors"
+                            className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                           >
-                            <td className="px-4 py-3 font-medium text-slate-100">
+                            <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
                               {biz?.name ?? order.business_id.slice(0, 8)}
                             </td>
-                            <td className="px-4 py-3 font-mono text-slate-300">
+                            <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
                               {order.gateway_order_id}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono text-slate-300">
+                            <td className="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-300">
                               {formatInrFromPaise(order.wallet_credit_paise)}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono text-rose-300">
+                            <td className="px-4 py-3 text-right font-mono text-rose-600 dark:text-rose-300">
                               {formatInrFromPaise(order.refunded_paise)}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono font-semibold text-white">
+                            <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 dark:text-white">
                               {formatInrFromPaise(remainingPaise)}
                             </td>
                             <td className="px-4 py-3 text-right">
@@ -1140,11 +1133,17 @@ export function PlatformBillingAdminView({
           <Card className="lg:col-span-5 min-w-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Scale className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <Scale
+                  className="h-4 w-4 text-amber-600 dark:text-amber-400"
+                  aria-hidden="true"
+                />
                 Append Wallet Ledger Adjustment
               </CardTitle>
               <CardDescription>
-                Appends an immutable <code className="text-slate-300">adjustment</code>{" "}
+                Appends an immutable{" "}
+                <code className="rounded bg-slate-100 px-1 py-0.5 text-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
+                  adjustment
+                </code>{" "}
                 credit or debit entry to a business&apos;s wallet ledger.
               </CardDescription>
             </CardHeader>
@@ -1228,7 +1227,7 @@ export function PlatformBillingAdminView({
                 />
               </CardContent>
               <CardFooter>
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   Append-only ledger write
                 </span>
                 <Button
@@ -1269,8 +1268,8 @@ export function PlatformBillingAdminView({
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[740px] text-left text-xs">
-                    <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                  <table className="w-full min-w-[700px] text-left text-xs">
+                    <thead className="border-y border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/70 dark:text-slate-400">
                       <tr>
                         <th className="px-4 py-3 font-medium">Business</th>
                         <th className="px-4 py-3 font-medium">Type</th>
@@ -1283,19 +1282,19 @@ export function PlatformBillingAdminView({
                         <th className="px-4 py-3 font-medium">Description</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/70">
+                    <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                       {data.ledgerEntries.map((entry) => {
                         const biz = businessMap.get(entry.business_id);
                         return (
                           <tr
                             key={entry.id}
-                            className="hover:bg-slate-800/30 transition-colors"
+                            className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                           >
                             <td className="px-4 py-3">
-                              <div className="font-medium text-slate-100">
+                              <div className="font-medium text-slate-900 dark:text-slate-100">
                                 {biz?.name ?? entry.business_id.slice(0, 8)}
                               </div>
-                              <div className="text-[11px] text-slate-400">
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                 {formatDateTimeInTimezone(
                                   entry.created_at,
                                   timezone
@@ -1308,17 +1307,17 @@ export function PlatformBillingAdminView({
                             <td
                               className={`px-4 py-3 text-right font-mono font-semibold ${
                                 entry.direction === "credit"
-                                  ? "text-emerald-300"
-                                  : "text-rose-300"
+                                  ? "text-emerald-600 dark:text-emerald-300"
+                                  : "text-rose-600 dark:text-rose-300"
                               }`}
                             >
                               {entry.direction === "credit" ? "+" : "-"}
                               {formatInrFromPaise(entry.amount_paise)}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono text-white">
+                            <td className="px-4 py-3 text-right font-mono text-slate-900 dark:text-white">
                               {formatInrFromPaise(entry.balance_after_paise)}
                             </td>
-                            <td className="px-4 py-3 text-slate-300 max-w-[240px]">
+                            <td className="px-4 py-3 text-slate-700 dark:text-slate-300 max-w-[240px]">
                               {entry.description || "—"}
                             </td>
                           </tr>
@@ -1344,7 +1343,7 @@ export function PlatformBillingAdminView({
                   <div>
                     <CardTitle className="flex items-center gap-2">
                       <Receipt
-                        className="h-4 w-4 text-blue-400"
+                        className="h-4 w-4 text-blue-600 dark:text-blue-400"
                         aria-hidden="true"
                       />
                       {editingInvoiceId
@@ -1521,7 +1520,7 @@ export function PlatformBillingAdminView({
                 </CardContent>
 
                 <CardFooter>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     {editingInvoiceId
                       ? "Updating existing invoice"
                       : "Creates new invoice record"}
@@ -1557,8 +1556,8 @@ export function PlatformBillingAdminView({
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[740px] text-left text-xs">
-                      <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                    <table className="w-full min-w-[700px] text-left text-xs">
+                      <thead className="border-y border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/70 dark:text-slate-400">
                         <tr>
                           <th className="px-4 py-3 font-medium">Invoice #</th>
                           <th className="px-4 py-3 font-medium">Period</th>
@@ -1580,34 +1579,34 @@ export function PlatformBillingAdminView({
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/70">
+                      <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                         {data.providerInvoices.map((inv) => (
                           <tr
                             key={inv.id}
-                            className="hover:bg-slate-800/30 transition-colors"
+                            className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                           >
                             <td className="px-4 py-3">
-                              <div className="font-mono font-medium text-slate-100">
+                              <div className="font-mono font-medium text-slate-900 dark:text-slate-100">
                                 {inv.invoice_number}
                               </div>
-                              <div className="text-[11px] text-slate-400">
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                 {inv.provider_name}
                               </div>
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-slate-300">
+                            <td className="px-4 py-3 whitespace-nowrap text-slate-700 dark:text-slate-300">
                               {formatShortDate(inv.billing_period_start)} –{" "}
                               {formatShortDate(inv.billing_period_end)}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono text-slate-300">
+                            <td className="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-300">
                               {formatInrFromPaise(inv.provider_total_paise)}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono text-slate-300">
+                            <td className="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-300">
                               {formatInrFromPaise(inv.nexora_margin_total_paise)}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono text-slate-300">
+                            <td className="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-300">
                               {formatInrFromPaise(inv.tax_total_paise)}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono font-semibold text-white">
+                            <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 dark:text-white">
                               {formatInrFromPaise(inv.nexora_billed_total_paise)}
                             </td>
                             <td className="px-4 py-3">
@@ -1639,7 +1638,7 @@ export function PlatformBillingAdminView({
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <SlidersHorizontal
-                    className="h-4 w-4 text-blue-400"
+                    className="h-4 w-4 text-blue-600 dark:text-blue-400"
                     aria-hidden="true"
                   />
                   Update Per-Category Rate Card
@@ -1739,51 +1738,51 @@ export function PlatformBillingAdminView({
                     value={isDraftRateCard ? "true" : "false"}
                   />
 
-                  <label className="flex items-start gap-3 rounded-xl border border-slate-800 bg-[#090F1D]/70 p-3 cursor-pointer">
+                  <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 cursor-pointer dark:border-slate-800 dark:bg-[#090F1D]/70">
                     <input
                       type="checkbox"
                       checked={isDraftRateCard}
                       onChange={(e) => setIsDraftRateCard(e.target.checked)}
                       disabled={data.migrationPending}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-[#0B1222] text-blue-600 focus:ring-blue-500/50"
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 bg-white text-blue-600 focus:ring-blue-500/50 dark:border-slate-600 dark:bg-[#0B1222]"
                     />
                     <div className="space-y-0.5">
-                      <span className="block text-xs font-medium text-slate-100">
+                      <span className="block text-xs font-medium text-slate-900 dark:text-slate-100">
                         Mark as Draft Reference Rate Card
                       </span>
-                      <span className="block text-[11px] text-slate-400">
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                         Uncheck only after finalizing official Meta / Solution
                         Partner pricing.
                       </span>
                     </div>
                   </label>
 
-                  <div className="rounded-xl border border-slate-800 bg-[#090F1D]/80 p-3.5 text-xs space-y-1.5">
-                    <div className="font-medium text-slate-200">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-[#090F1D]/80">
+                    <div className="font-medium text-slate-900 dark:text-slate-200">
                       Live Charge Preview ({formatCategoryLabel(rateCategory)})
                     </div>
-                    <div className="flex flex-wrap justify-between gap-2 text-slate-400">
+                    <div className="flex flex-wrap justify-between gap-2 text-slate-500 dark:text-slate-400">
                       <span>
                         Meta:{" "}
-                        <strong className="text-slate-200">
+                        <strong className="text-slate-800 dark:text-slate-200">
                           {formatInrFromPaise(ratePreview.providerCostPaise)}
                         </strong>
                       </span>
                       <span>
                         Margin:{" "}
-                        <strong className="text-slate-200">
+                        <strong className="text-slate-800 dark:text-slate-200">
                           {formatInrFromPaise(ratePreview.serviceMarginPaise)}
                         </strong>
                       </span>
                       <span>
                         GST:{" "}
-                        <strong className="text-slate-200">
+                        <strong className="text-slate-800 dark:text-slate-200">
                           {formatInrFromPaise(ratePreview.taxPaise)}
                         </strong>
                       </span>
                       <span>
                         Final:{" "}
-                        <strong className="text-white">
+                        <strong className="text-slate-950 dark:text-white">
                           {formatInrFromPaise(ratePreview.finalChargePaise)}
                         </strong>
                       </span>
@@ -1792,7 +1791,7 @@ export function PlatformBillingAdminView({
                 </CardContent>
 
                 <CardFooter>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     Applies to future calculations
                   </span>
                   <Button
@@ -1827,7 +1826,7 @@ export function PlatformBillingAdminView({
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[640px] text-left text-xs">
-                      <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                      <thead className="border-y border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/70 dark:text-slate-400">
                         <tr>
                           <th className="px-4 py-3 font-medium">Category</th>
                           <th className="px-4 py-3 font-medium text-right">
@@ -1848,7 +1847,7 @@ export function PlatformBillingAdminView({
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/70">
+                      <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                         {data.pricingConfigs.map((cfg) => {
                           const b = calculateUsagePriceBreakdown({
                             providerCostPaise: cfg.provider_cost_paise,
@@ -1858,21 +1857,21 @@ export function PlatformBillingAdminView({
                           return (
                             <tr
                               key={cfg.id}
-                              className="hover:bg-slate-800/30 transition-colors"
+                              className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                             >
-                              <td className="px-4 py-3 font-medium text-slate-100">
+                              <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
                                 {formatCategoryLabel(cfg.pricing_category)}
                               </td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-300">
+                              <td className="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-300">
                                 {formatInrFromPaise(b.providerCostPaise)}
                               </td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-300">
+                              <td className="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-300">
                                 {(cfg.service_margin_bps / 100).toFixed(2)}%
                               </td>
-                              <td className="px-4 py-3 text-right font-mono text-slate-300">
+                              <td className="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-300">
                                 {(cfg.gst_bps / 100).toFixed(2)}%
                               </td>
-                              <td className="px-4 py-3 text-right font-mono font-semibold text-white">
+                              <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 dark:text-white">
                                 {formatInrFromPaise(b.finalChargePaise)}
                               </td>
                               <td className="px-4 py-3">
@@ -1913,7 +1912,7 @@ export function PlatformBillingAdminView({
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <CreditCard
-                    className="h-4 w-4 text-blue-400"
+                    className="h-4 w-4 text-blue-600 dark:text-blue-400"
                     aria-hidden="true"
                   />
                   Razorpay Payments ({data.razorpayPayments.length})
@@ -1946,66 +1945,75 @@ export function PlatformBillingAdminView({
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[960px] text-left text-xs">
-                  <thead className="border-b border-slate-800/80 bg-[#090F1D]/70 text-[11px] uppercase tracking-wider text-slate-400">
+                <table className="w-full min-w-[820px] text-left text-xs">
+                  <thead className="border-y border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/70 dark:text-slate-400">
                     <tr>
-                      <th className="px-4 py-3 font-medium">Business</th>
-                      <th className="px-4 py-3 font-medium">Purpose</th>
-                      <th className="px-4 py-3 font-medium">
+                      <th className="px-3 py-3 font-medium">Business</th>
+                      <th className="px-3 py-3 font-medium">Purpose</th>
+                      <th className="px-3 py-3 font-medium">
                         Order / Subscription ID
                       </th>
-                      <th className="px-4 py-3 font-medium">Payment ID</th>
-                      <th className="px-4 py-3 font-medium text-right">
+                      <th className="px-3 py-3 font-medium">Payment ID</th>
+                      <th className="px-3 py-3 font-medium text-right">
                         Amount
                       </th>
-                      <th className="px-4 py-3 font-medium">Verification</th>
-                      <th className="px-4 py-3 font-medium">Status</th>
-                      <th className="px-4 py-3 font-medium">Created</th>
+                      <th className="px-3 py-3 font-medium">Verification</th>
+                      <th className="px-3 py-3 font-medium">Status</th>
+                      <th className="px-3 py-3 font-medium">Created</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                     {data.razorpayPayments.map((payment) => {
                       const biz = businessMap.get(payment.business_id);
+                      const orderOrSubId =
+                        payment.gateway_order_id ??
+                        payment.gateway_subscription_id ??
+                        "—";
                       return (
                         <tr
                           key={payment.id}
-                          className="hover:bg-slate-800/30 transition-colors"
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                         >
-                          <td className="px-4 py-3">
-                            <div className="font-medium text-slate-100">
+                          <td className="px-3 py-3 max-w-[170px]">
+                            <div className="truncate font-medium text-slate-900 dark:text-slate-100">
                               {biz?.name ?? payment.business_id.slice(0, 8)}
                             </div>
                             {biz?.email && (
-                              <div className="text-[11px] text-slate-400">
+                              <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                                 {biz.email}
                               </div>
                             )}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3 whitespace-nowrap">
                             {razorpayPurposeBadge(payment.purpose)}
                           </td>
-                          <td className="px-4 py-3 font-mono text-[11px] text-slate-200">
-                            {payment.gateway_order_id ??
-                              payment.gateway_subscription_id ??
-                              "—"}
+                          <td className="px-3 py-3 font-mono text-[11px] text-slate-800 dark:text-slate-200 max-w-[140px]">
+                            <span className="block truncate" title={orderOrSubId}>
+                              {orderOrSubId}
+                            </span>
                           </td>
-                          <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
-                            {payment.gateway_payment_id ?? "—"}
+                          <td className="px-3 py-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 max-w-[130px]">
+                            <span
+                              className="block truncate"
+                              title={payment.gateway_payment_id ?? undefined}
+                            >
+                              {payment.gateway_payment_id ?? "—"}
+                            </span>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono font-semibold text-white">
+                          <td className="px-3 py-3 text-right font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                             {formatInrFromPaise(payment.amount_paise)}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3 whitespace-nowrap">
                             {payment.webhook_verified ? (
                               <Badge variant="success">Webhook Verified</Badge>
                             ) : (
                               <Badge variant="warning">Awaiting Webhook</Badge>
                             )}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3 whitespace-nowrap">
                             {razorpayPaymentStatusBadge(payment.status)}
                           </td>
-                          <td className="px-4 py-3 whitespace-nowrap text-slate-400">
+                          <td className="px-3 py-3 whitespace-nowrap text-slate-500 dark:text-slate-400">
                             {formatDateTimeInTimezone(
                               payment.created_at,
                               timezone

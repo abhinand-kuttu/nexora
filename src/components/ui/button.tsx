@@ -14,15 +14,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-950/50 hover:from-blue-500 hover:to-indigo-500 border border-blue-400/20",
+    "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/20 dark:shadow-lg dark:shadow-blue-950/50 hover:from-blue-500 hover:to-indigo-500 border border-blue-500/20 dark:border-blue-400/20",
   secondary:
-    "bg-[#162038] text-slate-100 border border-slate-700/70 hover:bg-[#1d2a48] hover:border-slate-600",
+    "bg-slate-100 text-slate-900 border border-slate-200 hover:bg-slate-200/80 hover:border-slate-300 dark:bg-[#162038] dark:text-slate-100 dark:border-slate-700/70 dark:hover:bg-[#1d2a48] dark:hover:border-slate-600",
   outline:
-    "bg-transparent text-slate-200 border border-slate-700/80 hover:bg-slate-800/60 hover:border-slate-500",
+    "bg-white/80 text-slate-700 border border-slate-300 hover:bg-slate-100 hover:text-slate-900 hover:border-slate-400 dark:bg-transparent dark:text-slate-200 dark:border-slate-700/80 dark:hover:bg-slate-800/60 dark:hover:border-slate-500 dark:hover:text-white",
   ghost:
-    "bg-transparent text-slate-300 border border-transparent hover:bg-slate-800/60 hover:text-white",
+    "bg-transparent text-slate-600 border border-transparent hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/60 dark:hover:text-white",
   danger:
-    "bg-rose-600/90 text-white border border-rose-400/30 hover:bg-rose-500 shadow-lg shadow-rose-950/40",
+    "bg-rose-600 text-white border border-rose-500/30 hover:bg-rose-500 shadow-md shadow-rose-600/20 dark:bg-rose-600/90 dark:border-rose-400/30 dark:shadow-lg dark:shadow-rose-950/40",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -45,7 +45,7 @@ export function Button({
   return (
     <button
       disabled={disabled || isLoading}
-      className={`inline-flex items-center justify-center font-medium transition-all duration-200 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#060913] ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center font-medium transition-all duration-200 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#060913] ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...props}
     >
       {isLoading ? (

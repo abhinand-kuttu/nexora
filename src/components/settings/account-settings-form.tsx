@@ -72,11 +72,11 @@ export function AccountSettingsForm({
                 </Alert>
               )}
 
-              <div className="rounded-xl border border-slate-800 bg-[#0A1120]/90 p-3.5 space-y-1">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 space-y-1 dark:border-slate-800 dark:bg-[#0A1120]/90">
                 <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
                   Supabase Auth User ID
                 </p>
-                <p className="font-mono text-xs text-slate-300 break-all">
+                <p className="font-mono text-xs text-slate-700 dark:text-slate-300 break-all">
                   {profile.id}
                 </p>
               </div>
@@ -163,7 +163,7 @@ export function AccountSettingsForm({
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="rounded-md p-1 text-slate-400 hover:text-slate-200 focus:outline-none"
+                    className="rounded-md p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 focus:outline-none cursor-pointer"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? (
