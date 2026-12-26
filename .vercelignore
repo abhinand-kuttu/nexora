@@ -1,0 +1,5 @@
+.agents
+.tmp-test
+.env.local
+supabase
+tests
