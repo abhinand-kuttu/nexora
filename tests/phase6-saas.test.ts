@@ -521,4 +521,65 @@ describe("Phase 6 Security Hardening Audits", () => {
       )
     );
   });
+
+  it("restricts only backend-only SECURITY DEFINER RPCs to service_role without revoking frontend/RLS helpers", () => {
+    const sql = fs.readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        "supabase",
+        "migrations",
+        "20261226203000_revoke_anon_auth_backend_rpcs.sql"
+      ),
+      "utf8"
+    );
+
+    const backendOnlyFns = [
+      "apply_verified_razorpay_installation_payment",
+      "apply_verified_razorpay_topup",
+      "apply_verified_razorpay_refund",
+      "apply_verified_razorpay_subscription_event",
+      "invoke_daily_whatsapp_reports",
+      "invoke_whatsapp_marketing_campaigns",
+    ];
+
+    for (const fnName of backendOnlyFns) {
+      assert.match(
+        sql,
+        new RegExp(
+          `REVOKE ALL ON FUNCTION public\\.${fnName}\\([\\s\\S]*?\\) FROM PUBLIC, anon, authenticated;`,
+          "m"
+        ),
+        `${fnName} must revoke PUBLIC, anon, authenticated`
+      );
+      assert.match(
+        sql,
+        new RegExp(
+          `GRANT EXECUTE ON FUNCTION public\\.${fnName}\\([\\s\\S]*?\\) TO service_role;`,
+          "m"
+        ),
+        `${fnName} must grant EXECUTE to service_role`
+      );
+    }
+
+    const frontendAndRlsFns = [
+      "create_business_with_owner",
+      "get_platform_admin_business_directory",
+      "get_platform_admin_customers",
+      "is_business_member",
+      "has_business_role",
+      "is_platform_admin",
+    ];
+
+    const sqlWithoutComments = sql.replace(/--.*$/gm, "");
+
+    for (const fnName of frontendAndRlsFns) {
+      assert.equal(
+        new RegExp(`REVOKE\\b[^;]*?public\\.${fnName}\\b`, "i").test(
+          sqlWithoutComments
+        ),
+        false,
+        `Must NEVER revoke permissions from frontend/RLS function ${fnName}`
+      );
+    }
+  });
 });
