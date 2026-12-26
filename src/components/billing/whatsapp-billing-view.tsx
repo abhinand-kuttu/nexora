@@ -40,6 +40,7 @@ import {
   formatInrFromPaise,
   MAX_RECHARGE_PAISE,
   MIN_RECHARGE_PAISE,
+  NEXORA_PRO_PRICING_COPY,
 } from "@/lib/billing/pricing";
 import { formatDateTimeInTimezone } from "@/lib/format";
 import type {
@@ -625,9 +626,15 @@ export function WhatsAppBillingView({
     Boolean(clientAmountError) ||
     isCreatingOrder;
 
+  const hasSettledInstallationPayment = data.razorpayPayments.some(
+    (p) =>
+      p.purpose === "installation_fee" &&
+      (p.status === "paid" || p.status === "authorized")
+  );
   const isSetupFeePaidOrWaived =
     data.subscription?.setup_fee_status === "paid" ||
-    data.subscription?.setup_fee_status === "waived";
+    data.subscription?.setup_fee_status === "waived" ||
+    hasSettledInstallationPayment;
   const isSubscriptionActive =
     data.subscription?.subscription_status === "active";
 
@@ -747,38 +754,25 @@ export function WhatsAppBillingView({
         )}
       </div>
 
-      {/* Commercial Pricing Summary Strip */}
+      {/* Commercial Pricing Summary Strip — Identical to Public Pricing Page */}
       <Card className="border-slate-200/90 dark:border-slate-800/80">
         <CardContent className="p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-              <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
                 <Receipt className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
-                <span>
-                  One-time Installation:{" "}
-                  <strong className="text-slate-900 dark:text-white">
-                    {setupFeePaise === 1_000_000
-                      ? "₹10,000"
-                      : formatInrFromPaise(setupFeePaise)}
-                  </strong>
+                <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
+                  {NEXORA_PRO_PRICING_COPY.planName}
+                </h2>
+                <span className="text-sm sm:text-base font-semibold text-blue-700 dark:text-blue-300 tabular-nums">
+                  {monthlyFeePaise === 249_900
+                    ? NEXORA_PRO_PRICING_COPY.monthlyPriceLabel
+                    : `${formatInrFromPaise(monthlyFeePaise)}/month`}
                 </span>
               </div>
-              <span className="hidden text-slate-300 dark:text-slate-600 sm:inline">·</span>
-              <div>
-                Monthly Nexora Subscription:{" "}
-                <strong className="text-slate-900 dark:text-white">
-                  {monthlyFeePaise === 249_900
-                    ? "₹2,499/mo"
-                    : `${formatInrFromPaise(monthlyFeePaise)}/mo`}
-                </strong>
-              </div>
-              <span className="hidden text-slate-300 dark:text-slate-600 sm:inline">·</span>
-              <div>
-                WhatsApp API Usage:{" "}
-                <strong className="text-slate-900 dark:text-white">
-                  Separate Prepaid Recharge Wallet
-                </strong>
-              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {NEXORA_PRO_PRICING_COPY.monthlyDescription}
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -787,11 +781,38 @@ export function WhatsAppBillingView({
                   {subscriptionStatusBadge(
                     data.subscription.subscription_status
                   )}
-                  {setupFeeBadge(data.subscription.setup_fee_status)}
+                  {setupFeeBadge(
+                    hasSettledInstallationPayment &&
+                      data.subscription.setup_fee_status === "pending"
+                      ? "paid"
+                      : data.subscription.setup_fee_status
+                  )}
                 </>
               ) : (
                 <Badge variant="default">Standard Commercial Plan</Badge>
               )}
+            </div>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-amber-300/70 bg-amber-50/70 p-3.5 space-y-1 dark:border-amber-500/25 dark:bg-amber-500/[0.04]">
+              <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                {setupFeePaise === 1_000_000
+                  ? NEXORA_PRO_PRICING_COPY.installationTitle
+                  : `One-time installation and onboarding fee: ${formatInrFromPaise(setupFeePaise)}.`}
+              </p>
+              <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                {NEXORA_PRO_PRICING_COPY.installationDescription}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 space-y-1 dark:border-blue-500/25 dark:bg-blue-500/[0.04]">
+              <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                {NEXORA_PRO_PRICING_COPY.whatsappTitle}
+              </p>
+              <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                {NEXORA_PRO_PRICING_COPY.whatsappDescription}
+              </p>
             </div>
           </div>
 
@@ -802,15 +823,20 @@ export function WhatsAppBillingView({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 dark:border-slate-800/80 pt-3.5">
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              {!canManage
-                ? "Only business owners or admins can initiate installation or subscription payments."
-                : razorpayBlockedReason
-                  ? razorpayBlockedReason
-                  : !data.platformStatus.razorpayPlanConfigured
-                    ? "Monthly subscription plan ID (RAZORPAY_MONTHLY_PLAN_ID) is not configured yet."
-                    : "Pay one-time setup or authorize recurring monthly billing via Razorpay Standard Checkout."}
-            </p>
+            <div className="space-y-1 max-w-xl">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                {NEXORA_PRO_PRICING_COPY.preCheckoutDisclosure}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {!canManage
+                  ? "Only business owners or admins can initiate installation or subscription payments."
+                  : razorpayBlockedReason
+                    ? razorpayBlockedReason
+                    : !data.platformStatus.razorpayPlanConfigured
+                      ? "Monthly subscription plan ID (RAZORPAY_MONTHLY_PLAN_ID) is not configured yet."
+                      : "Pay one-time setup or authorize recurring monthly billing via Razorpay Standard Checkout."}
+              </p>
+            </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
               <Button
@@ -822,7 +848,8 @@ export function WhatsAppBillingView({
                 loadingText="Opening Checkout..."
                 onClick={handleInstallationCheckout}
               >
-                {data.subscription?.setup_fee_status === "paid"
+                {data.subscription?.setup_fee_status === "paid" ||
+                hasSettledInstallationPayment
                   ? "Installation Paid"
                   : data.subscription?.setup_fee_status === "waived"
                     ? "Installation Waived"

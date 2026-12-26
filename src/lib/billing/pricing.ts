@@ -16,6 +16,26 @@ export const DEFAULT_LOW_BALANCE_THRESHOLD_PAISE = 50_000; // ₹500.00
 export const MIN_RECHARGE_PAISE = 10_000; // ₹100.00
 export const MAX_RECHARGE_PAISE = 10_000_000; // ₹1,00,000.00
 
+/**
+ * Single source of truth for NEXORA PRO commercial prices & descriptions
+ * shared verbatim across the public Pricing page and the Billing Dashboard.
+ */
+export const NEXORA_PRO_PRICING_COPY = {
+  planName: "NEXORA PRO",
+  monthlyPriceLabel: "₹2,499/month",
+  monthlyDescription:
+    "Recurring monthly platform subscription covering all Nexora business-management features. Cancel anytime.",
+  installationTitle: "One-time installation and onboarding fee: ₹10,000.",
+  installationDescription:
+    "Charged only once per business during initial setup and onboarding—never on monthly renewals.",
+  whatsappTitle:
+    "WhatsApp API usage: Separate prepaid recharge, managed by Nexora through its approved billing arrangement.",
+  whatsappDescription:
+    "WhatsApp API usage is not included in the ₹2,499/month subscription and is deducted only from your prepaid wallet with transparent Meta cost, Nexora service margin, and GST.",
+  preCheckoutDisclosure:
+    "All three charges remain separate before checkout: ₹2,499/month NEXORA PRO subscription, ₹10,000 one-time installation and onboarding fee (charged only once per business), and separate prepaid WhatsApp API recharge.",
+} as const;
+
 export const WHATSAPP_PRICING_CATEGORIES: WhatsAppPricingCategory[] = [
   "marketing",
   "utility",

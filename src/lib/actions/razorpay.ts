@@ -111,6 +111,50 @@ export async function createInstallationOrderAction(): Promise<
   }
 
   const businessId = workspace.activeBusiness.id;
+  const supabase = await createServerSupabaseClient();
+
+  const [subRes, existingInstPaymentRes] = await Promise.all([
+    supabase
+      .from("business_subscriptions")
+      .select("setup_fee_status")
+      .eq("business_id", businessId)
+      .maybeSingle(),
+    supabase
+      .from("razorpay_payments")
+      .select("id, status")
+      .eq("business_id", businessId)
+      .eq("purpose", "installation_fee")
+      .in("status", ["paid", "authorized"])
+      .limit(1),
+  ]);
+
+  if (
+    isMissingRazorpaySchemaError(subRes.error) ||
+    isMissingRazorpaySchemaError(existingInstPaymentRes.error)
+  ) {
+    return {
+      success: false,
+      error:
+        "Razorpay checkout migration is not yet applied in Supabase. Run the Phase 5 Razorpay migration first.",
+    };
+  }
+
+  const setupStatus = subRes.data?.setup_fee_status;
+  const hasSettledInstallationPayment =
+    (existingInstPaymentRes.data?.length ?? 0) > 0;
+
+  if (
+    setupStatus === "paid" ||
+    setupStatus === "waived" ||
+    hasSettledInstallationPayment
+  ) {
+    return {
+      success: false,
+      error:
+        "One-time installation and onboarding fee (₹10,000) is charged only once per business and has already been paid or waived.",
+    };
+  }
+
   const creds = getRazorpayCredentials();
   const mode = getRazorpayMode();
   const receipt = `nx_inst_${businessId.slice(0, 8)}_${Date.now()}`;
@@ -140,7 +184,6 @@ export async function createInstallationOrderAction(): Promise<
     };
   }
 
-  const supabase = await createServerSupabaseClient();
   const { data: paymentRow, error: insertError } = await supabase
     .from("razorpay_payments")
     .insert({

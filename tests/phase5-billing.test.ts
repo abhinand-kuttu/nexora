@@ -466,4 +466,50 @@ describe("Phase 5 Database Schema, Immutability, RLS & Webhook Security Audits",
       );
     }
   });
+
+  it("keeps NEXORA PRO pricing copy identical across pricing page & billing dashboard and guards one-time installation fee", () => {
+    const pricingLib = fs.readFileSync(
+      path.join(PROJECT_ROOT, "src", "lib", "billing", "pricing.ts"),
+      "utf8"
+    );
+    const pricingPage = fs.readFileSync(
+      path.join(PROJECT_ROOT, "src", "app", "pricing", "page.tsx"),
+      "utf8"
+    );
+    const billingView = fs.readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        "src",
+        "components",
+        "billing",
+        "whatsapp-billing-view.tsx"
+      ),
+      "utf8"
+    );
+    const razorpayActions = fs.readFileSync(
+      path.join(PROJECT_ROOT, "src", "lib", "actions", "razorpay.ts"),
+      "utf8"
+    );
+
+    assert.ok(pricingLib.includes('planName: "NEXORA PRO"'));
+    assert.ok(pricingLib.includes('monthlyPriceLabel: "₹2,499/month"'));
+    assert.ok(
+      pricingLib.includes(
+        'installationTitle: "One-time installation and onboarding fee: ₹10,000."'
+      )
+    );
+    assert.ok(
+      pricingLib.includes(
+        "WhatsApp API usage: Separate prepaid recharge, managed by Nexora through its approved billing arrangement."
+      )
+    );
+
+    assert.ok(pricingPage.includes("NEXORA_PRO_PRICING_COPY"));
+    assert.ok(billingView.includes("NEXORA_PRO_PRICING_COPY"));
+    assert.ok(
+      razorpayActions.includes('setupStatus === "paid"') &&
+        razorpayActions.includes('setupStatus === "waived"') &&
+        razorpayActions.includes("hasSettledInstallationPayment")
+    );
+  });
 });

@@ -18,6 +18,7 @@ import { FaqAccordion } from "@/components/marketing/faq-accordion";
 import { PublicFooter } from "@/components/marketing/public-footer";
 import { PublicHeader } from "@/components/marketing/public-header";
 import { Badge } from "@/components/ui/badge";
+import { NEXORA_PRO_PRICING_COPY } from "@/lib/billing/pricing";
 import { getAuthenticatedProfileOrNull } from "@/lib/data/workspace";
 
 export const metadata: Metadata = {
@@ -115,23 +116,19 @@ export default function PricingPage() {
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-                    NEXORA PRO
+                    {NEXORA_PRO_PRICING_COPY.planName}
                   </h2>
                   <Badge variant="success">Recommended Plan</Badge>
                 </div>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md">
-                  Full-access multi-tenant operations platform for Car Wash
-                  &amp; Detailing and modern service businesses.
+                  {NEXORA_PRO_PRICING_COPY.monthlyDescription}
                 </p>
               </div>
 
               <div className="text-left sm:text-right">
                 <div className="flex items-baseline gap-1.5 sm:justify-end">
                   <span className="text-4xl sm:text-5xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
-                    ₹2,499
-                  </span>
-                  <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                    / month
+                    {NEXORA_PRO_PRICING_COPY.monthlyPriceLabel}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -158,6 +155,36 @@ export default function PricingPage() {
                   </li>
                 ))}
               </ul>
+            </div>
+
+            {/* Transparent Pre-Checkout Breakdown of All 3 Charges */}
+            <div className="rounded-xl border border-slate-200/90 bg-slate-50/90 p-4 space-y-2.5 dark:border-slate-800 dark:bg-[#090F1D]/80">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Pre-Checkout Charge Transparency
+              </p>
+              <div className="grid gap-2 text-xs text-slate-700 dark:text-slate-300">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>{NEXORA_PRO_PRICING_COPY.planName}</span>
+                  <strong className="text-slate-900 dark:text-white tabular-nums">
+                    {NEXORA_PRO_PRICING_COPY.monthlyPriceLabel}
+                  </strong>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>One-time installation and onboarding fee</span>
+                  <strong className="text-slate-900 dark:text-white tabular-nums">
+                    ₹10,000 (once per business)
+                  </strong>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>WhatsApp API usage</span>
+                  <strong className="text-slate-900 dark:text-white">
+                    Separate prepaid recharge
+                  </strong>
+                </div>
+              </div>
+              <p className="pt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                {NEXORA_PRO_PRICING_COPY.preCheckoutDisclosure}
+              </p>
             </div>
 
             {/* Primary CTA */}
@@ -199,14 +226,12 @@ export default function PricingPage() {
                     One-Time Setup
                   </p>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    One-time Installation &amp; Onboarding Fee: ₹10,000
+                    {NEXORA_PRO_PRICING_COPY.installationTitle}
                   </h3>
                 </div>
               </div>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                Paid once during initial business onboarding for setup,
-                configuration, and staff walkthrough. Kept strictly separate
-                from your ₹2,499/month recurring subscription.
+                {NEXORA_PRO_PRICING_COPY.installationDescription}
               </p>
             </div>
 
@@ -221,17 +246,12 @@ export default function PricingPage() {
                     Billed Separately
                   </p>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    WhatsApp API Usage &amp; Recharge: Billed Separately
+                    {NEXORA_PRO_PRICING_COPY.whatsappTitle}
                   </h3>
                 </div>
               </div>
               <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                Prepaid wallet with transparent Meta cost + Nexora margin + GST
-                breakdown. WhatsApp API messaging usage is{" "}
-                <strong className="text-slate-900 dark:text-slate-200">
-                  NOT
-                </strong>{" "}
-                included in the ₹2,499/mo subscription.
+                {NEXORA_PRO_PRICING_COPY.whatsappDescription}
               </p>
             </div>
           </div>

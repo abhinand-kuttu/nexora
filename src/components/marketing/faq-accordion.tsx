@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { NEXORA_PRO_PRICING_COPY } from "@/lib/billing/pricing";
 
 export interface FaqItem {
   id: string;
@@ -12,23 +13,23 @@ export interface FaqItem {
 const DEFAULT_FAQ_ITEMS: FaqItem[] = [
   {
     id: "nexora-pro-pricing",
-    question: "What does the ₹2,499/month NEXORA PRO subscription include?",
+    question: `What does the ${NEXORA_PRO_PRICING_COPY.monthlyPriceLabel} ${NEXORA_PRO_PRICING_COPY.planName} subscription include?`,
     answer:
-      "NEXORA PRO includes full access to your isolated business workspace: customer and vehicle history, service catalog management, daily booking workflows, full and partial payment tracking (Cash, UPI, Card), real-time revenue analytics, weekly Sunday 9 PM owner reports, 14-day opt-in marketing automation, and multi-tenant PostgreSQL Row Level Security. You can cancel anytime from your billing dashboard.",
+      `${NEXORA_PRO_PRICING_COPY.monthlyDescription} It covers customer and vehicle history, service catalog management, daily booking workflows, full and partial payment tracking (Cash, UPI, Card), real-time revenue analytics, weekly Sunday 9 PM owner reports, 14-day opt-in marketing automation, and multi-tenant PostgreSQL Row Level Security.`,
   },
   {
     id: "installation-fee",
     question:
       "Why is there a separate ₹10,000 one-time installation & onboarding fee?",
     answer:
-      "The ₹10,000 one-time installation fee covers guided tenant provisioning, service catalog configuration, staff onboarding walkthroughs, and Meta WhatsApp template readiness guidance. It is charged only once during initial onboarding and is kept strictly separate from your ₹2,499/month recurring subscription.",
+      `${NEXORA_PRO_PRICING_COPY.installationTitle} ${NEXORA_PRO_PRICING_COPY.installationDescription}`,
   },
   {
     id: "whatsapp-wallet-separation",
     question:
-      "Is WhatsApp API messaging included in the ₹2,499/month subscription?",
+      `Is WhatsApp API messaging included in the ${NEXORA_PRO_PRICING_COPY.monthlyPriceLabel} subscription?`,
     answer:
-      "No. WhatsApp API messaging usage is billed separately through a dedicated prepaid WhatsApp wallet with a transparent breakdown of Meta provider cost, Nexora service margin, and GST. Keeping usage separate ensures you only pay for the messages your business actually sends.",
+      `${NEXORA_PRO_PRICING_COPY.whatsappTitle} ${NEXORA_PRO_PRICING_COPY.whatsappDescription}`,
   },
   {
     id: "weekly-owner-reports",
