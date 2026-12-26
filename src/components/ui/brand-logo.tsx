@@ -1,3 +1,4 @@
+import { useId } from "react";
 import Link from "next/link";
 
 export function NexoraLogo({
@@ -7,6 +8,8 @@ export function NexoraLogo({
   href?: string;
   compact?: boolean;
 }) {
+  const gradientId = useId().replace(/:/g, "");
+
   return (
     <Link
       href={href}
@@ -24,7 +27,7 @@ export function NexoraLogo({
           >
             <path
               d="M4 17.5V6.5L12 14.5L20 6.5V17.5"
-              stroke="url(#nexora-grad)"
+              stroke={`url(#${gradientId})`}
               strokeWidth="2.4"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -32,7 +35,7 @@ export function NexoraLogo({
             <circle cx="12" cy="18.5" r="1.5" fill="#38BDF8" />
             <defs>
               <linearGradient
-                id="nexora-grad"
+                id={gradientId}
                 x1="4"
                 y1="6.5"
                 x2="20"

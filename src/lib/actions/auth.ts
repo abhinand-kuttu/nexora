@@ -128,9 +128,14 @@ export async function signUpAction(
   });
 
   if (error) {
+    const isRateLimit =
+      error.message.toLowerCase().includes("rate limit") ||
+      error.code === "over_email_send_rate_limit";
     return {
       success: false,
-      error: error.message,
+      error: isRateLimit
+        ? "Verification email limit reached (Supabase allows 2 emails/hour without custom SMTP). Please wait up to 1 hour before retrying."
+        : error.message,
     };
   }
 
@@ -186,9 +191,14 @@ export async function forgotPasswordAction(
   });
 
   if (error) {
+    const isRateLimit =
+      error.message.toLowerCase().includes("rate limit") ||
+      error.code === "over_email_send_rate_limit";
     return {
       success: false,
-      error: error.message,
+      error: isRateLimit
+        ? "Email reset limit reached (Supabase allows 2 emails/hour without custom SMTP). Please wait up to 1 hour before retrying, or configure Custom SMTP in Supabase Auth."
+        : error.message,
     };
   }
 
