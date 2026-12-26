@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
 import {
   validateAdminSupportUpdateInput,
   validateSupportRequestInput,
@@ -239,5 +241,284 @@ describe("Phase 6 Static App & SEO Audit", () => {
         `${filePath} must never reference SUPABASE_SERVICE_ROLE_KEY`
       );
     }
+  });
+});
+
+interface NextHeaderEntry {
+  key: string;
+  value: string;
+}
+
+interface NextHeaderRule {
+  source: string;
+  headers: NextHeaderEntry[];
+}
+
+function loadNextConfigFromSource(): {
+  headers?: () => Promise<NextHeaderRule[]>;
+} {
+  const nextConfigPath = path.join(PROJECT_ROOT, "next.config.ts");
+  const source = fs.readFileSync(nextConfigPath, "utf8");
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  });
+
+  const moduleObj: { exports: { default?: unknown } } = { exports: {} };
+  const context = vm.createContext({
+    exports: moduleObj.exports,
+    module: moduleObj,
+  });
+  vm.runInContext(transpiled.outputText, context);
+  return (moduleObj.exports.default ?? moduleObj.exports) as {
+    headers?: () => Promise<NextHeaderRule[]>;
+  };
+}
+
+describe("Phase 6 Security Hardening Audits", () => {
+  it("defines next.config.ts headers() with required browser security headers across /:path*", async () => {
+    const config = loadNextConfigFromSource();
+    assert.equal(
+      typeof config.headers,
+      "function",
+      "next.config.ts must define an async headers() function"
+    );
+
+    const rules = await config.headers!();
+    assert.ok(Array.isArray(rules) && rules.length > 0);
+
+    const catchAllRule = rules.find((rule) => rule.source === "/:path*");
+    assert.ok(
+      catchAllRule,
+      'next.config.ts headers() must apply security headers to "/:path*"'
+    );
+
+    const headerMap = new Map(
+      catchAllRule.headers.map((entry) => [entry.key, entry.value])
+    );
+
+    assert.equal(headerMap.get("X-Content-Type-Options"), "nosniff");
+    assert.equal(headerMap.get("X-Frame-Options"), "DENY");
+    assert.ok(
+      headerMap.get("Referrer-Policy")?.trim(),
+      "Referrer-Policy header must be set"
+    );
+    assert.ok(
+      headerMap.get("Permissions-Policy")?.trim(),
+      "Permissions-Policy header must be set"
+    );
+    assert.equal(
+      headerMap.get("Cross-Origin-Opener-Policy"),
+      "same-origin-allow-popups"
+    );
+  });
+
+  it("audits 20261226170000_phase6_security_hardening.sql for RLS, partial indexes, and idempotent RPC locks", () => {
+    const sql = fs.readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        "supabase",
+        "migrations",
+        "20261226170000_phase6_security_hardening.sql"
+      ),
+      "utf8"
+    );
+
+    // 1. razorpay_payments_insert_owner_created_only enforces verified_webhook_event_id IS NULL
+    const insertPolicyMatch = sql.match(
+      /CREATE POLICY "razorpay_payments_insert_owner_created_only"[\s\S]*?;/
+    );
+    assert.ok(
+      insertPolicyMatch,
+      "Missing razorpay_payments_insert_owner_created_only policy"
+    );
+    const insertPolicySql = insertPolicyMatch[0];
+    assert.match(insertPolicySql, /status\s*=\s*'created'/);
+    assert.match(insertPolicySql, /signature_verified\s*=\s*false/);
+    assert.match(insertPolicySql, /webhook_verified\s*=\s*false/);
+    assert.match(insertPolicySql, /verified_webhook_event_id\s+IS\s+NULL/);
+    assert.match(insertPolicySql, /verified_at\s+IS\s+NULL/);
+    assert.match(insertPolicySql, /gateway_payment_id\s+IS\s+NULL/);
+
+    // 2. Partial unique index for one installation per business & partial connected WhatsApp index
+    assert.match(
+      sql,
+      /CREATE UNIQUE INDEX IF NOT EXISTS uq_razorpay_payments_one_installation_per_business[\s\S]*?ON public\.razorpay_payments\s*\(business_id\)[\s\S]*?WHERE purpose = 'installation_fee' AND status IN \('authorized', 'paid'\);/
+    );
+    assert.match(
+      sql,
+      /CREATE INDEX IF NOT EXISTS idx_whatsapp_connections_connected_phone[\s\S]*?ON public\.whatsapp_connections\s*\(phone_number_id\)[\s\S]*?WHERE status = 'connected';/
+    );
+
+    // 3. public.razorpay_webhook_events RLS & platform admin SELECT policy
+    assert.ok(
+      sql.includes(
+        "ALTER TABLE public.razorpay_webhook_events ENABLE ROW LEVEL SECURITY;"
+      ),
+      "Missing ENABLE ROW LEVEL SECURITY on public.razorpay_webhook_events"
+    );
+    const webhookPolicyMatch = sql.match(
+      /CREATE POLICY "razorpay_webhook_events_select_platform_admin"[\s\S]*?;/
+    );
+    assert.ok(
+      webhookPolicyMatch,
+      "Missing razorpay_webhook_events_select_platform_admin policy"
+    );
+    assert.match(
+      webhookPolicyMatch[0],
+      /FOR SELECT TO authenticated\s+USING\s*\(\s*public\.is_platform_admin\(\)\s*\)/
+    );
+
+    // 4. apply_verified_razorpay_installation_payment locks business_subscriptions & rejects settled fees
+    const installFnMatch = sql.match(
+      /CREATE OR REPLACE FUNCTION public\.apply_verified_razorpay_installation_payment\([\s\S]*?\$\$;/
+    );
+    assert.ok(
+      installFnMatch,
+      "Missing apply_verified_razorpay_installation_payment function"
+    );
+    const installFnSql = installFnMatch[0];
+    assert.match(
+      installFnSql,
+      /SELECT \* INTO v_subscription\s+FROM public\.business_subscriptions\s+WHERE business_id = v_payment\.business_id\s+FOR UPDATE;/
+    );
+    assert.match(
+      installFnSql,
+      /v_subscription\.setup_fee_status IN \('paid', 'waived'\)/
+    );
+    assert.ok(installFnSql.includes("'installation_already_settled'"));
+
+    // 5. apply_verified_razorpay_subscription_event deduplication, strict paid events, & failed_payment_count guard
+    const subFnMatch = sql.match(
+      /CREATE OR REPLACE FUNCTION public\.apply_verified_razorpay_subscription_event\([\s\S]*?\$\$;/
+    );
+    assert.ok(
+      subFnMatch,
+      "Missing apply_verified_razorpay_subscription_event function"
+    );
+    const subFnSql = subFnMatch[0];
+    assert.match(
+      subFnSql,
+      /COALESCE\(v_subscription\.last_webhook_event_id,\s*''\)\s*=\s*v_clean_webhook_event_id/
+    );
+    assert.ok(subFnSql.includes("'duplicate_event', true"));
+    assert.match(
+      subFnSql,
+      /v_is_paid_event\s*:=\s*v_clean_event IN \('subscription\.activated',\s*'subscription\.charged'\);/
+    );
+    assert.match(subFnSql, /IF v_is_paid_event[\s\S]*?INSERT INTO public\.razorpay_payments/);
+    assert.match(
+      subFnSql,
+      /WHEN v_clean_event IN \('subscription\.pending',\s*'subscription\.halted'\)\s+AND COALESCE\(last_webhook_event_id,\s*''\)\s*<>\s*COALESCE\(v_clean_webhook_event_id,\s*''\)\s+THEN failed_payment_count \+ 1/
+    );
+  });
+
+  it("audits payment-gateway-webhook for event idempotency, payment.authorized skip, subscription payment.failed, HMAC 401, and mode guards", () => {
+    const webhookSrc = fs.readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        "supabase",
+        "functions",
+        "payment-gateway-webhook",
+        "index.ts"
+      ),
+      "utf8"
+    );
+
+    // HMAC-SHA256 verification failing closed with 401
+    assert.ok(webhookSrc.includes('hash: "SHA-256"'));
+    assert.match(
+      webhookSrc,
+      /if \(!signatureValid\)\s*\{[\s\S]*?status:\s*401/
+    );
+
+    // Mode guards: PAYMENT_GATEWAY_LIVE_ENABLED === "true" and RAZORPAY_MODE === "test"
+    assert.ok(
+      webhookSrc.includes('Deno.env.get("PAYMENT_GATEWAY_LIVE_ENABLED") === "true"')
+    );
+    assert.match(
+      webhookSrc,
+      /Deno\.env\.get\("RAZORPAY_MODE"\)[\s\S]*?\.toLowerCase\(\)\s*===\s*"test"/
+    );
+    assert.ok(webhookSrc.includes('"payment_gateway_not_live"'));
+
+    // razorpay_webhook_events idempotency tracking
+    assert.ok(webhookSrc.includes('.from("razorpay_webhook_events")'));
+    assert.ok(webhookSrc.includes('eventInsertError.code === "23505"'));
+    assert.ok(webhookSrc.includes('status: "processing"'));
+    assert.ok(webhookSrc.includes('status: "processed"'));
+
+    // payment.authorized skip without crediting or activating
+    assert.ok(webhookSrc.includes('eventName === "payment.authorized"'));
+    assert.ok(webhookSrc.includes('"authorization_only_not_captured"'));
+
+    // Subscription payment.failed handling
+    assert.ok(webhookSrc.includes('eventName === "payment.failed"'));
+    assert.match(
+      webhookSrc,
+      /subscriptionId \|\| notesPurpose === "monthly_subscription"/
+    );
+    assert.ok(webhookSrc.includes('purpose: "monthly_subscription"'));
+  });
+
+  it("audits whatsapp-marketing-webhook for msg.context?.id and tenant-scoped marketing_message_logs STOP opt-out resolution", () => {
+    const waWebhookSrc = fs.readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        "supabase",
+        "functions",
+        "whatsapp-marketing-webhook",
+        "index.ts"
+      ),
+      "utf8"
+    );
+
+    // Uses msg.context?.id for reply attribution
+    assert.ok(waWebhookSrc.includes("msg.context?.id"));
+    assert.match(
+      waWebhookSrc,
+      /from\("marketing_message_logs"\)[\s\S]*?\.eq\("provider_message_id",\s*contextMessageId\)[\s\S]*?\.eq\("phone_number_id",\s*phoneNumberId\)/
+    );
+
+    // Scoped fallback via connected business count or recent marketing_message_logs for phone_number_id
+    assert.ok(waWebhookSrc.includes("connectedBusinessIds.length === 1"));
+    assert.match(
+      waWebhookSrc,
+      /from\("marketing_message_logs"\)[\s\S]*?\.eq\("phone_number_id",\s*phoneNumberId\)/
+    );
+
+    // Never unsubscribes blindly without a resolved businessId; all customer updates are tenant-scoped
+    assert.ok(waWebhookSrc.includes("if (!businessId) continue;"));
+    assert.ok(waWebhookSrc.includes('.eq("business_id", matchedBusinessId)'));
+    assert.ok(waWebhookSrc.includes('.eq("business_id", businessId)'));
+  });
+
+  it("audits src/lib/actions/razorpay.ts for 23505 concurrent installation handling and Test Mode / live-disabled guards", () => {
+    const razorpayActionSrc = fs.readFileSync(
+      path.join(PROJECT_ROOT, "src", "lib", "actions", "razorpay.ts"),
+      "utf8"
+    );
+
+    // Concurrent installation fee conflict handling (23505)
+    assert.ok(razorpayActionSrc.includes('insertError?.code === "23505"'));
+    assert.ok(
+      razorpayActionSrc.includes(
+        "One-time installation and onboarding fee (₹10,000) is already authorized or paid for this business."
+      )
+    );
+
+    // Preserves Test Mode & blocked live payment guards + signature-only verification invariant
+    assert.ok(razorpayActionSrc.includes("isRazorpayCheckoutAllowed()"));
+    assert.ok(razorpayActionSrc.includes("getRazorpayBlockedMessage()"));
+    assert.ok(razorpayActionSrc.includes("RAZORPAY_MODE=test"));
+    assert.ok(razorpayActionSrc.includes("PAYMENT_GATEWAY_LIVE_ENABLED=true"));
+    assert.ok(
+      razorpayActionSrc.includes(
+        "NEVER mutates wallet balances, order status, or subscription status"
+      )
+    );
   });
 });

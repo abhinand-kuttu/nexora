@@ -72,6 +72,7 @@ export type RazorpayPaymentStatus =
   | "paid"
   | "failed"
   | "refunded";
+export type RazorpayWebhookEventStatus = "processing" | "processed";
 export type WhatsAppPricingCategory =
   | "marketing"
   | "utility"
@@ -1286,6 +1287,30 @@ export interface Database {
           },
         ];
       };
+      razorpay_webhook_events: {
+        Row: {
+          event_id: string;
+          event_name: string;
+          status: RazorpayWebhookEventStatus;
+          created_at: string;
+          processed_at: string | null;
+        };
+        Insert: {
+          event_id: string;
+          event_name: string;
+          status?: RazorpayWebhookEventStatus;
+          created_at?: string;
+          processed_at?: string | null;
+        };
+        Update: {
+          event_id?: string;
+          event_name?: string;
+          status?: RazorpayWebhookEventStatus;
+          created_at?: string;
+          processed_at?: string | null;
+        };
+        Relationships: [];
+      };
       whatsapp_pricing_configs: {
         Row: {
           id: string;
@@ -1864,6 +1889,8 @@ export type BusinessSubscriptionRow =
   Database["public"]["Tables"]["business_subscriptions"]["Row"];
 export type RazorpayPaymentRow =
   Database["public"]["Tables"]["razorpay_payments"]["Row"];
+export type RazorpayWebhookEventRow =
+  Database["public"]["Tables"]["razorpay_webhook_events"]["Row"];
 export type WhatsAppPricingConfigRow =
   Database["public"]["Tables"]["whatsapp_pricing_configs"]["Row"];
 export type WhatsAppBillingWalletRow =

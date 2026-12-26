@@ -156,6 +156,7 @@ interface MetaWebhookPayload {
         messages?: Array<{
           from?: string;
           type?: string;
+          context?: { id?: string; from?: string };
           text?: { body?: string };
           button?: { text?: string; payload?: string };
           interactive?: {
@@ -506,48 +507,119 @@ Deno.serve(async (req: Request) => {
           .from("whatsapp_connections")
           .select("business_id")
           .eq("phone_number_id", phoneNumberId)
-          .eq("status", "connected");
+          .eq("status", "connected")
+          .limit(2);
 
-        const businessIds = Array.from(
+        const connectedBusinessIds = Array.from(
           new Set((connections ?? []).map((c) => c.business_id).filter(Boolean))
         );
 
-        if (businessIds.length > 0) {
-          for (const msg of incomingMessages) {
-            const rawText =
-              msg.text?.body ??
-              msg.button?.text ??
-              msg.button?.payload ??
-              msg.interactive?.button_reply?.title ??
-              "";
-            if (!isOptOutMessageText(rawText)) continue;
+        for (const msg of incomingMessages) {
+          const rawText =
+            msg.text?.body ??
+            msg.button?.text ??
+            msg.button?.payload ??
+            msg.interactive?.button_reply?.title ??
+            "";
+          if (!isOptOutMessageText(rawText)) continue;
 
-            const senderDigits = normalizePhoneDigits(msg.from ?? "");
-            if (!senderDigits) continue;
+          const senderDigits = normalizePhoneDigits(msg.from ?? "");
+          if (!senderDigits) continue;
 
-            const nowIso = new Date().toISOString();
-            for (const businessId of businessIds) {
-              const { data: bizCustomers } = await supabase
-                .from("customers")
-                .select("id, phone, marketing_opt_in")
-                .eq("business_id", businessId);
+          const optOutAtIso = new Date().toISOString();
+          const contextMessageId = (msg.context?.id ?? "").trim();
 
-              const matchingIds = (bizCustomers ?? [])
-                .filter((c) => normalizePhoneDigits(c.phone ?? "") === senderDigits)
-                .map((c) => c.id);
+          // 1. Strict reply context attribution when Meta includes context.id
+          if (contextMessageId) {
+            const { data: contextMatches } = await supabase
+              .from("marketing_message_logs")
+              .select("business_id, customer_id")
+              .eq("provider_message_id", contextMessageId)
+              .eq("phone_number_id", phoneNumberId)
+              .limit(2);
 
-              if (matchingIds.length > 0) {
-                await supabase
+            if (contextMatches?.length === 1 && contextMatches[0]?.business_id) {
+              const matchedBusinessId = contextMatches[0].business_id;
+              const matchedCustomerId = contextMatches[0].customer_id;
+
+              if (matchedCustomerId) {
+                const { data: updatedRows } = await supabase
                   .from("customers")
                   .update({
                     marketing_opt_in: false,
-                    marketing_unsubscribed_at: nowIso,
+                    marketing_unsubscribed_at: optOutAtIso,
                   })
-                  .eq("business_id", businessId)
-                  .in("id", matchingIds);
-                stats.optOutsProcessed += matchingIds.length;
+                  .eq("business_id", matchedBusinessId)
+                  .eq("id", matchedCustomerId)
+                  .select("id");
+                stats.optOutsProcessed += updatedRows?.length ?? 0;
+              } else {
+                const { data: bizCustomers } = await supabase
+                  .from("customers")
+                  .select("id, phone")
+                  .eq("business_id", matchedBusinessId);
+
+                const matchingIds = (bizCustomers ?? [])
+                  .filter((c) => normalizePhoneDigits(c.phone ?? "") === senderDigits)
+                  .map((c) => c.id);
+
+                if (matchingIds.length > 0) {
+                  await supabase
+                    .from("customers")
+                    .update({
+                      marketing_opt_in: false,
+                      marketing_unsubscribed_at: optOutAtIso,
+                    })
+                    .eq("business_id", matchedBusinessId)
+                    .in("id", matchingIds);
+                  stats.optOutsProcessed += matchingIds.length;
+                }
               }
+              continue;
             }
+          }
+
+          // 2. Fall back to unambiguous connected phone_number_id or most recent log
+          let businessId: string | null = null;
+          if (connectedBusinessIds.length === 1) {
+            businessId = connectedBusinessIds[0];
+          } else if (connectedBusinessIds.length > 1) {
+            const { data: recentLogs } = await supabase
+              .from("marketing_message_logs")
+              .select("business_id, recipient_phone, created_at")
+              .eq("phone_number_id", phoneNumberId)
+              .order("created_at", { ascending: false })
+              .limit(20);
+
+            const matchedLog = (recentLogs ?? []).find(
+              (log) => normalizePhoneDigits(log.recipient_phone ?? "") === senderDigits
+            );
+            if (matchedLog?.business_id) {
+              businessId = matchedLog.business_id;
+            }
+          }
+
+          if (!businessId) continue;
+
+          const { data: bizCustomers } = await supabase
+            .from("customers")
+            .select("id, phone, marketing_opt_in")
+            .eq("business_id", businessId);
+
+          const matchingIds = (bizCustomers ?? [])
+            .filter((c) => normalizePhoneDigits(c.phone ?? "") === senderDigits)
+            .map((c) => c.id);
+
+          if (matchingIds.length > 0) {
+            await supabase
+              .from("customers")
+              .update({
+                marketing_opt_in: false,
+                marketing_unsubscribed_at: optOutAtIso,
+              })
+              .eq("business_id", businessId)
+              .in("id", matchingIds);
+            stats.optOutsProcessed += matchingIds.length;
           }
         }
       }

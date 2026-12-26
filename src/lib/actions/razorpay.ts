@@ -112,8 +112,11 @@ export async function createInstallationOrderAction(): Promise<
 
   const businessId = workspace.activeBusiness.id;
   const supabase = await createServerSupabaseClient();
+  const creds = getRazorpayCredentials();
+  const mode = getRazorpayMode();
+  const openOrderCutoffIso = new Date(Date.now() - 20 * 60 * 1000).toISOString();
 
-  const [subRes, existingInstPaymentRes] = await Promise.all([
+  const [subRes, existingInstPaymentRes, openCreatedOrderRes] = await Promise.all([
     supabase
       .from("business_subscriptions")
       .select("setup_fee_status")
@@ -126,6 +129,17 @@ export async function createInstallationOrderAction(): Promise<
       .eq("purpose", "installation_fee")
       .in("status", ["paid", "authorized"])
       .limit(1),
+    supabase
+      .from("razorpay_payments")
+      .select("id, gateway_order_id, amount_paise, currency, metadata")
+      .eq("business_id", businessId)
+      .eq("purpose", "installation_fee")
+      .eq("status", "created")
+      .not("gateway_order_id", "is", null)
+      .gte("created_at", openOrderCutoffIso)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   if (
@@ -155,8 +169,37 @@ export async function createInstallationOrderAction(): Promise<
     };
   }
 
-  const creds = getRazorpayCredentials();
-  const mode = getRazorpayMode();
+  const openOrder = openCreatedOrderRes.data;
+  const openOrderMode =
+    openOrder?.metadata &&
+    typeof openOrder.metadata === "object" &&
+    !Array.isArray(openOrder.metadata)
+      ? (openOrder.metadata as { mode?: unknown }).mode
+      : undefined;
+
+  if (
+    openOrder?.gateway_order_id &&
+    openOrder.amount_paise === DEFAULT_INSTALLATION_FEE_PAISE &&
+    openOrder.currency === "INR" &&
+    openOrderMode === mode
+  ) {
+    return {
+      success: true,
+      message:
+        "Resuming your open installation checkout order. Status will update to paid automatically once the verified Razorpay webhook confirms payment.",
+      data: {
+        paymentRowId: openOrder.id,
+        gatewayOrderId: openOrder.gateway_order_id,
+        amountPaise: openOrder.amount_paise,
+        currency: openOrder.currency,
+        keyId: creds.keyId,
+        mode,
+        businessName: workspace.activeBusiness.name,
+        userEmail: workspace.user.email,
+      },
+    };
+  }
+
   const receipt = `nx_inst_${businessId.slice(0, 8)}_${Date.now()}`;
 
   let gatewayOrderId = "";
@@ -206,6 +249,14 @@ export async function createInstallationOrderAction(): Promise<
       success: false,
       error:
         "Razorpay checkout migration is not yet applied in Supabase. Run the Phase 5 Razorpay migration first.",
+    };
+  }
+
+  if (insertError?.code === "23505") {
+    return {
+      success: false,
+      error:
+        "One-time installation and onboarding fee (₹10,000) is already authorized or paid for this business.",
     };
   }
 

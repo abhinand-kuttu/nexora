@@ -83,6 +83,8 @@ interface RazorpayWebhookPayload {
       entity?: {
         id?: string;
         order_id?: string;
+        subscription_id?: string;
+        invoice_id?: string;
         amount?: number;
         currency?: string;
         status?: string;
@@ -194,10 +196,109 @@ Deno.serve(async (req: Request) => {
   });
 
   const eventName = (payload.event ?? "").trim().toLowerCase();
+  const headerEventId = (req.headers.get("x-razorpay-event-id") ?? "").trim();
   const webhookEventId =
-    (req.headers.get("x-razorpay-event-id") ?? "").trim() ||
-    `${eventName}:${payload.created_at ?? Date.now()}`;
+    headerEventId || `${eventName}:${payload.created_at ?? Date.now()}`;
   const nowIso = new Date().toISOString();
+
+  if (headerEventId) {
+    const { error: eventInsertError } = await supabase
+      .from("razorpay_webhook_events")
+      .insert({
+        event_id: headerEventId,
+        event_name: eventName || "unknown",
+        status: "processing",
+      });
+
+    if (eventInsertError) {
+      if (eventInsertError.code === "23505") {
+        const { data: existingEvent } = await supabase
+          .from("razorpay_webhook_events")
+          .select("status")
+          .eq("event_id", headerEventId)
+          .maybeSingle();
+
+        if (existingEvent?.status === "processed") {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              duplicate: true,
+              eventId: headerEventId,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+
+        return new Response(
+          JSON.stringify({
+            error: "Webhook event is currently being processed",
+            eventId: headerEventId,
+          }),
+          { status: 409, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(JSON.stringify({ error: eventInsertError.message }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+  }
+
+  let response: Response;
+  try {
+    response = await dispatchPaymentWebhookEvent({
+      supabase,
+      payload,
+      eventName,
+      webhookEventId,
+      nowIso,
+    });
+  } catch (err) {
+    if (headerEventId) {
+      await supabase
+        .from("razorpay_webhook_events")
+        .delete()
+        .eq("event_id", headerEventId)
+        .eq("status", "processing");
+    }
+    return new Response(
+      JSON.stringify({
+        error: err instanceof Error ? err.message : "Webhook processing failed",
+      }),
+      { status: 500, headers: { "Content-Type": "application/json" } }
+    );
+  }
+
+  if (headerEventId) {
+    if (response.status >= 500) {
+      await supabase
+        .from("razorpay_webhook_events")
+        .delete()
+        .eq("event_id", headerEventId)
+        .eq("status", "processing");
+    } else if (response.status === 200) {
+      await supabase
+        .from("razorpay_webhook_events")
+        .update({
+          status: "processed",
+          processed_at: new Date().toISOString(),
+        })
+        .eq("event_id", headerEventId);
+    }
+  }
+
+  return response;
+});
+
+async function dispatchPaymentWebhookEvent(params: {
+  supabase: ReturnType<typeof createClient>;
+  payload: RazorpayWebhookPayload;
+  eventName: string;
+  webhookEventId: string;
+  nowIso: string;
+}): Promise<Response> {
+  const { supabase, payload, eventName, webhookEventId, nowIso } = params;
 
   // --------------------------------------------------------------------------
   // 1. payment.captured / order.paid (installation_fee or whatsapp_recharge)
@@ -387,45 +488,164 @@ Deno.serve(async (req: Request) => {
   }
 
   // --------------------------------------------------------------------------
-  // 2. payment.failed
+  // 1b. payment.authorized (never credit wallet or activate subscription)
+  // --------------------------------------------------------------------------
+  if (eventName === "payment.authorized") {
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        skipped: true,
+        event: eventName,
+        reason: "authorization_only_not_captured",
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. payment.failed (order-based & subscription-based failures)
   // --------------------------------------------------------------------------
   if (eventName === "payment.failed") {
     const paymentEntity = payload.payload?.payment?.entity;
     const gatewayOrderId = (paymentEntity?.order_id ?? "").trim();
     const paymentId = (paymentEntity?.id ?? "").trim();
+    const subscriptionId = (
+      paymentEntity?.subscription_id ??
+      paymentEntity?.notes?.subscription_id ??
+      ""
+    ).trim();
+    const notesPurpose = (paymentEntity?.notes?.purpose ?? "")
+      .trim()
+      .toLowerCase();
+    const notesBusinessIdRaw = (paymentEntity?.notes?.business_id ?? "").trim();
+    const notesBusinessId = isUuidLike(notesBusinessIdRaw)
+      ? notesBusinessIdRaw
+      : null;
+    const amountPaise = paymentEntity?.amount
+      ? Math.round(Number(paymentEntity.amount))
+      : 0;
+    const currency = (paymentEntity?.currency ?? "INR").trim().toUpperCase() || "INR";
 
-    if (!gatewayOrderId) {
+    if (!gatewayOrderId && !subscriptionId && !paymentId) {
       return new Response(
-        JSON.stringify({ ok: true, skipped: true, reason: "missing_order_id" }),
+        JSON.stringify({ ok: true, skipped: true, reason: "missing_identifiers" }),
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
     }
 
-    await supabase
-      .from("razorpay_payments")
-      .update({
-        status: "failed",
-        ...(paymentId ? { gateway_payment_id: paymentId } : {}),
-        verified_webhook_event_id: webhookEventId,
-      })
-      .eq("gateway_order_id", gatewayOrderId)
-      .in("status", ["created", "authorized"]);
+    if (gatewayOrderId) {
+      await supabase
+        .from("razorpay_payments")
+        .update({
+          status: "failed",
+          ...(paymentId ? { gateway_payment_id: paymentId } : {}),
+          verified_webhook_event_id: webhookEventId,
+        })
+        .eq("gateway_order_id", gatewayOrderId)
+        .in("status", ["created", "authorized"]);
 
-    await supabase
-      .from("whatsapp_recharge_orders")
-      .update({
-        status: "failed",
-        ...(paymentId ? { gateway_payment_id: paymentId } : {}),
-        verified_webhook_event_id: webhookEventId,
-      })
-      .eq("gateway_order_id", gatewayOrderId)
-      .in("status", ["created", "pending_verification"]);
+      await supabase
+        .from("whatsapp_recharge_orders")
+        .update({
+          status: "failed",
+          ...(paymentId ? { gateway_payment_id: paymentId } : {}),
+          verified_webhook_event_id: webhookEventId,
+        })
+        .eq("gateway_order_id", gatewayOrderId)
+        .in("status", ["created", "pending_verification"]);
+    } else if (subscriptionId || notesPurpose === "monthly_subscription") {
+      if (paymentId) {
+        const { data: existingByPaymentId } = await supabase
+          .from("razorpay_payments")
+          .select("id, status")
+          .eq("gateway_payment_id", paymentId)
+          .maybeSingle();
+
+        if (existingByPaymentId?.id) {
+          if (
+            existingByPaymentId.status === "created" ||
+            existingByPaymentId.status === "authorized"
+          ) {
+            await supabase
+              .from("razorpay_payments")
+              .update({
+                status: "failed",
+                verified_webhook_event_id: webhookEventId,
+              })
+              .eq("id", existingByPaymentId.id)
+              .in("status", ["created", "authorized"]);
+          }
+        } else {
+          let resolvedBusinessId = notesBusinessId;
+
+          if (!resolvedBusinessId && subscriptionId) {
+            const { data: subRow } = await supabase
+              .from("business_subscriptions")
+              .select("business_id")
+              .eq("razorpay_subscription_id", subscriptionId)
+              .maybeSingle();
+            if (subRow?.business_id) {
+              resolvedBusinessId = subRow.business_id;
+            }
+          }
+
+          if (!resolvedBusinessId && subscriptionId) {
+            const { data: subPaymentRow } = await supabase
+              .from("razorpay_payments")
+              .select("business_id")
+              .eq("gateway_subscription_id", subscriptionId)
+              .order("created_at", { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            if (subPaymentRow?.business_id) {
+              resolvedBusinessId = subPaymentRow.business_id;
+            }
+          }
+
+          if (resolvedBusinessId && amountPaise > 0) {
+            await supabase.from("razorpay_payments").insert({
+              business_id: resolvedBusinessId,
+              purpose: "monthly_subscription",
+              gateway_subscription_id: subscriptionId || null,
+              gateway_payment_id: paymentId,
+              amount_paise: amountPaise,
+              currency,
+              status: "failed",
+              webhook_verified: true,
+              verified_webhook_event_id: webhookEventId,
+              metadata: {
+                event: "payment.failed",
+                ...(paymentEntity?.error_code
+                  ? { error_code: paymentEntity.error_code }
+                  : {}),
+                ...(paymentEntity?.error_description
+                  ? { error_description: paymentEntity.error_description }
+                  : {}),
+              },
+            });
+          }
+        }
+      } else if (subscriptionId) {
+        await supabase
+          .from("razorpay_payments")
+          .update({
+            status: "failed",
+            verified_webhook_event_id: webhookEventId,
+          })
+          .eq("gateway_subscription_id", subscriptionId)
+          .eq("purpose", "monthly_subscription")
+          .is("gateway_payment_id", null)
+          .in("status", ["created", "authorized"]);
+      }
+    }
 
     return new Response(
       JSON.stringify({
         ok: true,
         event: eventName,
-        gatewayOrderId,
+        ...(gatewayOrderId ? { gatewayOrderId } : {}),
+        ...(subscriptionId ? { subscriptionId } : {}),
+        ...(paymentId ? { paymentId } : {}),
       }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
@@ -578,6 +798,7 @@ Deno.serve(async (req: Request) => {
       business_id?: string;
       payment_row_id?: string | null;
       duplicate_payment?: boolean;
+      duplicate_event?: boolean;
     };
 
     if (!result.ok) {
@@ -599,6 +820,7 @@ Deno.serve(async (req: Request) => {
         businessId: result.business_id,
         paymentRowId: result.payment_row_id ?? null,
         duplicatePayment: Boolean(result.duplicate_payment),
+        duplicateEvent: Boolean(result.duplicate_event),
       }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
@@ -608,4 +830,4 @@ Deno.serve(async (req: Request) => {
     JSON.stringify({ ok: true, skipped: true, event: eventName }),
     { status: 200, headers: { "Content-Type": "application/json" } }
   );
-});
+}
