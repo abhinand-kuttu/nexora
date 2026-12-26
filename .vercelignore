@@ -1,5 +1,5 @@
-.agents
-.tmp-test
-.env.local
-supabase
-tests
+/.agents
+/.tmp-test
+/.env.local
+/supabase
+/tests
