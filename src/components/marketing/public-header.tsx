@@ -164,7 +164,7 @@ export function PublicHeader({
               <X className="hidden h-4 w-4 group-open:block" aria-hidden="true" />
             </summary>
 
-            <div className="absolute left-0 right-0 top-16 z-50 border-b border-slate-200 bg-white/95 px-4 py-4 shadow-xl backdrop-blur-md dark:border-slate-800 dark:bg-[#080D1B]/95">
+            <div className="absolute left-0 right-0 top-16 z-50 border-b border-slate-200 bg-white px-4 py-4 shadow-xl dark:border-slate-800 dark:bg-[#080D1B]">
               <nav aria-label="Mobile navigation" className="space-y-1.5">
                 {PUBLIC_NAV_LINKS.map((item) => {
                   const isActive =
