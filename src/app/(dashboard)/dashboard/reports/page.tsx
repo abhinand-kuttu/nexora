@@ -3,7 +3,10 @@ import { io } from "next/cache";
 import type { Metadata } from "next";
 import { ReportsView } from "@/components/reports/reports-view";
 import { CardSkeleton } from "@/components/ui/skeleton";
-import { getBusinessDashboardAnalytics } from "@/lib/data/phase2";
+import {
+  getBusinessBookings,
+  getBusinessDashboardAnalytics,
+} from "@/lib/data/phase2";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
 
 export const metadata: Metadata = {
@@ -13,16 +16,22 @@ export const metadata: Metadata = {
 async function ReportsContent() {
   await io();
   const workspace = await getWorkspaceContextOrRedirect();
-  const { analytics, migrationPending } = await getBusinessDashboardAnalytics({
-    businessId: workspace.activeBusiness.id,
-    timezone: workspace.activeBusiness.timezone,
-    currency: workspace.activeBusiness.currency,
-  });
+  const [analyticsRes, bookingsRes] = await Promise.all([
+    getBusinessDashboardAnalytics({
+      businessId: workspace.activeBusiness.id,
+      timezone: workspace.activeBusiness.timezone,
+      currency: workspace.activeBusiness.currency,
+    }),
+    getBusinessBookings(workspace.activeBusiness.id),
+  ]);
+  const migrationPending =
+    analyticsRes.migrationPending || bookingsRes.migrationPending;
 
   return (
     <ReportsView
       workspace={workspace}
-      analytics={analytics}
+      analytics={analyticsRes.analytics}
+      bookings={bookingsRes.bookings}
       migrationPending={migrationPending}
     />
   );

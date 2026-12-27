@@ -8,6 +8,7 @@ import {
   calculateDashboardAnalytics,
   roundMoney,
 } from "../src/lib/analytics";
+import * as formatLib from "../src/lib/format";
 import {
   isValidPhone,
   normalizeIndianPhoneInput,
@@ -17,7 +18,11 @@ import {
   validatePaymentInput,
   validateServiceInput,
 } from "../src/lib/validation";
-import type { NavItem } from "../src/types/nexora";
+import type {
+  BookingWithDetails,
+  DashboardAnalytics,
+  NavItem,
+} from "../src/types/nexora";
 
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
 
@@ -577,6 +582,295 @@ describe("Phase 2 Unified Customers & Bookings Regression Tests", () => {
     assert.ok(
       modalSrc.includes('placeholder="+91 98765 43210"'),
       "Customer phone input must display Indian +91 placeholder"
+    );
+  });
+});
+
+interface SalesExportModule {
+  sanitizeCsvCell: (value: string | number | null | undefined) => string;
+  getSalesReportFilename: (
+    businessSlugOrName: string,
+    todayIso: string
+  ) => string;
+  buildSalesReportCsv: (params: {
+    businessName: string;
+    categoryName?: string | null;
+    currency: string;
+    timezone: string;
+    todayIso: string;
+    analytics: DashboardAnalytics;
+    bookings: BookingWithDetails[];
+  }) => string;
+}
+
+function loadSalesExportModule(): SalesExportModule {
+  const exportPath = path.join(
+    PROJECT_ROOT,
+    "src",
+    "lib",
+    "reports",
+    "sales-export.ts"
+  );
+  const source = fs.readFileSync(exportPath, "utf8");
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  });
+
+  const moduleObj: { exports: Partial<SalesExportModule> } = {
+    exports: {},
+  };
+  const context = vm.createContext({
+    exports: moduleObj.exports,
+    module: moduleObj,
+    require: (specifier: string) => {
+      if (specifier === "@/lib/format") {
+        return formatLib;
+      }
+      throw new Error(`Unexpected module import in sales-export test: ${specifier}`);
+    },
+  });
+  vm.runInContext(transpiled.outputText, context);
+
+  const { sanitizeCsvCell, getSalesReportFilename, buildSalesReportCsv } =
+    moduleObj.exports;
+  assert.ok(sanitizeCsvCell, "Expected sanitizeCsvCell export");
+  assert.ok(getSalesReportFilename, "Expected getSalesReportFilename export");
+  assert.ok(buildSalesReportCsv, "Expected buildSalesReportCsv export");
+
+  return {
+    sanitizeCsvCell,
+    getSalesReportFilename,
+    buildSalesReportCsv,
+  };
+}
+
+describe("Phase 2 Sales Report CSV Export & Unified Header Regression Tests", () => {
+  it("sanitizes CSV delimiters, formats numbers, preserves plain negatives, and neutralizes formula injection", () => {
+    const { sanitizeCsvCell } = loadSalesExportModule();
+
+    // Null/undefined and numbers
+    assert.equal(sanitizeCsvCell(null), "");
+    assert.equal(sanitizeCsvCell(undefined), "");
+    assert.equal(sanitizeCsvCell(150), "150.00");
+    assert.equal(sanitizeCsvCell(42.5), "42.50");
+    assert.equal(sanitizeCsvCell(-50), "-50.00");
+    assert.equal(sanitizeCsvCell(Number.NaN), "0.00");
+
+    // Commas, quotes, and newlines
+    assert.equal(sanitizeCsvCell("Wash, Wax"), '"Wash, Wax"');
+    assert.equal(sanitizeCsvCell('Say "Hi"'), '"Say ""Hi"""');
+    assert.equal(sanitizeCsvCell("Line 1\nLine 2"), '"Line 1\nLine 2"');
+
+    // Plain negative numeric strings stay unprefixed
+    assert.equal(sanitizeCsvCell("-50.00"), "-50.00");
+    assert.equal(sanitizeCsvCell("-12"), "-12");
+
+    // Formula injection vectors are neutralized with a leading apostrophe
+    assert.equal(sanitizeCsvCell("=CMD()"), "'=CMD()");
+    assert.equal(sanitizeCsvCell("+SUM(A1)"), "'+SUM(A1)");
+    assert.equal(sanitizeCsvCell("-abc"), "'-abc");
+    assert.equal(sanitizeCsvCell("@SUM"), "'@SUM");
+    assert.equal(sanitizeCsvCell("\t=1+1"), "'\t=1+1");
+    assert.equal(sanitizeCsvCell("\r=1+1"), '"\'\r=1+1"');
+  });
+
+  it("generates a clean slugified sales report CSV filename", () => {
+    const { getSalesReportFilename } = loadSalesExportModule();
+
+    assert.equal(
+      getSalesReportFilename("Apex Auto Detailing & Spa!", "2026-12-27"),
+      "nexora-sales-report-apex-auto-detailing-spa-2026-12-27.csv"
+    );
+    assert.equal(
+      getSalesReportFilename("   ---   ", "2026-12-27"),
+      "nexora-sales-report-nexora-2026-12-27.csv"
+    );
+  });
+
+  it("builds a UTF-8 BOM sales report CSV with summary sections and itemized bookings", () => {
+    const { buildSalesReportCsv } = loadSalesExportModule();
+
+    const analytics: DashboardAnalytics = {
+      todayIso: "2026-12-27",
+      totalCustomers: 2,
+      todaysBookingsCount: 2,
+      todaysBookingsBreakdown: {
+        pending: 0,
+        confirmed: 1,
+        in_progress: 0,
+        completed: 1,
+        cancelled: 0,
+      },
+      todaysRevenueRecorded: 2500,
+      todaysMoneyCollected: 1500,
+      outstandingBalanceTotal: 1000,
+      outstandingBookingsCount: 1,
+      totalRevenueRecordedAllTime: 2500,
+      totalMoneyCollectedAllTime: 1500,
+      paymentMethodBreakdown: {
+        cash: 500,
+        upi: 1000,
+        card: 0,
+        other: 0,
+      },
+      topServices: [
+        {
+          serviceName: "Ceramic Foam Wash",
+          bookingCount: 1,
+          revenueRecorded: 1500,
+        },
+        {
+          serviceName: "Interior Deep Clean",
+          bookingCount: 1,
+          revenueRecorded: 1000,
+        },
+      ],
+      recentActivity: [],
+    };
+
+    const bookings: BookingWithDetails[] = [
+      {
+        id: "b-1",
+        business_id: "biz-1",
+        customer_id: "cust-1",
+        service_id: "svc-1",
+        service_name: "Ceramic Foam Wash",
+        service_price: 1600,
+        price_adjustment: -100,
+        adjustment_reason: "Loyalty discount",
+        total_amount: 1500,
+        amount_paid: 500,
+        payment_status: "partially_paid",
+        booking_date: "2026-12-27",
+        booking_time: "14:30:00",
+        status: "confirmed",
+        notes: "Bay 2, Priority",
+        created_by: null,
+        created_at: "2026-12-27T09:00:00Z",
+        updated_at: "2026-12-27T09:00:00Z",
+        customer: {
+          id: "cust-1",
+          full_name: "Aarav Sharma",
+          phone: "+919876543210",
+          vehicle_number: "MH-12-AB-1234",
+          vehicle_model: "Hyundai Creta",
+        },
+        service: {
+          id: "svc-1",
+          name: "Ceramic Foam Wash",
+          duration_minutes: 60,
+          is_active: true,
+        },
+        payments: [],
+      },
+      {
+        id: "b-2",
+        business_id: "biz-1",
+        customer_id: "cust-2",
+        service_id: "svc-2",
+        service_name: "Interior Deep Clean",
+        service_price: 1000,
+        price_adjustment: 0,
+        adjustment_reason: "",
+        total_amount: 1000,
+        amount_paid: 0,
+        payment_status: "unpaid",
+        booking_date: "2026-12-27",
+        booking_time: "16:00:00",
+        status: "cancelled",
+        notes: "=HYPERLINK(\"http://evil\")",
+        created_by: null,
+        created_at: "2026-12-27T10:00:00Z",
+        updated_at: "2026-12-27T10:00:00Z",
+        customer: {
+          id: "cust-2",
+          full_name: "Priya Nair",
+          phone: "+919811122233",
+          vehicle_number: "KA-01-XY-9876",
+          vehicle_model: "Honda City",
+        },
+        service: {
+          id: "svc-2",
+          name: "Interior Deep Clean",
+          duration_minutes: 45,
+          is_active: true,
+        },
+        payments: [],
+      },
+    ];
+
+    const csv = buildSalesReportCsv({
+      businessName: "Apex Detailing",
+      categoryName: "Car Wash & Detailing",
+      currency: "INR",
+      timezone: "Asia/Kolkata",
+      todayIso: "2026-12-27",
+      analytics,
+      bookings,
+    });
+
+    assert.ok(csv.startsWith("\uFEFF"), "CSV must start with UTF-8 BOM");
+    assert.ok(csv.includes("Nexora Sales & Financial Summary"));
+    assert.ok(csv.includes("Collections by Payment Method"));
+    assert.ok(csv.includes("Cash,500.00"));
+    assert.ok(csv.includes("UPI,1000.00"));
+    assert.ok(csv.includes("Top Services by Revenue Recorded"));
+    assert.ok(csv.includes("Ceramic Foam Wash,1,1500.00"));
+    assert.ok(csv.includes("Itemized Sales & Bookings"));
+    assert.ok(
+      csv.includes(
+        '2026-12-27,2:30 PM,Aarav Sharma,\'+919876543210,MH-12-AB-1234,Hyundai Creta,Ceramic Foam Wash,confirmed,partially_paid,1600.00,-100.00,1500.00,500.00,1000.00,"Bay 2, Priority"'
+      )
+    );
+    // Cancelled bookings must have 0.00 balance due and neutralized formula notes
+    assert.ok(
+      csv.includes(
+        '2026-12-27,4:00 PM,Priya Nair,\'+919811122233,KA-01-XY-9876,Honda City,Interior Deep Clean,cancelled,unpaid,1000.00,0.00,1000.00,0.00,0.00,"\'=HYPERLINK(""http://evil"")"'
+      )
+    );
+  });
+
+  it("renders one unified New booking header button in customers-view and Download Sales Report in reports-view", () => {
+    const customersViewPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "components",
+      "customers",
+      "customers-view.tsx"
+    );
+    const customersViewSrc = fs.readFileSync(customersViewPath, "utf8");
+
+    assert.ok(
+      customersViewSrc.includes("New booking"),
+      "CustomersView must render the unified New booking header button"
+    );
+    assert.equal(
+      customersViewSrc.includes("Add customer"),
+      false,
+      "CustomersView must not render a redundant Add customer top-bar button"
+    );
+
+    const reportsViewPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "components",
+      "reports",
+      "reports-view.tsx"
+    );
+    const reportsViewSrc = fs.readFileSync(reportsViewPath, "utf8");
+
+    assert.ok(
+      reportsViewSrc.includes("Download Sales Report"),
+      "ReportsView must expose the Download Sales Report button"
+    );
+    assert.ok(
+      reportsViewSrc.includes("buildSalesReportCsv") &&
+        reportsViewSrc.includes("getSalesReportFilename"),
+      "ReportsView must wire buildSalesReportCsv and getSalesReportFilename"
     );
   });
 });

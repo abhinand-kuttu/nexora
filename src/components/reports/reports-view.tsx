@@ -1,9 +1,22 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { BarChart3, History, MessageSquare, Sparkles } from "lucide-react";
-import { formatCurrency } from "@/lib/format";
+import { BarChart3, Download, History, MessageSquare, Sparkles } from "lucide-react";
+import { formatCurrency, getTodayIsoInTimezone } from "@/lib/format";
+import {
+  buildSalesReportCsv,
+  getSalesReportFilename,
+} from "@/lib/reports/sales-export";
 import type { PaymentMethod } from "@/types/database";
-import type { DashboardAnalytics, WorkspaceContext } from "@/types/nexora";
+import type {
+  BookingWithDetails,
+  DashboardAnalytics,
+  WorkspaceContext,
+} from "@/types/nexora";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -24,13 +37,45 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string }[] = [
 export function ReportsView({
   workspace,
   analytics,
+  bookings = [],
   migrationPending,
 }: {
   workspace: WorkspaceContext;
   analytics: DashboardAnalytics;
+  bookings?: BookingWithDetails[];
   migrationPending: boolean;
 }) {
   const currency = workspace.activeBusiness.currency;
+  const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
+
+  const handleDownloadSalesReport = () => {
+    const todayIso = getTodayIsoInTimezone(workspace.activeBusiness.timezone);
+    const csv = buildSalesReportCsv({
+      businessName: workspace.activeBusiness.name,
+      categoryName: workspace.activeBusiness.category?.name ?? null,
+      currency,
+      timezone: workspace.activeBusiness.timezone,
+      todayIso,
+      analytics,
+      bookings,
+    });
+    const filename = getSalesReportFilename(
+      workspace.activeBusiness.slug || workspace.activeBusiness.name,
+      todayIso
+    );
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", filename);
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setDownloadNotice(`Downloaded ${filename}`);
+  };
 
   return (
     <div className="space-y-6">
@@ -49,6 +94,15 @@ export function ReportsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleDownloadSalesReport}
+            disabled={migrationPending}
+            leftIcon={<Download className="h-3.5 w-3.5" />}
+          >
+            Download Sales Report
+          </Button>
           <Link
             href="/dashboard/reports/history"
             className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white transition-colors"
@@ -67,6 +121,12 @@ export function ReportsView({
       </div>
 
       {migrationPending && <Phase2MigrationNotice />}
+
+      {downloadNotice && (
+        <Alert variant="success" title="Sales report exported">
+          {downloadNotice}
+        </Alert>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>

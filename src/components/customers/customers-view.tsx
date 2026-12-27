@@ -103,12 +103,6 @@ export function CustomersView({
     );
   }, [customers, search]);
 
-  const handleOpenAdd = () => {
-    setEditingCustomer(null);
-    setPreselectedCustomerId("");
-    setModalOpen(true);
-  };
-
   const handleOpenEdit = (customer: CustomerWithStats) => {
     setEditingCustomer(customer);
     setPreselectedCustomerId("");
@@ -117,7 +111,7 @@ export function CustomersView({
 
   const handleOpenNewBooking = (customerId?: string) => {
     setEditingCustomer(null);
-    setPreselectedCustomerId(customerId ?? customers[0]?.id ?? "");
+    setPreselectedCustomerId(customerId ?? "");
     setModalOpen(true);
   };
 
@@ -176,14 +170,6 @@ export function CustomersView({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
-            onClick={handleOpenAdd}
-            disabled={migrationPending}
-            leftIcon={<Plus className="h-4 w-4" />}
-          >
-            Add customer
-          </Button>
-          <Button
-            variant="secondary"
             onClick={() => handleOpenNewBooking()}
             disabled={migrationPending}
             leftIcon={<CalendarPlus className="h-4 w-4" />}
@@ -273,7 +259,10 @@ export function CustomersView({
               }
               action={
                 !migrationPending && !search ? (
-                  <Button onClick={handleOpenAdd} leftIcon={<Plus className="h-4 w-4" />}>
+                  <Button
+                    onClick={() => handleOpenNewBooking()}
+                    leftIcon={<CalendarPlus className="h-4 w-4" />}
+                  >
                     Add your first customer
                   </Button>
                 ) : undefined
