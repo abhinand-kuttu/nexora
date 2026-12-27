@@ -1,41 +1,54 @@
 "use client";
 
-import { useActionState } from "react";
-import { Car, Mail, Phone, Save, User } from "lucide-react";
+import { useActionState, useMemo, useState } from "react";
+import Link from "next/link";
+import { Calendar, Car, Clock, Mail, Phone, Save, Sparkles, User } from "lucide-react";
 import {
   createCustomerAction,
   updateCustomerAction,
 } from "@/lib/actions/customers";
-import type { CustomerRow } from "@/types/database";
+import { formatCurrency, getTodayIsoInTimezone } from "@/lib/format";
+import type { CustomerRow, ServiceRow } from "@/types/database";
 import type { ActionResult } from "@/types/nexora";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
 
 function CustomerFormInner({
   customer,
+  activeServices,
+  timezone,
+  currency,
   onClose,
   onSaved,
 }: {
   customer?: CustomerRow | null;
+  activeServices: ServiceRow[];
+  timezone: string;
+  currency: string;
   onClose: () => void;
-  onSaved?: () => void;
+  onSaved?: (message?: string) => void;
 }) {
   const isEditing = Boolean(customer);
   const actionFn = isEditing ? updateCustomerAction : createCustomerAction;
+  const [selectedServiceId, setSelectedServiceId] = useState("");
 
   const [state, action, isPending] = useActionState(
     async (prev: ActionResult | null, formData: FormData) => {
       const res = await actionFn(prev, formData);
       if (res.success) {
-        onSaved?.();
+        onSaved?.(res.message);
         onClose();
       }
       return res;
     },
     null
   );
+
+  const selectedService = activeServices.find((s) => s.id === selectedServiceId);
+  const defaultDate = getTodayIsoInTimezone(timezone);
 
   return (
     <form action={action} className="space-y-4">
@@ -102,11 +115,112 @@ function CustomerFormInner({
       <Textarea
         label="Notes"
         name="notes"
-        rows={3}
+        rows={2}
         defaultValue={customer?.notes ?? ""}
         placeholder="Ceramic coating maintenance, matte wrap care, fleet billing notes..."
         error={state?.fieldErrors?.notes?.[0]}
       />
+
+      {!isEditing && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50/90 dark:border-slate-800/90 dark:bg-[#0B1222]/80 p-3.5 space-y-3.5">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <h3 className="text-xs font-semibold tracking-wide text-slate-900 dark:text-slate-100">
+              Service Taking (Optional Booking)
+            </h3>
+          </div>
+
+          {activeServices.length > 0 ? (
+            <>
+              <Select
+                label="Service"
+                name="serviceId"
+                value={selectedServiceId}
+                onChange={(e) => setSelectedServiceId(e.target.value)}
+                options={[
+                  {
+                    value: "",
+                    label: "No booking right now (save profile only)",
+                  },
+                  ...activeServices.map((s) => ({
+                    value: s.id,
+                    label: `${s.name} — ${formatCurrency(s.price, currency)} (${s.duration_minutes}m)`,
+                  })),
+                ]}
+                error={state?.fieldErrors?.serviceId?.[0]}
+              />
+
+              {selectedService && (
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center justify-between rounded-xl border border-blue-200/80 bg-blue-50/80 dark:border-blue-500/25 dark:bg-blue-500/10 px-3.5 py-2 text-xs">
+                    <span className="font-medium text-blue-900 dark:text-blue-200">
+                      Selected Service Total
+                    </span>
+                    <span className="font-semibold text-blue-950 dark:text-white tabular-nums">
+                      {formatCurrency(selectedService.price, currency)}
+                    </span>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Input
+                      label="Appointment Date"
+                      name="bookingDate"
+                      type="date"
+                      defaultValue={defaultDate}
+                      required
+                      leftIcon={<Calendar className="h-4 w-4" />}
+                      error={state?.fieldErrors?.bookingDate?.[0]}
+                    />
+
+                    <Input
+                      label="Appointment Time"
+                      name="bookingTime"
+                      type="time"
+                      defaultValue="10:00"
+                      required
+                      leftIcon={<Clock className="h-4 w-4" />}
+                      error={state?.fieldErrors?.bookingTime?.[0]}
+                    />
+                  </div>
+
+                  <Select
+                    label="Booking Status"
+                    name="bookingStatus"
+                    defaultValue="pending"
+                    options={[
+                      { value: "pending", label: "Pending" },
+                      { value: "confirmed", label: "Confirmed" },
+                      { value: "in_progress", label: "In Progress" },
+                      { value: "completed", label: "Completed" },
+                    ]}
+                    error={state?.fieldErrors?.bookingStatus?.[0]}
+                  />
+
+                  <Textarea
+                    label="Booking Notes"
+                    name="bookingNotes"
+                    rows={2}
+                    placeholder="Bay preference, special wash instructions, pickup time..."
+                    error={state?.fieldErrors?.bookingNotes?.[0]}
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              No active services in catalog yet —{" "}
+              <Link
+                href="/dashboard/services"
+                onClick={onClose}
+                className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+              >
+                add services first
+              </Link>{" "}
+              or save customer profile only.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="rounded-xl border border-slate-200 bg-slate-50/90 dark:border-slate-800/90 dark:bg-[#0B1222]/80 p-3.5">
         <label className="flex items-start gap-3 cursor-pointer">
@@ -138,7 +252,11 @@ function CustomerFormInner({
         </Button>
         <Button type="submit" isLoading={isPending} loadingText="Saving...">
           <Save className="h-4 w-4" />
-          {isEditing ? "Save changes" : "Add customer"}
+          {isEditing
+            ? "Save changes"
+            : selectedServiceId
+              ? "Add customer & booking"
+              : "Add customer"}
         </Button>
       </div>
     </form>
@@ -149,14 +267,24 @@ export function CustomerFormModal({
   open,
   onClose,
   customer,
+  services = [],
+  timezone = "Asia/Kolkata",
+  currency = "INR",
   onSaved,
 }: {
   open: boolean;
   onClose: () => void;
   customer?: CustomerRow | null;
-  onSaved?: () => void;
+  services?: ServiceRow[];
+  timezone?: string;
+  currency?: string;
+  onSaved?: (message?: string) => void;
 }) {
   const isEditing = Boolean(customer);
+  const activeServices = useMemo(
+    () => services.filter((s) => s.is_active),
+    [services]
+  );
 
   return (
     <Modal
@@ -166,13 +294,16 @@ export function CustomerFormModal({
       description={
         isEditing
           ? "Update contact, vehicle, and notes for this customer."
-          : "Create a new customer profile scoped to your active business."
+          : "Create a new customer profile and optionally schedule their service booking."
       }
     >
       {open && (
         <CustomerFormInner
           key={customer?.id ?? "new"}
           customer={customer}
+          activeServices={activeServices}
+          timezone={timezone}
+          currency={currency}
           onClose={onClose}
           onSaved={onSaved}
         />

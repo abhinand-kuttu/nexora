@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
 import {
   calculateDashboardAnalytics,
   roundMoney,
@@ -13,6 +15,7 @@ import {
   validatePaymentInput,
   validateServiceInput,
 } from "../src/lib/validation";
+import type { NavItem } from "../src/types/nexora";
 
 const PROJECT_ROOT = path.resolve(__dirname, "..", "..");
 
@@ -352,5 +355,154 @@ describe("Phase 2 SQL Migration & Tenant Isolation Audit", () => {
     assert.ok(idempotencySql.includes("fk_payments_customer_tenant"));
     assert.ok(idempotencySql.includes("uq_payments_business_idempotency"));
     assert.ok(idempotencySql.includes("idempotency_key"));
+  });
+});
+
+function loadDashboardNavItems(): NavItem[] {
+  const navPath = path.join(
+    PROJECT_ROOT,
+    "src",
+    "lib",
+    "constants",
+    "navigation.ts"
+  );
+  const source = fs.readFileSync(navPath, "utf8");
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  });
+
+  const moduleObj: { exports: { DASHBOARD_NAV_ITEMS?: NavItem[] } } = {
+    exports: {},
+  };
+  const context = vm.createContext({
+    exports: moduleObj.exports,
+    module: moduleObj,
+  });
+  vm.runInContext(transpiled.outputText, context);
+  return moduleObj.exports.DASHBOARD_NAV_ITEMS ?? [];
+}
+
+describe("Phase 2 Unified Customers & Bookings Regression Tests", () => {
+  it("consolidates Customers & Bookings into /dashboard/customers without a separate /dashboard/bookings nav entry", () => {
+    const navItems = loadDashboardNavItems();
+    const customersItem = navItems.find(
+      (item) => item.href === "/dashboard/customers"
+    );
+
+    assert.ok(customersItem, "Expected /dashboard/customers in DASHBOARD_NAV_ITEMS");
+    assert.equal(customersItem.id, "customers");
+    assert.equal(customersItem.label, "Customers & Bookings");
+    assert.equal(
+      navItems.some(
+        (item) => item.href === "/dashboard/bookings" || item.id === "bookings"
+      ),
+      false,
+      "DASHBOARD_NAV_ITEMS must not contain a separate /dashboard/bookings sidebar entry"
+    );
+  });
+
+  it("redirects /dashboard/bookings to /dashboard/customers?tab=bookings", () => {
+    const bookingsPagePath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "app",
+      "(dashboard)",
+      "dashboard",
+      "bookings",
+      "page.tsx"
+    );
+    const bookingsPageSrc = fs.readFileSync(bookingsPagePath, "utf8");
+
+    assert.match(
+      bookingsPageSrc,
+      /import\s*\{\s*redirect\s*\}\s*from\s*["']next\/navigation["']/
+    );
+    assert.ok(
+      bookingsPageSrc.includes('redirect("/dashboard/customers?tab=bookings")'),
+      "BookingsPage must redirect cleanly to /dashboard/customers?tab=bookings"
+    );
+  });
+
+  it("enforces active-service and business_id tenant validation before inserting customer+booking rows", () => {
+    const customersActionPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "lib",
+      "actions",
+      "customers.ts"
+    );
+    const actionSrc = fs.readFileSync(customersActionPath, "utf8");
+
+    // Validates booking fields when serviceId is provided
+    assert.match(actionSrc, /if\s*\(serviceId !== ""\)\s*\{[\s\S]*?validateBookingInput\(/);
+    assert.ok(actionSrc.includes("INITIAL_BOOKING_STATUSES.includes(bookingStatus)"));
+
+    // Tenant-scoped active service lookup before inserting customer or booking
+    assert.match(
+      actionSrc,
+      /\.from\("services"\)[\s\S]*?\.select\("id, name, price, is_active"\)[\s\S]*?\.eq\("id",\s*serviceId\)[\s\S]*?\.eq\("business_id",\s*businessId\)[\s\S]*?\.maybeSingle\(\)/
+    );
+    assert.ok(actionSrc.includes("if (!service)"));
+    assert.ok(actionSrc.includes("if (!service.is_active)"));
+
+    const serviceLookupIdx = actionSrc.indexOf('.from("services")');
+    const customerInsertIdx = actionSrc.indexOf('.from("customers")');
+    const bookingInsertIdx = actionSrc.indexOf('.from("bookings").insert(');
+    assert.ok(serviceLookupIdx > -1 && customerInsertIdx > serviceLookupIdx);
+    assert.ok(bookingInsertIdx > customerInsertIdx);
+
+    // Enforces tenant-scoped booking insert & rolls back customer if booking insert fails
+    assert.match(
+      actionSrc,
+      /\.from\("bookings"\)\.insert\(\{[\s\S]*?business_id:\s*businessId,[\s\S]*?customer_id:\s*insertedCustomer\.id,[\s\S]*?service_id:\s*selectedService\.id,/
+    );
+    assert.match(
+      actionSrc,
+      /if\s*\(bookingInsertError\)\s*\{[\s\S]*?\.from\("customers"\)[\s\S]*?\.delete\(\)[\s\S]*?\.eq\("id",\s*insertedCustomer\.id\)[\s\S]*?\.eq\("business_id",\s*businessId\)/
+    );
+  });
+
+  it("exposes serviceId, bookingDate, bookingTime, and bookingStatus inputs when adding a customer", () => {
+    const modalPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "components",
+      "customers",
+      "customer-form-modal.tsx"
+    );
+    const modalSrc = fs.readFileSync(modalPath, "utf8");
+
+    assert.ok(
+      modalSrc.includes("{!isEditing && ("),
+      "Single-step booking inputs must be exposed when adding a new customer"
+    );
+    for (const fieldName of [
+      "serviceId",
+      "bookingDate",
+      "bookingTime",
+      "bookingStatus",
+    ]) {
+      assert.ok(
+        modalSrc.includes(`name="${fieldName}"`),
+        `customer-form-modal.tsx must expose name="${fieldName}"`
+      );
+    }
+
+    const viewPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "components",
+      "customers",
+      "customers-view.tsx"
+    );
+    const viewSrc = fs.readFileSync(viewPath, "utf8");
+    assert.ok(viewSrc.includes("Customers &amp; Bookings"));
+    assert.ok(viewSrc.includes('role="tab"'));
+    assert.ok(viewSrc.includes("<BookingsView"));
+    assert.match(viewSrc, /<CustomerFormModal[\s\S]*?services=\{services\}/);
   });
 });

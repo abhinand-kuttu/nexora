@@ -82,6 +82,8 @@ export interface CustomerWithStats extends CustomerRow {
   bookingCount: number;
   lastVisitDate: string | null;
   totalSpent: number;
+  latestServiceName: string | null;
+  servicesTaken: string[];
 }
 
 export interface BookingWithDetails extends BookingRow {

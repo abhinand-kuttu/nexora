@@ -15,6 +15,7 @@ import { Select } from "@/components/ui/select";
 function BookingFormInner({
   customers,
   activeServices,
+  defaultCustomerId,
   timezone,
   currency,
   onClose,
@@ -22,6 +23,7 @@ function BookingFormInner({
 }: {
   customers: CustomerRow[];
   activeServices: ServiceRow[];
+  defaultCustomerId?: string;
   timezone: string;
   currency: string;
   onClose: () => void;
@@ -45,6 +47,10 @@ function BookingFormInner({
 
   const selectedService = activeServices.find((s) => s.id === selectedServiceId);
   const defaultDate = getTodayIsoInTimezone(timezone);
+  const initialCustomerId =
+    defaultCustomerId && customers.some((c) => c.id === defaultCustomerId)
+      ? defaultCustomerId
+      : (customers[0]?.id ?? "");
 
   return (
     <form action={action} className="space-y-4">
@@ -57,7 +63,7 @@ function BookingFormInner({
       <Select
         label="Customer"
         name="customerId"
-        defaultValue={customers[0]?.id ?? ""}
+        defaultValue={initialCustomerId}
         required
         options={customers.map((c) => ({
           value: c.id,
@@ -148,6 +154,7 @@ export function BookingFormModal({
   onClose,
   customers,
   services,
+  defaultCustomerId,
   timezone,
   currency,
   onSaved,
@@ -156,6 +163,7 @@ export function BookingFormModal({
   onClose: () => void;
   customers: CustomerRow[];
   services: ServiceRow[];
+  defaultCustomerId?: string;
   timezone: string;
   currency: string;
   onSaved?: () => void;
@@ -188,8 +196,10 @@ export function BookingFormModal({
           </div>
         ) : (
           <BookingFormInner
+            key={defaultCustomerId ?? "default"}
             customers={customers}
             activeServices={activeServices}
+            defaultCustomerId={defaultCustomerId}
             timezone={timezone}
             currency={currency}
             onClose={onClose}

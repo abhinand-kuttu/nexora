@@ -3,8 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
-import { isValidUuid, validateCustomerInput } from "@/lib/validation";
+import {
+  isValidUuid,
+  validateBookingInput,
+  validateCustomerInput,
+} from "@/lib/validation";
+import type { BookingStatus } from "@/types/database";
 import type { ActionResult } from "@/types/nexora";
+
+const INITIAL_BOOKING_STATUSES: BookingStatus[] = [
+  "pending",
+  "confirmed",
+  "in_progress",
+  "completed",
+];
 
 function isMissingMarketingColumnError(
   error: { code?: string; message?: string } | null
@@ -37,7 +49,14 @@ export async function createCustomerAction(
   const notes = String(formData.get("notes") ?? "").trim();
   const marketingOptIn = parseMarketingOptInCheckbox(formData);
 
-  const fieldErrors = validateCustomerInput({
+  const serviceId = String(formData.get("serviceId") ?? "").trim();
+  const bookingDate = String(formData.get("bookingDate") ?? "").trim();
+  const bookingTime = String(formData.get("bookingTime") ?? "").trim();
+  const bookingStatus = (String(formData.get("bookingStatus") ?? "pending").trim() ||
+    "pending") as BookingStatus;
+  const bookingNotes = String(formData.get("bookingNotes") ?? "").trim();
+
+  const customerErrors = validateCustomerInput({
     fullName,
     phone,
     email,
@@ -47,18 +66,94 @@ export async function createCustomerAction(
     marketingOptIn,
   });
 
-  if (fieldErrors) {
+  const fieldErrors: Record<string, string[]> = {
+    ...(customerErrors ?? {}),
+  };
+
+  if (serviceId !== "") {
+    const rawBookingErrors = validateBookingInput({
+      customerId: "00000000-0000-4000-8000-000000000000",
+      serviceId,
+      bookingDate,
+      bookingTime,
+      status: bookingStatus,
+      notes: bookingNotes,
+    });
+    if (rawBookingErrors?.serviceId) {
+      fieldErrors.serviceId = rawBookingErrors.serviceId;
+    }
+    if (rawBookingErrors?.bookingDate) {
+      fieldErrors.bookingDate = rawBookingErrors.bookingDate;
+    }
+    if (rawBookingErrors?.bookingTime) {
+      fieldErrors.bookingTime = rawBookingErrors.bookingTime;
+    }
+    if (!INITIAL_BOOKING_STATUSES.includes(bookingStatus)) {
+      fieldErrors.bookingStatus = ["Select a valid initial booking status."];
+    }
+    if (rawBookingErrors?.notes) {
+      fieldErrors.bookingNotes = ["Booking notes must be 500 characters or fewer."];
+    }
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
     return {
       success: false,
-      error: "Please fix the highlighted customer fields.",
+      error: customerErrors
+        ? "Please fix the highlighted customer fields."
+        : "Please fix the highlighted booking fields.",
       fieldErrors,
     };
   }
 
   const supabase = await createServerSupabaseClient();
+  const businessId = workspace.activeBusiness.id;
+
+  let selectedService: {
+    id: string;
+    name: string;
+    price: number;
+    is_active: boolean;
+  } | null = null;
+
+  if (serviceId !== "") {
+    const { data: service, error: serviceError } = await supabase
+      .from("services")
+      .select("id, name, price, is_active")
+      .eq("id", serviceId)
+      .eq("business_id", businessId)
+      .maybeSingle();
+
+    if (serviceError) {
+      return { success: false, error: serviceError.message };
+    }
+
+    if (!service) {
+      return {
+        success: false,
+        error: "Selected service does not belong to this business workspace.",
+        fieldErrors: {
+          serviceId: ["Selected service does not belong to this business workspace."],
+        },
+      };
+    }
+
+    if (!service.is_active) {
+      return {
+        success: false,
+        error: "Selected service is inactive. Activate it or pick an active service.",
+        fieldErrors: {
+          serviceId: ["Selected service is inactive. Activate it or pick an active service."],
+        },
+      };
+    }
+
+    selectedService = service;
+  }
+
   const nowIso = new Date().toISOString();
   const baseInsert = {
-    business_id: workspace.activeBusiness.id,
+    business_id: businessId,
     full_name: fullName,
     phone,
     email: email || null,
@@ -73,20 +168,83 @@ export async function createCustomerAction(
     created_by: workspace.user.id,
   };
 
-  let { error } = await supabase.from("customers").insert({
-    ...baseInsert,
-    marketing_opt_in: marketingOptIn,
-    marketing_opt_in_at: marketingOptIn ? nowIso : null,
-    marketing_unsubscribed_at: null,
-  });
+  let { data: insertedCustomer, error } = await supabase
+    .from("customers")
+    .insert({
+      ...baseInsert,
+      marketing_opt_in: marketingOptIn,
+      marketing_opt_in_at: marketingOptIn ? nowIso : null,
+      marketing_unsubscribed_at: null,
+    })
+    .select("id")
+    .single();
 
   if (isMissingMarketingColumnError(error)) {
-    const fallback = await supabase.from("customers").insert(baseInsert);
+    const fallback = await supabase
+      .from("customers")
+      .insert(baseInsert)
+      .select("id")
+      .single();
+    insertedCustomer = fallback.data;
     error = fallback.error;
   }
 
-  if (error) {
-    return { success: false, error: error.message };
+  if (error || !insertedCustomer) {
+    return {
+      success: false,
+      error: error?.message ?? "Failed to create customer record.",
+    };
+  }
+
+  if (selectedService) {
+    const { error: bookingInsertError } = await supabase.from("bookings").insert({
+      business_id: businessId,
+      customer_id: insertedCustomer.id,
+      service_id: selectedService.id,
+      service_name: selectedService.name,
+      service_price: selectedService.price,
+      price_adjustment: 0,
+      adjustment_reason: "",
+      total_amount: selectedService.price,
+      booking_date: bookingDate,
+      booking_time: bookingTime,
+      status: bookingStatus,
+      notes: bookingNotes,
+      created_by: workspace.user.id,
+    });
+
+    if (bookingInsertError) {
+      const { data: deletedCustomer, error: rollbackError } = await supabase
+        .from("customers")
+        .delete()
+        .eq("id", insertedCustomer.id)
+        .eq("business_id", businessId)
+        .select("id")
+        .maybeSingle();
+
+      if (rollbackError || !deletedCustomer) {
+        revalidatePath("/dashboard");
+        revalidatePath("/dashboard/customers");
+        revalidatePath("/dashboard/marketing");
+        return {
+          success: false,
+          error: `Saved customer ${fullName}, but the booking could not be created (${bookingInsertError.message}). Please book the service directly on their row.`,
+        };
+      }
+
+      return { success: false, error: bookingInsertError.message };
+    }
+
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/customers");
+    revalidatePath("/dashboard/bookings");
+    revalidatePath("/dashboard/payments");
+    revalidatePath("/dashboard/reports");
+    revalidatePath("/dashboard/marketing");
+    return {
+      success: true,
+      message: `Added customer ${fullName} with booking for ${selectedService.name}.`,
+    };
   }
 
   revalidatePath("/dashboard");
@@ -164,6 +322,19 @@ export async function updateCustomerAction(
       .eq("business_id", workspace.activeBusiness.id);
     error = fallback.error;
   } else {
+    if (
+      marketingOptIn &&
+      existing?.marketing_unsubscribed_at &&
+      workspace.activeRole !== "owner" &&
+      workspace.activeRole !== "admin"
+    ) {
+      return {
+        success: false,
+        error:
+          "Only business owners or admins can re-opt in a customer who previously unsubscribed.",
+      };
+    }
+
     const nowIso = new Date().toISOString();
     const marketingUpdate = marketingOptIn
       ? {

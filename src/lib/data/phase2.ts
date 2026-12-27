@@ -48,12 +48,22 @@ export async function getBusinessCustomers(businessId: string): Promise<{
 
   const { data: bookingRows } = await supabase
     .from("bookings")
-    .select("customer_id, booking_date, status, amount_paid")
-    .eq("business_id", businessId);
+    .select("customer_id, booking_date, booking_time, status, amount_paid, service_name")
+    .eq("business_id", businessId)
+    .order("booking_date", { ascending: false })
+    .order("booking_time", { ascending: false })
+    .order("created_at", { ascending: false });
 
   const statsMap = new Map<
     string,
-    { bookingCount: number; lastVisitDate: string | null; totalSpent: number }
+    {
+      bookingCount: number;
+      lastVisitDate: string | null;
+      totalSpent: number;
+      latestServiceName: string | null;
+      servicesTaken: string[];
+      seenServices: Set<string>;
+    }
   >();
 
   for (const row of bookingRows ?? []) {
@@ -61,6 +71,9 @@ export async function getBusinessCustomers(businessId: string): Promise<{
       bookingCount: 0,
       lastVisitDate: null,
       totalSpent: 0,
+      latestServiceName: null,
+      servicesTaken: [],
+      seenServices: new Set<string>(),
     };
     existing.bookingCount += 1;
     if (!existing.lastVisitDate || row.booking_date > existing.lastVisitDate) {
@@ -68,6 +81,16 @@ export async function getBusinessCustomers(businessId: string): Promise<{
     }
     if (row.status !== "cancelled") {
       existing.totalSpent = roundMoney(existing.totalSpent + (Number(row.amount_paid) || 0));
+      const serviceName = (row.service_name ?? "").trim();
+      if (serviceName) {
+        if (!existing.latestServiceName) {
+          existing.latestServiceName = serviceName;
+        }
+        if (!existing.seenServices.has(serviceName)) {
+          existing.seenServices.add(serviceName);
+          existing.servicesTaken.push(serviceName);
+        }
+      }
     }
     statsMap.set(row.customer_id, existing);
   }
@@ -79,6 +102,8 @@ export async function getBusinessCustomers(businessId: string): Promise<{
       bookingCount: stats?.bookingCount ?? 0,
       lastVisitDate: stats?.lastVisitDate ?? null,
       totalSpent: stats?.totalSpent ?? 0,
+      latestServiceName: stats?.latestServiceName ?? null,
+      servicesTaken: stats?.servicesTaken ?? [],
     };
   });
 

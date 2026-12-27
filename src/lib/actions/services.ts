@@ -51,6 +51,7 @@ export async function createServiceAction(
   }
 
   revalidatePath("/dashboard/services");
+  revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/bookings");
   return { success: true, message: `Added service "${name}".` };
 }
@@ -105,6 +106,7 @@ export async function updateServiceAction(
   }
 
   revalidatePath("/dashboard/services");
+  revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/bookings");
   return { success: true, message: `Updated service "${name}".` };
 }
@@ -130,6 +132,7 @@ export async function toggleServiceActiveAction(
   }
 
   revalidatePath("/dashboard/services");
+  revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/bookings");
   return {
     success: true,
@@ -178,6 +181,7 @@ export async function deleteServiceAction(
   }
 
   revalidatePath("/dashboard/services");
+  revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/bookings");
   return { success: true, message: "Service deleted." };
 }

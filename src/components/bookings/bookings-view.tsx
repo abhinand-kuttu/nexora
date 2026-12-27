@@ -61,6 +61,7 @@ export function BookingsView({
   timezone,
   currency,
   migrationPending,
+  embedded = false,
 }: {
   bookings: BookingWithDetails[];
   customers: CustomerRow[];
@@ -68,6 +69,7 @@ export function BookingsView({
   timezone: string;
   currency: string;
   migrationPending: boolean;
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const todayIso = getTodayIsoInTimezone(timezone);
@@ -116,29 +118,31 @@ export function BookingsView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-              Bookings
-            </h2>
-            <Badge variant="brand">{bookings.length} total</Badge>
+      {!embedded && (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                Bookings
+              </h2>
+              <Badge variant="brand">{bookings.length} total</Badge>
+            </div>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              Schedule customer visits, track service status, and manage payments.
+            </p>
           </div>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Schedule customer visits, track service status, and manage payments.
-          </p>
+
+          <Button
+            onClick={() => setCreateOpen(true)}
+            disabled={migrationPending}
+            leftIcon={<Plus className="h-4 w-4" />}
+          >
+            New booking
+          </Button>
         </div>
+      )}
 
-        <Button
-          onClick={() => setCreateOpen(true)}
-          disabled={migrationPending}
-          leftIcon={<Plus className="h-4 w-4" />}
-        >
-          New booking
-        </Button>
-      </div>
-
-      {migrationPending && <Phase2MigrationNotice />}
+      {!embedded && migrationPending && <Phase2MigrationNotice />}
 
       {feedback && (
         <Alert variant="success" title="Booking updated">

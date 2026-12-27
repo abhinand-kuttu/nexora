@@ -10,10 +10,10 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
   },
   {
     id: "customers",
-    label: "Customers",
+    label: "Customers & Bookings",
     href: "/dashboard/customers",
     icon: "users",
-    description: "Customer profiles, vehicles & visit history",
+    description: "Customer profiles, services taken & bookings",
   },
   {
     id: "services",
@@ -21,13 +21,6 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     href: "/dashboard/services",
     icon: "sparkles",
     description: "Wash packages, pricing & active catalog",
-  },
-  {
-    id: "bookings",
-    label: "Bookings",
-    href: "/dashboard/bookings",
-    icon: "calendar-clock",
-    description: "Appointment scheduling & status workflow",
   },
   {
     id: "payments",

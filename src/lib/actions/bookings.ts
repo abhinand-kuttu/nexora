@@ -110,6 +110,7 @@ export async function createBookingAction(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/bookings");
   revalidatePath("/dashboard/payments");
   revalidatePath("/dashboard/reports");
@@ -142,6 +143,7 @@ export async function updateBookingStatusAction(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/bookings");
   revalidatePath("/dashboard/payments");
   revalidatePath("/dashboard/reports");
@@ -210,6 +212,7 @@ export async function adjustBookingPriceAction(
   }
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/customers");
   revalidatePath("/dashboard/bookings");
   revalidatePath("/dashboard/payments");
   revalidatePath("/dashboard/reports");
