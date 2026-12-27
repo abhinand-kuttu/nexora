@@ -242,6 +242,96 @@ describe("Phase 6 Static App & SEO Audit", () => {
       );
     }
   });
+
+  it("exposes Razorpay KYC compliance pages (/privacy, /terms, /refund-policy) with PublicHeader, PublicFooter, and no service-role references", () => {
+    const legalPages = [
+      path.join(PROJECT_ROOT, "src", "app", "privacy", "page.tsx"),
+      path.join(PROJECT_ROOT, "src", "app", "terms", "page.tsx"),
+      path.join(PROJECT_ROOT, "src", "app", "refund-policy", "page.tsx"),
+    ];
+
+    for (const filePath of legalPages) {
+      assert.equal(fs.existsSync(filePath), true, `Missing legal page: ${filePath}`);
+      const content = fs.readFileSync(filePath, "utf8");
+      assert.ok(
+        content.includes("PublicHeader"),
+        `${filePath} must import and render PublicHeader`
+      );
+      assert.ok(
+        content.includes("PublicFooter"),
+        `${filePath} must import and render PublicFooter`
+      );
+      assert.equal(
+        content.includes("SUPABASE_SERVICE_ROLE_KEY"),
+        false,
+        `${filePath} must never reference SUPABASE_SERVICE_ROLE_KEY`
+      );
+    }
+  });
+
+  it("links to /privacy, /terms, and /refund-policy from PublicFooter and includes them in sitemap.ts without /dashboard", () => {
+    const footerContent = fs.readFileSync(
+      path.join(PROJECT_ROOT, "src", "components", "marketing", "public-footer.tsx"),
+      "utf8"
+    );
+    const sitemapContent = fs.readFileSync(
+      path.join(PROJECT_ROOT, "src", "app", "sitemap.ts"),
+      "utf8"
+    );
+
+    for (const route of ["/privacy", "/terms", "/refund-policy"]) {
+      assert.ok(
+        footerContent.includes(`"${route}"`),
+        `public-footer.tsx must link to ${route}`
+      );
+      assert.ok(
+        sitemapContent.includes(`\`\${BASE_URL}${route}\``),
+        `sitemap.ts must include ${route}`
+      );
+    }
+
+    assert.equal(
+      sitemapContent.includes("/dashboard"),
+      false,
+      "sitemap.ts must never include /dashboard routes"
+    );
+  });
+
+  it("reads only non-secret NEXT_PUBLIC_* env vars in src/lib/legal/company.ts", () => {
+    const companyPath = path.join(PROJECT_ROOT, "src", "lib", "legal", "company.ts");
+    const content = fs.readFileSync(companyPath, "utf8");
+
+    assert.equal(
+      content.includes("process.env["),
+      false,
+      "company.ts must not use bracket-indexed process.env access"
+    );
+
+    const envMatches = [...content.matchAll(/process\.env\.([A-Za-z0-9_]+)/g)];
+    assert.ok(
+      envMatches.length > 0,
+      "company.ts should read optional NEXT_PUBLIC_* company metadata"
+    );
+
+    for (const [, envName] of envMatches) {
+      assert.ok(
+        envName.startsWith("NEXT_PUBLIC_"),
+        `company.ts must only read NEXT_PUBLIC_* variables (found ${envName})`
+      );
+    }
+
+    for (const secretKey of [
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "RAZORPAY_KEY_SECRET",
+      "WHATSAPP_ACCESS_TOKEN",
+    ]) {
+      assert.equal(
+        content.includes(secretKey),
+        false,
+        `company.ts must never reference ${secretKey}`
+      );
+    }
+  });
 });
 
 interface NextHeaderEntry {

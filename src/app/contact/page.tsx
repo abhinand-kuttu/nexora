@@ -3,6 +3,7 @@ import Link from "next/link";
 import { io } from "next/cache";
 import type { Metadata } from "next";
 import {
+  Building2,
   Clock,
   CreditCard,
   HeadphonesIcon,
@@ -19,6 +20,7 @@ import {
   getAuthenticatedProfileOrNull,
   getUserMemberships,
 } from "@/lib/data/workspace";
+import { getPublicCompanyProfile } from "@/lib/legal/company";
 import type { SupportTopic } from "@/types/database";
 
 export const metadata: Metadata = {
@@ -117,6 +119,8 @@ async function ContactFormSection({
 export default function ContactPage(props: {
   searchParams: Promise<{ topic?: string }>;
 }) {
+  const company = getPublicCompanyProfile();
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--background)] nexora-grid-bg">
       <PublicHeader activePath="/contact" />
@@ -152,7 +156,7 @@ export default function ContactPage(props: {
                     Support Hours
                   </p>
                   <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                    Mon–Sat, 10:00 AM – 7:00 PM IST
+                    {company.supportHours}
                   </h2>
                 </div>
               </div>
@@ -161,6 +165,101 @@ export default function ContactPage(props: {
                 our onboarding, billing, and engineering team can follow up with
                 full context.
               </p>
+            </div>
+
+            <div className="nexora-panel rounded-2xl p-5 sm:p-6 space-y-3.5">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-400">
+                  <Building2 className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                    Business &amp; Compliance Details
+                  </p>
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                    {company.legalName}
+                  </h2>
+                </div>
+              </div>
+
+              <dl className="space-y-2 text-xs text-slate-600 dark:text-slate-400">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <dt className="font-medium text-slate-700 dark:text-slate-300">
+                    Support Hours
+                  </dt>
+                  <dd>{company.supportHours}</dd>
+                </div>
+                {company.supportEmail ? (
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <dt className="font-medium text-slate-700 dark:text-slate-300">
+                      Support Email
+                    </dt>
+                    <dd>
+                      <a
+                        href={`mailto:${company.supportEmail}`}
+                        className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                      >
+                        {company.supportEmail}
+                      </a>
+                    </dd>
+                  </div>
+                ) : null}
+                {company.supportPhone ? (
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <dt className="font-medium text-slate-700 dark:text-slate-300">
+                      Support Phone
+                    </dt>
+                    <dd>
+                      <a
+                        href={`tel:${company.supportPhone}`}
+                        className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                      >
+                        {company.supportPhone}
+                      </a>
+                    </dd>
+                  </div>
+                ) : null}
+                {company.businessAddress ? (
+                  <div className="space-y-0.5 pt-0.5">
+                    <dt className="font-medium text-slate-700 dark:text-slate-300">
+                      Business Address
+                    </dt>
+                    <dd className="leading-relaxed">
+                      {company.businessAddress}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+
+              {!company.supportEmail &&
+              !company.supportPhone &&
+              !company.businessAddress ? (
+                <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                  Use the support form on this page for onboarding, billing,
+                  refund, or compliance inquiries.
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-200/80 dark:border-slate-800/80 pt-3 text-xs">
+                <Link
+                  href="/privacy"
+                  className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                >
+                  Privacy Policy
+                </Link>
+                <Link
+                  href="/terms"
+                  className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                >
+                  Terms &amp; Conditions
+                </Link>
+                <Link
+                  href="/refund-policy"
+                  className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                >
+                  Cancellation &amp; Refund Policy
+                </Link>
+              </div>
             </div>
 
             {GUIDANCE_CARDS.map((item) => {
