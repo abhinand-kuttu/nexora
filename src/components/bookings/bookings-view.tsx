@@ -62,6 +62,7 @@ export function BookingsView({
   currency,
   migrationPending,
   embedded = false,
+  onNewBooking,
 }: {
   bookings: BookingWithDetails[];
   customers: CustomerRow[];
@@ -70,6 +71,7 @@ export function BookingsView({
   currency: string;
   migrationPending: boolean;
   embedded?: boolean;
+  onNewBooking?: () => void;
 }) {
   const router = useRouter();
   const todayIso = getTodayIsoInTimezone(timezone);
@@ -133,7 +135,7 @@ export function BookingsView({
           </div>
 
           <Button
-            onClick={() => setCreateOpen(true)}
+            onClick={() => (onNewBooking ? onNewBooking() : setCreateOpen(true))}
             disabled={migrationPending}
             leftIcon={<Plus className="h-4 w-4" />}
           >
@@ -242,7 +244,7 @@ export function BookingsView({
           action={
             !migrationPending && !search && statusFilter === "all" && !dateFilter ? (
               <Button
-                onClick={() => setCreateOpen(true)}
+                onClick={() => (onNewBooking ? onNewBooking() : setCreateOpen(true))}
                 leftIcon={<Plus className="h-4 w-4" />}
               >
                 Create your first booking

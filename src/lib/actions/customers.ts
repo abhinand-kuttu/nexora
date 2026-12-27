@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
 import {
   isValidUuid,
+  normalizeIndianPhoneInput,
   validateBookingInput,
   validateCustomerInput,
 } from "@/lib/validation";
@@ -42,7 +43,7 @@ export async function createCustomerAction(
   const workspace = await getWorkspaceContextOrRedirect();
 
   const fullName = String(formData.get("fullName") ?? "").trim();
-  const phone = String(formData.get("phone") ?? "").trim();
+  const phone = normalizeIndianPhoneInput(String(formData.get("phone") ?? ""));
   const email = String(formData.get("email") ?? "").trim();
   const vehicleNumber = String(formData.get("vehicleNumber") ?? "").trim().toUpperCase();
   const vehicleModel = String(formData.get("vehicleModel") ?? "").trim();
@@ -265,7 +266,7 @@ export async function updateCustomerAction(
   }
 
   const fullName = String(formData.get("fullName") ?? "").trim();
-  const phone = String(formData.get("phone") ?? "").trim();
+  const phone = normalizeIndianPhoneInput(String(formData.get("phone") ?? ""));
   const email = String(formData.get("email") ?? "").trim();
   const vehicleNumber = String(formData.get("vehicleNumber") ?? "").trim().toUpperCase();
   const vehicleModel = String(formData.get("vehicleModel") ?? "").trim();

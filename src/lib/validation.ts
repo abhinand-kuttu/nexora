@@ -34,6 +34,37 @@ export function isValidPhone(value: string): boolean {
   return PHONE_REGEX.test(value.trim());
 }
 
+/**
+ * Normalizes 10-digit, 0-prefixed, or 91-prefixed Indian phone numbers into
+ * compact `+91XXXXXXXXXX` format while leaving international (`+1`, `+44`, etc.),
+ * short local, and incomplete inputs intact for validation.
+ */
+export function normalizeIndianPhoneInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+
+  const digitsOnly = trimmed.replace(/\D/g, "");
+
+  if (!trimmed.startsWith("+")) {
+    if (/^\d{10}$/.test(digitsOnly)) {
+      return `+91${digitsOnly}`;
+    }
+    if (/^0\d{10}$/.test(digitsOnly)) {
+      return `+91${digitsOnly.slice(1)}`;
+    }
+    if (/^91\d{10}$/.test(digitsOnly)) {
+      return `+91${digitsOnly.slice(2)}`;
+    }
+    return trimmed;
+  }
+
+  if (trimmed.startsWith("+91") && /^91\d{10}$/.test(digitsOnly)) {
+    return `+91${digitsOnly.slice(2)}`;
+  }
+
+  return trimmed;
+}
+
 export function isValidUuid(value: string): boolean {
   return UUID_REGEX.test(value.trim());
 }

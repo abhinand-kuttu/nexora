@@ -9,6 +9,8 @@ import {
   roundMoney,
 } from "../src/lib/analytics";
 import {
+  isValidPhone,
+  normalizeIndianPhoneInput,
   validateBookingAdjustmentInput,
   validateBookingInput,
   validateCustomerInput,
@@ -504,5 +506,77 @@ describe("Phase 2 Unified Customers & Bookings Regression Tests", () => {
     assert.ok(viewSrc.includes('role="tab"'));
     assert.ok(viewSrc.includes("<BookingsView"));
     assert.match(viewSrc, /<CustomerFormModal[\s\S]*?services=\{services\}/);
+  });
+
+  it("normalizes Indian +91 phone inputs while preserving explicit international and short numbers", () => {
+    assert.equal(normalizeIndianPhoneInput("9876543210"), "+919876543210");
+    assert.equal(normalizeIndianPhoneInput("5246123654"), "+915246123654");
+    assert.equal(normalizeIndianPhoneInput("09876543210"), "+919876543210");
+    assert.equal(normalizeIndianPhoneInput("919876543210"), "+919876543210");
+    assert.equal(normalizeIndianPhoneInput("+91 98765 43210"), "+919876543210");
+
+    assert.equal(normalizeIndianPhoneInput("+1 555 234 5678"), "+1 555 234 5678");
+    assert.equal(normalizeIndianPhoneInput("+44 20 7946 0958"), "+44 20 7946 0958");
+    assert.equal(normalizeIndianPhoneInput("555-0192"), "555-0192");
+
+    const untouchedPrefill = normalizeIndianPhoneInput("+91 ");
+    assert.equal(untouchedPrefill, "+91");
+    assert.equal(isValidPhone(untouchedPrefill), false);
+  });
+
+  it("normalizes Indian phone inputs in both createCustomerAction and updateCustomerAction", () => {
+    const customersActionPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "lib",
+      "actions",
+      "customers.ts"
+    );
+    const actionSrc = fs.readFileSync(customersActionPath, "utf8");
+
+    assert.match(
+      actionSrc,
+      /export async function createCustomerAction[\s\S]*?normalizeIndianPhoneInput\(String\(formData\.get\("phone"\)\s*\?\?\s*""\)\)/
+    );
+    assert.match(
+      actionSrc,
+      /export async function updateCustomerAction[\s\S]*?normalizeIndianPhoneInput\(String\(formData\.get\("phone"\)\s*\?\?\s*""\)\)/
+    );
+  });
+
+  it("renders unified Add Customer & Booking modal with existing customer booking selection and +91 default phone", () => {
+    const modalPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "components",
+      "customers",
+      "customer-form-modal.tsx"
+    );
+    const modalSrc = fs.readFileSync(modalPath, "utf8");
+
+    assert.ok(
+      modalSrc.includes('title={isEditing ? "Edit Customer" : "Add Customer & Booking"}'),
+      "Modal title must reflect unified Add Customer & Booking flow"
+    );
+    assert.ok(
+      modalSrc.includes('import { createBookingAction } from "@/lib/actions/bookings";'),
+      "CustomerFormModal must import createBookingAction for existing customer bookings"
+    );
+    assert.match(
+      modalSrc,
+      /existingCustomer\s*\?\s*createBookingAction\s*:\s*createCustomerAction/
+    );
+    assert.ok(
+      modalSrc.includes('"+ Add New Customer (enter new details)"'),
+      "Modal must expose existing customer selector with Add New Customer option"
+    );
+    assert.ok(
+      modalSrc.includes('defaultValue={customer?.phone ?? "+91 "}'),
+      "Customer phone input must default to +91 "
+    );
+    assert.ok(
+      modalSrc.includes('placeholder="+91 98765 43210"'),
+      "Customer phone input must display Indian +91 placeholder"
+    );
   });
 });

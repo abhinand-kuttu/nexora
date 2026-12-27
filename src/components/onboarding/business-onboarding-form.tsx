@@ -222,7 +222,7 @@ export function BusinessOnboardingForm({
               name="phone"
               type="tel"
               defaultValue={defaultPhone}
-              placeholder="+1 555 234 5678"
+              placeholder="+91 98765 43210"
               required
               leftIcon={<Phone className="h-4 w-4" />}
               error={state?.fieldErrors?.phone?.[0]}
@@ -234,7 +234,7 @@ export function BusinessOnboardingForm({
               label="Business Address"
               name="address"
               rows={3}
-              placeholder="480 Bayshore Blvd, Suite 12, Austin, TX 78701"
+              placeholder="MG Road, Muvattupuzha, Kerala 686661"
               required
               error={state?.fieldErrors?.address?.[0]}
               hint="Used on invoices, booking confirmations, and branch profile."

@@ -103,7 +103,7 @@ export function AccountSettingsForm({
                 name="phone"
                 type="tel"
                 defaultValue={profile.phone}
-                placeholder="+1 555 234 5678"
+                placeholder="+91 98765 43210"
                 leftIcon={<Phone className="h-4 w-4" />}
                 error={profileState?.fieldErrors?.phone?.[0]}
               />

@@ -106,7 +106,7 @@ export function RegisterForm() {
             name="phone"
             type="tel"
             autoComplete="tel"
-            placeholder="+1 555 234 5678"
+            placeholder="+91 98765 43210"
             leftIcon={<Phone className="h-4 w-4" />}
             hint="Optional now; confirmed during business setup."
           />

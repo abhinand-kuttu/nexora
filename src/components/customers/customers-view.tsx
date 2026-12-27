@@ -33,7 +33,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { Phase2MigrationNotice } from "@/components/dashboard/phase2-migration-notice";
-import { BookingFormModal } from "@/components/bookings/booking-form-modal";
 import { BookingsView } from "@/components/bookings/bookings-view";
 import { CustomerFormModal } from "./customer-form-modal";
 
@@ -73,10 +72,7 @@ export function CustomersView({
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<CustomerRow | null>(null);
-  const [bookingModalOpen, setBookingModalOpen] = useState(false);
-  const [bookingCustomerId, setBookingCustomerId] = useState<string | undefined>(
-    undefined
-  );
+  const [preselectedCustomerId, setPreselectedCustomerId] = useState<string>("");
   const [deletingCustomer, setDeletingCustomer] =
     useState<CustomerWithStats | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -109,17 +105,20 @@ export function CustomersView({
 
   const handleOpenAdd = () => {
     setEditingCustomer(null);
+    setPreselectedCustomerId("");
     setModalOpen(true);
   };
 
   const handleOpenEdit = (customer: CustomerWithStats) => {
     setEditingCustomer(customer);
+    setPreselectedCustomerId("");
     setModalOpen(true);
   };
 
-  const handleOpenBookingModal = (customerId?: string) => {
-    setBookingCustomerId(customerId);
-    setBookingModalOpen(true);
+  const handleOpenNewBooking = (customerId?: string) => {
+    setEditingCustomer(null);
+    setPreselectedCustomerId(customerId ?? customers[0]?.id ?? "");
+    setModalOpen(true);
   };
 
   const handleDeleteConfirm = () => {
@@ -185,7 +184,7 @@ export function CustomersView({
           </Button>
           <Button
             variant="secondary"
-            onClick={() => handleOpenBookingModal()}
+            onClick={() => handleOpenNewBooking()}
             disabled={migrationPending}
             leftIcon={<CalendarPlus className="h-4 w-4" />}
           >
@@ -286,14 +285,14 @@ export function CustomersView({
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#0A101E]/90 dark:text-slate-400">
                     <tr>
-                      <th className="px-5 py-3.5">Customer</th>
-                      <th className="px-5 py-3.5">Vehicle</th>
-                      <th className="px-5 py-3.5">Services Taken</th>
-                      <th className="px-5 py-3.5">Visits</th>
-                      <th className="px-5 py-3.5">Collected</th>
-                      <th className="px-5 py-3.5">Last Visit</th>
-                      <th className="px-5 py-3.5">WhatsApp Marketing</th>
-                      <th className="px-5 py-3.5 text-right">Actions</th>
+                      <th className="px-4 py-3.5">Customer</th>
+                      <th className="px-4 py-3.5">Vehicle</th>
+                      <th className="px-4 py-3.5">Services Taken</th>
+                      <th className="px-4 py-3.5">Visits</th>
+                      <th className="px-4 py-3.5">Collected</th>
+                      <th className="px-4 py-3.5">Last Visit</th>
+                      <th className="px-4 py-3.5">WhatsApp Marketing</th>
+                      <th className="px-4 py-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
@@ -307,7 +306,7 @@ export function CustomersView({
                           key={customer.id}
                           className="hover:bg-slate-50/80 dark:hover:bg-slate-800/25 transition-colors"
                         >
-                          <td className="px-5 py-4">
+                          <td className="px-4 py-3.5">
                             <Link
                               href={`/dashboard/customers/${customer.id}`}
                               className="font-medium text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors"
@@ -327,7 +326,7 @@ export function CustomersView({
                             </div>
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td className="px-4 py-3.5">
                             {customer.vehicle_number || customer.vehicle_model ? (
                               <div className="space-y-0.5">
                                 {customer.vehicle_number && (
@@ -349,21 +348,24 @@ export function CustomersView({
                             )}
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td className="px-4 py-3.5">
                             {customer.servicesTaken.length > 0 ? (
                               <div
                                 className="flex flex-wrap items-center gap-1.5 max-w-[220px]"
                                 title={customer.servicesTaken.join(", ")}
                               >
                                 {visibleServices.map((serviceName) => (
-                                  <Badge key={serviceName} variant="brand">
+                                  <span
+                                    key={serviceName}
+                                    className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium leading-snug whitespace-normal text-blue-800 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-300"
+                                  >
                                     {serviceName}
-                                  </Badge>
+                                  </span>
                                 ))}
                                 {remainingServices > 0 && (
-                                  <Badge variant="default">
+                                  <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium leading-snug whitespace-normal text-slate-700 dark:border-slate-700/80 dark:bg-slate-800/90 dark:text-slate-300">
                                     +{remainingServices} more
-                                  </Badge>
+                                  </span>
                                 )}
                               </div>
                             ) : (
@@ -373,23 +375,23 @@ export function CustomersView({
                             )}
                           </td>
 
-                          <td className="px-5 py-4 tabular-nums">
+                          <td className="px-4 py-3.5 tabular-nums">
                             <Badge variant={customer.bookingCount > 0 ? "brand" : "default"}>
                               {customer.bookingCount} visits
                             </Badge>
                           </td>
 
-                          <td className="px-5 py-4 font-medium text-slate-900 dark:text-slate-100 tabular-nums">
+                          <td className="px-4 py-3.5 font-medium text-slate-900 dark:text-slate-100 tabular-nums">
                             {formatCurrency(customer.totalSpent, currency)}
                           </td>
 
-                          <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                          <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
                             {customer.lastVisitDate
                               ? formatShortDate(customer.lastVisitDate)
                               : "Never"}
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td className="px-4 py-3.5">
                             <div className="flex flex-wrap items-center gap-2">
                               {customerMarketingBadge(customer)}
                               <Button
@@ -408,11 +410,11 @@ export function CustomersView({
                             </div>
                           </td>
 
-                          <td className="px-5 py-4">
+                          <td className="px-4 py-3.5">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => handleOpenBookingModal(customer.id)}
+                                onClick={() => handleOpenNewBooking(customer.id)}
                                 disabled={migrationPending}
                                 title={`Book service for ${customer.full_name}`}
                                 className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50 dark:border-blue-500/35 dark:bg-blue-600/20 dark:text-blue-200 dark:hover:bg-blue-600/35 transition-colors cursor-pointer"
@@ -471,13 +473,19 @@ export function CustomersView({
           timezone={timezone}
           currency={currency}
           migrationPending={migrationPending}
+          onNewBooking={() => handleOpenNewBooking()}
         />
       )}
 
       <CustomerFormModal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setModalOpen(false);
+          setPreselectedCustomerId("");
+        }}
         customer={editingCustomer}
+        customers={customers}
+        defaultSelectedCustomerId={preselectedCustomerId}
         services={services}
         timezone={timezone}
         currency={currency}
@@ -488,23 +496,6 @@ export function CustomersView({
                 ? "Customer updated successfully."
                 : "Customer added successfully.")
           );
-          router.refresh();
-        }}
-      />
-
-      <BookingFormModal
-        open={bookingModalOpen}
-        onClose={() => {
-          setBookingModalOpen(false);
-          setBookingCustomerId(undefined);
-        }}
-        customers={customers}
-        services={services}
-        defaultCustomerId={bookingCustomerId}
-        timezone={timezone}
-        currency={currency}
-        onSaved={() => {
-          setFeedback("Booking created successfully.");
           router.refresh();
         }}
       />
