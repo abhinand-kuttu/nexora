@@ -118,41 +118,72 @@ export function DashboardShell({
   const initials = getInitials(displayName, workspace.user.email);
   const pageMeta = getPageHeaderMeta(pathname);
 
+  const dailyNavItems = DASHBOARD_NAV_ITEMS.filter(
+    (item) => item.section !== "growth"
+  );
+  const growthNavItems = DASHBOARD_NAV_ITEMS.filter(
+    (item) => item.section === "growth"
+  );
+
+  const renderNavLink = (
+    item: (typeof DASHBOARD_NAV_ITEMS)[number],
+    collapsed: boolean,
+    onNavigate?: () => void
+  ) => {
+    const active = isRouteActive(pathname, item.href);
+    return (
+      <Link
+        key={item.id}
+        href={item.href}
+        onClick={onNavigate}
+        title={collapsed ? item.label : undefined}
+        className={`group flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
+          active
+            ? "bg-gradient-to-r from-blue-50 to-indigo-50/70 text-blue-700 border border-blue-200 shadow-xs dark:from-blue-600/20 dark:to-indigo-600/10 dark:text-white dark:border-blue-500/30 dark:shadow-sm"
+            : "text-slate-600 border border-transparent hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100"
+        }`}
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <NavIcon
+            name={item.icon}
+            className={`h-4 w-4 shrink-0 transition-colors ${
+              active
+                ? "text-blue-600 dark:text-blue-400"
+                : "text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200"
+            }`}
+          />
+          {!collapsed && <span className="truncate">{item.label}</span>}
+        </span>
+        {!collapsed && item.badge && (
+          <span className="rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-400">
+            {item.badge}
+          </span>
+        )}
+      </Link>
+    );
+  };
+
   const renderSidebarLinks = (collapsed: boolean, onNavigate?: () => void) => (
     <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2" aria-label="Sidebar">
-      {DASHBOARD_NAV_ITEMS.map((item) => {
-        const active = isRouteActive(pathname, item.href);
-        return (
-          <Link
-            key={item.id}
-            href={item.href}
-            onClick={onNavigate}
-            title={collapsed ? item.label : undefined}
-            className={`group flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
-              active
-                ? "bg-gradient-to-r from-blue-50 to-indigo-50/70 text-blue-700 border border-blue-200 shadow-xs dark:from-blue-600/20 dark:to-indigo-600/10 dark:text-white dark:border-blue-500/30 dark:shadow-sm"
-                : "text-slate-600 border border-transparent hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100"
-            }`}
-          >
-            <span className="flex min-w-0 items-center gap-3">
-              <NavIcon
-                name={item.icon}
-                className={`h-4 w-4 shrink-0 transition-colors ${
-                  active
-                    ? "text-blue-600 dark:text-blue-400"
-                    : "text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200"
-                }`}
-              />
-              {!collapsed && <span className="truncate">{item.label}</span>}
-            </span>
-            {!collapsed && item.badge && (
-              <span className="rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-400">
-                {item.badge}
-              </span>
-            )}
-          </Link>
-        );
-      })}
+      <div className="space-y-1">
+        {!collapsed && (
+          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+            Daily Desk
+          </p>
+        )}
+        {dailyNavItems.map((item) => renderNavLink(item, collapsed, onNavigate))}
+      </div>
+
+      {growthNavItems.length > 0 && (
+        <div className="pt-3 mt-3 border-t border-slate-200/80 dark:border-slate-800/80 space-y-1">
+          {!collapsed && (
+            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+              Growth &amp; Settings
+            </p>
+          )}
+          {growthNavItems.map((item) => renderNavLink(item, collapsed, onNavigate))}
+        </div>
+      )}
 
       {isPlatformAdmin && (
         <div className="pt-3 mt-3 border-t border-slate-200/80 dark:border-slate-800/80 space-y-1">
@@ -347,13 +378,6 @@ export function DashboardShell({
               <ShieldCheck className="h-3 w-3" />
               {workspace.activeBusiness.category?.name ?? "Business"}
             </Badge>
-
-            <div className="hidden sm:flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800/90 dark:bg-[#0E1528] px-3 py-1.5 text-xs">
-              <span className="text-slate-500 dark:text-slate-400">Tenant</span>
-              <span className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
-                {workspace.activeBusiness.id.slice(0, 8)}
-              </span>
-            </div>
 
             <ThemeToggle />
 

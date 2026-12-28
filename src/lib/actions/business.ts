@@ -27,8 +27,9 @@ export async function registerBusinessAction(
     phone: String(formData.get("phone") ?? "").trim(),
     categoryId: String(formData.get("categoryId") ?? "").trim(),
     address: String(formData.get("address") ?? "").trim(),
-    timezone: String(formData.get("timezone") ?? "UTC").trim() || "UTC",
-    currency: String(formData.get("currency") ?? "USD").trim() || "USD",
+    timezone:
+      String(formData.get("timezone") ?? "Asia/Kolkata").trim() || "Asia/Kolkata",
+    currency: String(formData.get("currency") ?? "INR").trim() || "INR",
   };
 
   const fieldErrors = validateBusinessInput(input);
@@ -164,8 +165,9 @@ export async function updateBusinessProfileAction(
     phone: String(formData.get("phone") ?? "").trim(),
     categoryId: String(formData.get("categoryId") ?? "").trim(),
     address: String(formData.get("address") ?? "").trim(),
-    timezone: String(formData.get("timezone") ?? "UTC").trim() || "UTC",
-    currency: String(formData.get("currency") ?? "USD").trim() || "USD",
+    timezone:
+      String(formData.get("timezone") ?? "Asia/Kolkata").trim() || "Asia/Kolkata",
+    currency: String(formData.get("currency") ?? "INR").trim() || "INR",
   };
 
   if (!isValidUuid(businessId)) {

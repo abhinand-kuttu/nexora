@@ -7,7 +7,7 @@ import {
   CreditCard,
   Plus,
   Settings,
-  ShieldCheck,
+  Sparkles,
   Users,
   Wallet,
 } from "lucide-react";
@@ -45,6 +45,35 @@ export function OverviewView({
     cancelled,
   } = analytics.todaysBookingsBreakdown;
 
+  const showQuickStart =
+    analytics.totalCustomers === 0 ||
+    (analytics.recentActivity.length === 0 &&
+      analytics.totalRevenueRecordedAllTime === 0);
+
+  const quickStartSteps = [
+    {
+      step: 1,
+      title: "Add Services & Prices",
+      description: "Set up wash packages, duration, and pricing for your shop.",
+      href: "/dashboard/services",
+      cta: "Open Services",
+    },
+    {
+      step: 2,
+      title: "Add Customer & Book Service",
+      description: "Save vehicle details and schedule your first appointment.",
+      href: "/dashboard/customers",
+      cta: "Open Customers",
+    },
+    {
+      step: 3,
+      title: "Collect Cash / UPI Payment",
+      description: "Record payments and track any pending customer balance.",
+      href: "/dashboard/payments",
+      cta: "Open Payments",
+    },
+  ] as const;
+
   return (
     <div className="space-y-6">
       {/* Workspace Header */}
@@ -58,22 +87,23 @@ export function OverviewView({
               <Car className="h-3 w-3" />
               {activeBusiness.category?.name ?? "Car Wash"}
             </Badge>
-            <Badge variant="success">Live Data</Badge>
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400">
             Welcome back,{" "}
             <span className="text-slate-900 dark:text-slate-200 font-medium">
               {workspace.profile.full_name || activeBusiness.owner_name}
             </span>
-            . Operational metrics for{" "}
-            <span className="font-mono text-slate-800 dark:text-slate-300">{analytics.todayIso}</span>{" "}
-            ({activeBusiness.timezone}).
+            . Operational summary for{" "}
+            <span className="font-mono text-slate-800 dark:text-slate-300">
+              {analytics.todayIso}
+            </span>
+            .
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
-            href="/dashboard/bookings"
+            href="/dashboard/customers?tab=bookings"
             className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-[#19243D] dark:hover:text-white transition-colors"
           >
             <Plus className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
@@ -90,6 +120,50 @@ export function OverviewView({
       </div>
 
       {migrationPending && <Phase2MigrationNotice />}
+
+      {showQuickStart && (
+        <Card className="border-blue-200/90 bg-gradient-to-br from-blue-50/70 via-white to-indigo-50/50 dark:border-blue-500/30 dark:from-blue-950/30 dark:via-[#0B1222] dark:to-indigo-950/20">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <CardTitle className="text-base">Quick Start (3 Steps)</CardTitle>
+              </div>
+              <Badge variant="brand">Get started in minutes</Badge>
+            </div>
+            <CardDescription>
+              Follow these 3 quick steps to start taking bookings and recording payments.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-3">
+            {quickStartSteps.map((item) => (
+              <Link
+                key={item.step}
+                href={item.href}
+                className="group flex flex-col justify-between gap-3 rounded-xl border border-slate-200/90 bg-white/90 p-4 hover:border-blue-300 hover:shadow-sm dark:border-slate-800 dark:bg-[#0E1629]/90 dark:hover:border-blue-500/50 transition-all"
+              >
+                <div className="space-y-1.5">
+                  <span className="inline-flex h-6 items-center rounded-md bg-blue-50 px-2 text-[11px] font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                    Step {item.step}
+                  </span>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors">
+                    {item.title}
+                  </p>
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    {item.description}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400">
+                  {item.cta}
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </span>
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Live KPI Cards — Explicitly Distinguishing Revenue Recorded vs. Money Collected */}
       <section aria-label="Live business analytics">
@@ -287,18 +361,12 @@ export function OverviewView({
           )}
         </Card>
 
-        {/* Tenant & Ledger Snapshot */}
+        {/* Shop Summary */}
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle>Ledger &amp; Workspace</CardTitle>
-              <Badge variant="success">
-                <ShieldCheck className="h-3 w-3" />
-                RLS Active
-              </Badge>
-            </div>
+            <CardTitle>Shop Summary</CardTitle>
             <CardDescription>
-              Cumulative billing vs. cash collected for this tenant.
+              All-time revenue, collections, and shop contact details.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -324,12 +392,6 @@ export function OverviewView({
             </div>
 
             <dl className="space-y-2.5 text-xs">
-              <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800/70 pb-2">
-                <dt className="text-slate-500 dark:text-slate-400">Business ID</dt>
-                <dd className="font-mono text-right text-slate-800 dark:text-slate-200 break-all">
-                  {activeBusiness.id}
-                </dd>
-              </div>
               <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800/70 pb-2">
                 <dt className="text-slate-500 dark:text-slate-400">Role</dt>
                 <dd className="capitalize font-medium text-blue-700 dark:text-blue-300">
@@ -337,7 +399,7 @@ export function OverviewView({
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-slate-500 dark:text-slate-400">Phone</dt>
+                <dt className="text-slate-500 dark:text-slate-400">Shop Phone</dt>
                 <dd className="font-mono text-slate-800 dark:text-slate-200">
                   {activeBusiness.phone}
                 </dd>
@@ -349,7 +411,7 @@ export function OverviewView({
               className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-[#19243D] dark:hover:text-white transition-colors"
             >
               <Settings className="h-3.5 w-3.5" />
-              Workspace Settings
+              Shop Settings
             </Link>
           </CardContent>
         </Card>

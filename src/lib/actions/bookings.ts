@@ -8,6 +8,11 @@ import {
   validateBookingAdjustmentInput,
   validateBookingInput,
 } from "@/lib/validation";
+import {
+  insertInitialBookingPayment,
+  parseOptionalInitialPaymentInput,
+  validateInitialPaymentBeforeCreate,
+} from "./booking-payment-helper";
 import type { BookingStatus } from "@/types/database";
 import type { ActionResult } from "@/types/nexora";
 
@@ -18,6 +23,18 @@ const ALLOWED_STATUSES: BookingStatus[] = [
   "completed",
   "cancelled",
 ];
+
+function revalidateBookingRelatedPaths(customerId?: string) {
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/customers");
+  revalidatePath("/dashboard/bookings");
+  revalidatePath("/dashboard/payments");
+  revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/marketing");
+  if (customerId) {
+    revalidatePath(`/dashboard/customers/${customerId}`);
+  }
+}
 
 export async function createBookingAction(
   _prevState: ActionResult | null,
@@ -32,6 +49,7 @@ export async function createBookingAction(
   const status = (String(formData.get("status") ?? "pending").trim() ||
     "pending") as BookingStatus;
   const notes = String(formData.get("notes") ?? "").trim();
+  const paymentInput = parseOptionalInitialPaymentInput(formData);
 
   const fieldErrors = validateBookingInput({
     customerId,
@@ -47,6 +65,13 @@ export async function createBookingAction(
       success: false,
       error: "Please fix the highlighted booking fields.",
       fieldErrors,
+    };
+  }
+
+  if (status === "cancelled" && paymentInput.collectNow) {
+    return {
+      success: false,
+      error: "Cannot collect payment for a cancelled booking.",
     };
   }
 
@@ -89,32 +114,77 @@ export async function createBookingAction(
     };
   }
 
-  const { error } = await supabase.from("bookings").insert({
-    business_id: businessId,
-    customer_id: customer.id,
-    service_id: service.id,
-    service_name: service.name,
-    service_price: service.price,
-    price_adjustment: 0,
-    adjustment_reason: "",
-    total_amount: service.price,
-    booking_date: bookingDate,
-    booking_time: bookingTime,
-    status,
-    notes,
-    created_by: workspace.user.id,
+  const initialPayment = validateInitialPaymentBeforeCreate({
+    collectNow: paymentInput.collectNow,
+    servicePrice: Number(service.price),
+    paymentMethod: paymentInput.paymentMethod,
+    rawPaidAmount: paymentInput.rawPaidAmount,
+    timezone: workspace.activeBusiness.timezone,
+    bookingDate,
   });
 
-  if (error) {
-    return { success: false, error: error.message };
+  if (initialPayment.fieldErrors) {
+    return {
+      success: false,
+      error:
+        initialPayment.fieldErrors.paidAmount?.[0] ??
+        initialPayment.fieldErrors.paymentMethod?.[0] ??
+        "Please review the payment details.",
+      fieldErrors: initialPayment.fieldErrors,
+    };
   }
 
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/customers");
-  revalidatePath("/dashboard/bookings");
-  revalidatePath("/dashboard/payments");
-  revalidatePath("/dashboard/reports");
-  revalidatePath(`/dashboard/customers/${customer.id}`);
+  const { data: insertedBooking, error } = await supabase
+    .from("bookings")
+    .insert({
+      business_id: businessId,
+      customer_id: customer.id,
+      service_id: service.id,
+      service_name: service.name,
+      service_price: service.price,
+      price_adjustment: 0,
+      adjustment_reason: "",
+      total_amount: service.price,
+      booking_date: bookingDate,
+      booking_time: bookingTime,
+      status,
+      notes,
+      created_by: workspace.user.id,
+    })
+    .select("id")
+    .single();
+
+  if (error || !insertedBooking) {
+    return { success: false, error: error?.message ?? "Failed to create booking." };
+  }
+
+  if (paymentInput.collectNow) {
+    const { error: paymentError } = await insertInitialBookingPayment(supabase, {
+      businessId,
+      bookingId: insertedBooking.id,
+      customerId: customer.id,
+      amount: initialPayment.amount,
+      paymentMethod: paymentInput.paymentMethod,
+      paymentTimestamp: initialPayment.paymentTimestamp,
+      userId: workspace.user.id,
+    });
+
+    revalidateBookingRelatedPaths(customer.id);
+
+    if (paymentError) {
+      return {
+        success: false,
+        error: `Booking was saved, but the payment could not be recorded (${paymentError.message}). Please record the payment from the Payments tab.`,
+      };
+    }
+
+    return {
+      success: true,
+      message: "Booking created and payment recorded.",
+    };
+  }
+
+  revalidateBookingRelatedPaths(customer.id);
   return { success: true, message: "Booking created successfully." };
 }
 

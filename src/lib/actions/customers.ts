@@ -9,6 +9,11 @@ import {
   validateBookingInput,
   validateCustomerInput,
 } from "@/lib/validation";
+import {
+  insertInitialBookingPayment,
+  parseOptionalInitialPaymentInput,
+  validateInitialPaymentBeforeCreate,
+} from "./booking-payment-helper";
 import type { BookingStatus } from "@/types/database";
 import type { ActionResult } from "@/types/nexora";
 
@@ -56,6 +61,7 @@ export async function createCustomerAction(
   const bookingStatus = (String(formData.get("bookingStatus") ?? "pending").trim() ||
     "pending") as BookingStatus;
   const bookingNotes = String(formData.get("bookingNotes") ?? "").trim();
+  const paymentInput = parseOptionalInitialPaymentInput(formData);
 
   const customerErrors = validateCustomerInput({
     fullName,
@@ -116,6 +122,11 @@ export async function createCustomerAction(
     price: number;
     is_active: boolean;
   } | null = null;
+  let initialPayment = {
+    fieldErrors: null as Record<string, string[]> | null,
+    amount: 0,
+    paymentTimestamp: "",
+  };
 
   if (serviceId !== "") {
     const { data: service, error: serviceError } = await supabase
@@ -146,6 +157,26 @@ export async function createCustomerAction(
         fieldErrors: {
           serviceId: ["Selected service is inactive. Activate it or pick an active service."],
         },
+      };
+    }
+
+    initialPayment = validateInitialPaymentBeforeCreate({
+      collectNow: paymentInput.collectNow,
+      servicePrice: Number(service.price),
+      paymentMethod: paymentInput.paymentMethod,
+      rawPaidAmount: paymentInput.rawPaidAmount,
+      timezone: workspace.activeBusiness.timezone,
+      bookingDate,
+    });
+
+    if (initialPayment.fieldErrors) {
+      return {
+        success: false,
+        error:
+          initialPayment.fieldErrors.paidAmount?.[0] ??
+          initialPayment.fieldErrors.paymentMethod?.[0] ??
+          "Please review the payment details.",
+        fieldErrors: initialPayment.fieldErrors,
       };
     }
 
@@ -198,7 +229,7 @@ export async function createCustomerAction(
   }
 
   if (selectedService) {
-    const { error: bookingInsertError } = await supabase.from("bookings").insert({
+    const { data: insertedBooking, error: bookingInsertError } = await supabase.from("bookings").insert({
       business_id: businessId,
       customer_id: insertedCustomer.id,
       service_id: selectedService.id,
@@ -212,7 +243,7 @@ export async function createCustomerAction(
       status: bookingStatus,
       notes: bookingNotes,
       created_by: workspace.user.id,
-    });
+    }).select("id").single();
 
     if (bookingInsertError) {
       const { data: deletedCustomer, error: rollbackError } = await supabase
@@ -234,6 +265,47 @@ export async function createCustomerAction(
       }
 
       return { success: false, error: bookingInsertError.message };
+    }
+
+    if (!insertedBooking) {
+      revalidatePath("/dashboard");
+      revalidatePath("/dashboard/customers");
+      revalidatePath("/dashboard/marketing");
+      return {
+        success: false,
+        error: `Saved customer ${fullName}, but the booking ID was not returned. Please verify their booking on their row.`,
+      };
+    }
+
+    if (paymentInput.collectNow) {
+      const { error: paymentError } = await insertInitialBookingPayment(supabase, {
+        businessId,
+        bookingId: insertedBooking.id,
+        customerId: insertedCustomer.id,
+        amount: initialPayment.amount,
+        paymentMethod: paymentInput.paymentMethod,
+        paymentTimestamp: initialPayment.paymentTimestamp,
+        userId: workspace.user.id,
+      });
+
+      revalidatePath("/dashboard");
+      revalidatePath("/dashboard/customers");
+      revalidatePath("/dashboard/bookings");
+      revalidatePath("/dashboard/payments");
+      revalidatePath("/dashboard/reports");
+      revalidatePath("/dashboard/marketing");
+
+      if (paymentError) {
+        return {
+          success: false,
+          error: `Added customer ${fullName} and booked ${selectedService.name}, but the payment could not be recorded (${paymentError.message}). Please record the payment from the Payments tab.`,
+        };
+      }
+
+      return {
+        success: true,
+        message: `Added customer ${fullName}, booked ${selectedService.name}, and recorded payment.`,
+      };
     }
 
     revalidatePath("/dashboard");

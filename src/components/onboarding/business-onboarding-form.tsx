@@ -245,7 +245,7 @@ export function BusinessOnboardingForm({
             <Select
               label="Workspace Timezone"
               name="timezone"
-              defaultValue="UTC"
+              defaultValue="Asia/Kolkata"
               options={TIMEZONE_OPTIONS.map((t) => ({
                 value: t.value,
                 label: t.label,
@@ -255,7 +255,7 @@ export function BusinessOnboardingForm({
             <Select
               label="Billing Currency"
               name="currency"
-              defaultValue="USD"
+              defaultValue="INR"
               options={CURRENCY_OPTIONS.map((c) => ({
                 value: c.value,
                 label: c.label,
@@ -266,7 +266,7 @@ export function BusinessOnboardingForm({
           <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/90 dark:border-slate-800/80 dark:bg-[#0A101F]/80 px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
             <span className="inline-flex items-center gap-2">
               <MapPin className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              Your business will receive an isolated UUID and owner membership.
+              Your shop workspace, services catalog, and bookings are set up privately for your team.
             </span>
           </div>
 

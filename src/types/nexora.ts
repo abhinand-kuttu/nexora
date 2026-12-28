@@ -76,6 +76,7 @@ export interface NavItem {
   icon: SidebarIconName;
   badge?: string;
   description: string;
+  section?: "daily" | "growth";
 }
 
 export interface CustomerWithStats extends CustomerRow {

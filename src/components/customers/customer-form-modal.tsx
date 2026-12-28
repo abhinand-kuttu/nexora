@@ -9,11 +9,12 @@ import {
   updateCustomerAction,
 } from "@/lib/actions/customers";
 import { formatCurrency, getTodayIsoInTimezone } from "@/lib/format";
-import type { CustomerRow, ServiceRow } from "@/types/database";
+import type { CustomerRow, PaymentMethod, ServiceRow } from "@/types/database";
 import type { ActionResult } from "@/types/nexora";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CurrencyIcon } from "@/components/ui/currency-icon";
 import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
@@ -26,6 +27,84 @@ function marketingStatusBadge(customer: CustomerRow) {
     return <Badge variant="success">Opted In</Badge>;
   }
   return <Badge variant="default">Not Opted In</Badge>;
+}
+
+function OptionalBookingPaymentBox({
+  selectedService,
+  currency,
+  collectPaymentNow,
+  onToggleCollect,
+  paymentMethod,
+  onPaymentMethodChange,
+  paidAmount,
+  onPaidAmountChange,
+  paymentMethodError,
+  paidAmountError,
+}: {
+  selectedService: ServiceRow;
+  currency: string;
+  collectPaymentNow: boolean;
+  onToggleCollect: (checked: boolean) => void;
+  paymentMethod: PaymentMethod;
+  onPaymentMethodChange: (method: PaymentMethod) => void;
+  paidAmount: string;
+  onPaidAmountChange: (value: string) => void;
+  paymentMethodError?: string;
+  paidAmountError?: string;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white/90 p-3.5 space-y-3 dark:border-slate-800 dark:bg-[#080E1B]/90">
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input
+          type="checkbox"
+          name="collectPaymentNow"
+          checked={collectPaymentNow}
+          onChange={(e) => onToggleCollect(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 bg-white text-blue-600 dark:border-slate-600 dark:bg-[#0B1222] dark:text-blue-500 focus:ring-2 focus:ring-blue-500/40"
+        />
+        <span className="space-y-0.5">
+          <span className="block text-xs font-semibold text-slate-900 dark:text-slate-100">
+            Payment Collected Now? (Optional)
+          </span>
+          <span className="block text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+            Record full or partial cash, UPI, or card payment immediately with this booking.
+          </span>
+        </span>
+      </label>
+
+      {collectPaymentNow && (
+        <div className="grid gap-3 pt-1 sm:grid-cols-2">
+          <Select
+            label="Payment Method"
+            name="paymentMethod"
+            value={paymentMethod}
+            onChange={(e) => onPaymentMethodChange(e.target.value as PaymentMethod)}
+            options={[
+              { value: "cash", label: "Cash" },
+              { value: "upi", label: "UPI" },
+              { value: "card", label: "Card" },
+              { value: "other", label: "Other" },
+            ]}
+            error={paymentMethodError}
+          />
+
+          <Input
+            label="Amount"
+            name="paidAmount"
+            type="number"
+            step="0.01"
+            min="0.01"
+            max={String(selectedService.price)}
+            value={paidAmount}
+            onChange={(e) => onPaidAmountChange(e.target.value)}
+            required
+            leftIcon={<CurrencyIcon currency={currency} />}
+            error={paidAmountError}
+          />
+        </div>
+      )}
+    </div>
+  );
 }
 
 function CustomerFormInner({
@@ -54,13 +133,21 @@ function CustomerFormInner({
     customers.some((c) => c.id === defaultSelectedCustomerId)
       ? defaultSelectedCustomerId
       : "";
+  const initialServiceId = initialSelectedCustomerId
+    ? (activeServices[0]?.id ?? "")
+    : "";
+  const initialService = activeServices.find((s) => s.id === initialServiceId);
 
   const [selectedExistingCustomerId, setSelectedExistingCustomerId] = useState(
     initialSelectedCustomerId
   );
-  const [selectedServiceId, setSelectedServiceId] = useState(
-    initialSelectedCustomerId ? (activeServices[0]?.id ?? "") : ""
+  const [selectedServiceId, setSelectedServiceId] = useState(initialServiceId);
+  const [collectPaymentNow, setCollectPaymentNow] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [paidAmount, setPaidAmount] = useState(
+    initialService ? initialService.price.toFixed(2) : ""
   );
+  const [hasEditedPaidAmount, setHasEditedPaidAmount] = useState(false);
 
   const existingCustomer = !isEditing
     ? customers.find((c) => c.id === selectedExistingCustomerId) ?? null
@@ -86,11 +173,41 @@ function CustomerFormInner({
   const selectedService = activeServices.find((s) => s.id === selectedServiceId);
   const defaultDate = getTodayIsoInTimezone(timezone);
 
+  const handleServiceChange = (nextServiceId: string) => {
+    setSelectedServiceId(nextServiceId);
+    const nextService = activeServices.find((s) => s.id === nextServiceId);
+    if (!nextService) {
+      setCollectPaymentNow(false);
+      setPaidAmount("");
+      setHasEditedPaidAmount(false);
+      return;
+    }
+    if (!hasEditedPaidAmount) {
+      setPaidAmount(nextService.price.toFixed(2));
+    }
+  };
+
   const handleCustomerSelectorChange = (nextCustomerId: string) => {
     setSelectedExistingCustomerId(nextCustomerId);
     if (nextCustomerId !== "" && selectedServiceId === "") {
-      setSelectedServiceId(activeServices[0]?.id ?? "");
+      const firstService = activeServices[0];
+      setSelectedServiceId(firstService?.id ?? "");
+      if (!hasEditedPaidAmount) {
+        setPaidAmount(firstService ? firstService.price.toFixed(2) : "");
+      }
     }
+  };
+
+  const handleToggleCollectPayment = (checked: boolean) => {
+    setCollectPaymentNow(checked);
+    if (checked && !hasEditedPaidAmount && selectedService) {
+      setPaidAmount(selectedService.price.toFixed(2));
+    }
+  };
+
+  const handlePaidAmountChange = (value: string) => {
+    setHasEditedPaidAmount(true);
+    setPaidAmount(value);
   };
 
   return (
@@ -171,7 +288,7 @@ function CustomerFormInner({
                 label="Service"
                 name="serviceId"
                 value={selectedServiceId}
-                onChange={(e) => setSelectedServiceId(e.target.value)}
+                onChange={(e) => handleServiceChange(e.target.value)}
                 required
                 options={activeServices.map((s) => ({
                   value: s.id,
@@ -233,6 +350,21 @@ function CustomerFormInner({
                 placeholder="Bay preference, special wash instructions, pickup time..."
                 error={state?.fieldErrors?.notes?.[0]}
               />
+
+              {selectedService && (
+                <OptionalBookingPaymentBox
+                  selectedService={selectedService}
+                  currency={currency}
+                  collectPaymentNow={collectPaymentNow}
+                  onToggleCollect={handleToggleCollectPayment}
+                  paymentMethod={paymentMethod}
+                  onPaymentMethodChange={setPaymentMethod}
+                  paidAmount={paidAmount}
+                  onPaidAmountChange={handlePaidAmountChange}
+                  paymentMethodError={state?.fieldErrors?.paymentMethod?.[0]}
+                  paidAmountError={state?.fieldErrors?.paidAmount?.[0]}
+                />
+              )}
             </>
           ) : (
             <Alert variant="warning" title="No active services available">
@@ -327,7 +459,7 @@ function CustomerFormInner({
                     label="Service"
                     name="serviceId"
                     value={selectedServiceId}
-                    onChange={(e) => setSelectedServiceId(e.target.value)}
+                    onChange={(e) => handleServiceChange(e.target.value)}
                     options={[
                       {
                         value: "",
@@ -393,6 +525,19 @@ function CustomerFormInner({
                         rows={2}
                         placeholder="Bay preference, special wash instructions, pickup time..."
                         error={state?.fieldErrors?.bookingNotes?.[0]}
+                      />
+
+                      <OptionalBookingPaymentBox
+                        selectedService={selectedService}
+                        currency={currency}
+                        collectPaymentNow={collectPaymentNow}
+                        onToggleCollect={handleToggleCollectPayment}
+                        paymentMethod={paymentMethod}
+                        onPaymentMethodChange={setPaymentMethod}
+                        paidAmount={paidAmount}
+                        onPaidAmountChange={handlePaidAmountChange}
+                        paymentMethodError={state?.fieldErrors?.paymentMethod?.[0]}
+                        paidAmountError={state?.fieldErrors?.paidAmount?.[0]}
                       />
                     </div>
                   )}

@@ -411,7 +411,7 @@ export function AdminSupportView({
                 }
                 description={
                   data.supportRequests.length === 0
-                    ? "Incoming requests from /support and workspace help forms will appear here."
+                    ? "Incoming requests from /contact and workspace help forms will appear here."
                     : "Try clearing or adjusting your status, topic, or search filters."
                 }
                 action={

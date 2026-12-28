@@ -18,6 +18,7 @@ import {
   validatePaymentInput,
   validateServiceInput,
 } from "../src/lib/validation";
+import type { PaymentMethod } from "../src/types/database";
 import type {
   BookingWithDetails,
   DashboardAnalytics,
@@ -872,5 +873,312 @@ describe("Phase 2 Sales Report CSV Export & Unified Header Regression Tests", ()
         reportsViewSrc.includes("getSalesReportFilename"),
       "ReportsView must wire buildSalesReportCsv and getSalesReportFilename"
     );
+  });
+});
+
+interface BookingPaymentHelperModule {
+  parseOptionalInitialPaymentInput: (formData: FormData) => {
+    collectNow: boolean;
+    paymentMethod: PaymentMethod;
+    rawPaidAmount: string;
+  };
+  validateInitialPaymentBeforeCreate: (params: {
+    collectNow: boolean;
+    servicePrice: number;
+    paymentMethod: PaymentMethod;
+    rawPaidAmount: string;
+    timezone: string;
+    bookingDate: string;
+  }) => {
+    fieldErrors: Record<string, string[]> | null;
+    amount: number;
+    paymentTimestamp: string;
+  };
+}
+
+function loadBookingPaymentHelperModule(): BookingPaymentHelperModule {
+  const helperPath = path.join(
+    PROJECT_ROOT,
+    "src",
+    "lib",
+    "actions",
+    "booking-payment-helper.ts"
+  );
+  const source = fs.readFileSync(helperPath, "utf8");
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  });
+
+  const moduleObj: { exports: Partial<BookingPaymentHelperModule> } = {
+    exports: {},
+  };
+  const context = vm.createContext({
+    exports: moduleObj.exports,
+    module: moduleObj,
+    require: (specifier: string) => {
+      if (specifier === "@/lib/analytics") {
+        return { roundMoney };
+      }
+      if (specifier === "@/lib/format") {
+        return formatLib;
+      }
+      if (specifier === "@/lib/validation") {
+        return { validatePaymentInput };
+      }
+      throw new Error(
+        `Unexpected module import in booking-payment-helper test: ${specifier}`
+      );
+    },
+  });
+  vm.runInContext(transpiled.outputText, context);
+
+  const {
+    parseOptionalInitialPaymentInput,
+    validateInitialPaymentBeforeCreate,
+  } = moduleObj.exports;
+  assert.ok(
+    parseOptionalInitialPaymentInput,
+    "Expected parseOptionalInitialPaymentInput export"
+  );
+  assert.ok(
+    validateInitialPaymentBeforeCreate,
+    "Expected validateInitialPaymentBeforeCreate export"
+  );
+
+  return {
+    parseOptionalInitialPaymentInput,
+    validateInitialPaymentBeforeCreate,
+  };
+}
+
+describe("Phase 2 Shop-Owner UX Simplification & Instant Payment Helper Regression Tests", () => {
+  it("parses optional instant-payment FormData fields and defaults paymentMethod to cash", () => {
+    const { parseOptionalInitialPaymentInput } =
+      loadBookingPaymentHelperModule();
+
+    const emptyForm = new FormData();
+    const emptyParsed = parseOptionalInitialPaymentInput(emptyForm);
+    assert.equal(emptyParsed.collectNow, false);
+    assert.equal(emptyParsed.paymentMethod, "cash");
+    assert.equal(emptyParsed.rawPaidAmount, "");
+
+    for (const flagValue of ["on", "true", "1"]) {
+      const form = new FormData();
+      form.set("collectPaymentNow", flagValue);
+      form.set("paymentMethod", "upi");
+      form.set("paidAmount", "499.50");
+      const parsed = parseOptionalInitialPaymentInput(form);
+      assert.equal(parsed.collectNow, true);
+      assert.equal(parsed.paymentMethod, "upi");
+      assert.equal(parsed.rawPaidAmount, "499.50");
+    }
+  });
+
+  it("validates instant-payment defaults, partial payments, and error conditions", () => {
+    const { validateInitialPaymentBeforeCreate } =
+      loadBookingPaymentHelperModule();
+
+    // Skips validation and returns zero when collectNow is false
+    const skipped = validateInitialPaymentBeforeCreate({
+      collectNow: false,
+      servicePrice: 750,
+      paymentMethod: "cash",
+      rawPaidAmount: "",
+      timezone: "Asia/Kolkata",
+      bookingDate: "2026-12-28",
+    });
+    assert.equal(skipped.fieldErrors, null);
+    assert.equal(skipped.amount, 0);
+    assert.equal(skipped.paymentTimestamp, "");
+
+    // Defaults paidAmount to servicePrice when collectNow is true and paidAmount is blank
+    const defaulted = validateInitialPaymentBeforeCreate({
+      collectNow: true,
+      servicePrice: 799.5,
+      paymentMethod: "upi",
+      rawPaidAmount: "   ",
+      timezone: "Asia/Kolkata",
+      bookingDate: "2026-12-28",
+    });
+    assert.equal(defaulted.fieldErrors, null);
+    assert.equal(defaulted.amount, 799.5);
+    assert.ok(defaulted.paymentTimestamp.length > 0);
+
+    // Supports valid partial payments (> 0 and <= servicePrice)
+    const partial = validateInitialPaymentBeforeCreate({
+      collectNow: true,
+      servicePrice: 1000,
+      paymentMethod: "card",
+      rawPaidAmount: "350.25",
+      timezone: "Asia/Kolkata",
+      bookingDate: "2026-12-28",
+    });
+    assert.equal(partial.fieldErrors, null);
+    assert.equal(partial.amount, 350.25);
+    assert.ok(partial.paymentTimestamp.length > 0);
+
+    // Rejects amounts exceeding servicePrice with fieldErrors.paidAmount
+    const overpaid = validateInitialPaymentBeforeCreate({
+      collectNow: true,
+      servicePrice: 500,
+      paymentMethod: "cash",
+      rawPaidAmount: "550",
+      timezone: "Asia/Kolkata",
+      bookingDate: "2026-12-28",
+    });
+    assert.ok(overpaid.fieldErrors?.paidAmount?.length);
+    assert.equal(overpaid.amount, 0);
+
+    // Rejects zero, negative, or non-numeric amounts with fieldErrors.paidAmount
+    for (const invalidAmount of ["0", "-25", "abc"]) {
+      const invalid = validateInitialPaymentBeforeCreate({
+        collectNow: true,
+        servicePrice: 500,
+        paymentMethod: "cash",
+        rawPaidAmount: invalidAmount,
+        timezone: "Asia/Kolkata",
+        bookingDate: "2026-12-28",
+      });
+      assert.ok(
+        invalid.fieldErrors?.paidAmount?.length,
+        `Expected fieldErrors.paidAmount for amount "${invalidAmount}"`
+      );
+      assert.equal(invalid.amount, 0);
+    }
+
+    // Rejects invalid payment methods with fieldErrors.paymentMethod
+    const badMethod = validateInitialPaymentBeforeCreate({
+      collectNow: true,
+      servicePrice: 500,
+      paymentMethod: "crypto" as PaymentMethod,
+      rawPaidAmount: "500",
+      timezone: "Asia/Kolkata",
+      bookingDate: "2026-12-28",
+    });
+    assert.ok(badMethod.fieldErrors?.paymentMethod?.length);
+    assert.equal(badMethod.amount, 0);
+  });
+
+  it("wires instant-payment validation and insertInitialBookingPayment in bookings and customers actions", () => {
+    const bookingsActionPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "lib",
+      "actions",
+      "bookings.ts"
+    );
+    const bookingsSrc = fs.readFileSync(bookingsActionPath, "utf8");
+    assert.match(
+      bookingsSrc,
+      /validateInitialPaymentBeforeCreate\(\{[\s\S]*?servicePrice:\s*Number\(service\.price\)/
+    );
+    assert.ok(
+      bookingsSrc.includes("insertInitialBookingPayment(supabase,"),
+      "createBookingAction must invoke insertInitialBookingPayment"
+    );
+
+    const customersActionPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "lib",
+      "actions",
+      "customers.ts"
+    );
+    const customersSrc = fs.readFileSync(customersActionPath, "utf8");
+    assert.match(
+      customersSrc,
+      /validateInitialPaymentBeforeCreate\(\{[\s\S]*?servicePrice:\s*Number\(service\.price\)/
+    );
+    assert.ok(
+      customersSrc.includes("insertInitialBookingPayment(supabase,"),
+      "createCustomerAction must invoke insertInitialBookingPayment"
+    );
+  });
+
+  it("defaults onboarding timezone to Asia/Kolkata and currency to INR in action and form", () => {
+    const businessActionPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "lib",
+      "actions",
+      "business.ts"
+    );
+    const businessSrc = fs.readFileSync(businessActionPath, "utf8");
+    assert.ok(
+      businessSrc.includes('formData.get("timezone") ?? "Asia/Kolkata"'),
+      "registerBusinessAction must default timezone to Asia/Kolkata"
+    );
+    assert.ok(
+      businessSrc.includes('formData.get("currency") ?? "INR"'),
+      "registerBusinessAction must default currency to INR"
+    );
+
+    const onboardingFormPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "components",
+      "onboarding",
+      "business-onboarding-form.tsx"
+    );
+    const onboardingFormSrc = fs.readFileSync(onboardingFormPath, "utf8");
+    assert.match(
+      onboardingFormSrc,
+      /name="timezone"[\s\S]*?defaultValue="Asia\/Kolkata"/
+    );
+    assert.match(
+      onboardingFormSrc,
+      /name="currency"[\s\S]*?defaultValue="INR"/
+    );
+  });
+
+  it("organizes DASHBOARD_NAV_ITEMS into daily and growth sections covering all 8 routes", () => {
+    const navItems = loadDashboardNavItems();
+    assert.equal(navItems.length, 8);
+
+    const dailyItems = navItems.filter((item) => item.section === "daily");
+    const growthItems = navItems.filter((item) => item.section === "growth");
+
+    assert.equal(dailyItems.length, 5);
+    assert.equal(growthItems.length, 3);
+    assert.deepEqual(
+      Array.from(dailyItems, (item) => item.href),
+      [
+        "/dashboard",
+        "/dashboard/customers",
+        "/dashboard/services",
+        "/dashboard/payments",
+        "/dashboard/reports",
+      ]
+    );
+    assert.deepEqual(
+      Array.from(growthItems, (item) => item.href),
+      [
+        "/dashboard/marketing",
+        "/dashboard/billing",
+        "/dashboard/settings",
+      ]
+    );
+  });
+
+  it("exposes collectPaymentNow, paymentMethod, and paidAmount inputs in customer-form-modal", () => {
+    const modalPath = path.join(
+      PROJECT_ROOT,
+      "src",
+      "components",
+      "customers",
+      "customer-form-modal.tsx"
+    );
+    const modalSrc = fs.readFileSync(modalPath, "utf8");
+
+    for (const fieldName of ["collectPaymentNow", "paymentMethod", "paidAmount"]) {
+      assert.ok(
+        modalSrc.includes(`name="${fieldName}"`),
+        `customer-form-modal.tsx must expose name="${fieldName}"`
+      );
+    }
   });
 });

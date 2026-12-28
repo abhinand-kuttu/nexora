@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CalendarClock,
+  Check,
   CreditCard,
+  Play,
   Plus,
   Search,
   SlidersHorizontal,
@@ -253,20 +255,92 @@ export function BookingsView({
           }
         />
       ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#0A101E]/90 dark:text-slate-400">
-                <tr>
-                  <th className="px-5 py-3.5">Date &amp; Time</th>
-                  <th className="px-5 py-3.5">Customer &amp; Service</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5">Amounts</th>
-                  <th className="px-5 py-3.5">Payment</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
+        (() => {
+          const renderStatusSelect = (b: BookingWithDetails) => (
+            <select
+              value={b.status}
+              disabled={isUpdating}
+              onChange={(e) =>
+                handleStatusChange(b.id, e.target.value as BookingStatus)
+              }
+              aria-label={`Status for ${b.service_name}`}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700/80 dark:bg-[#0D1527] dark:text-slate-100 dark:focus:border-blue-500 cursor-pointer"
+            >
+              {STATUS_OPTIONS.map((opt) => (
+                <option
+                  key={opt.value}
+                  value={opt.value}
+                  className="bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100"
+                >
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          );
+
+          const renderBookingActions = (
+            b: BookingWithDetails,
+            canCollect: boolean
+          ) => {
+            const showStart =
+              b.status === "pending" || b.status === "confirmed";
+            const showDone = b.status === "in_progress";
+
+            return (
+              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                {showStart && (
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() => handleStatusChange(b.id, "in_progress")}
+                    title="Mark service in progress"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25 transition-colors cursor-pointer"
+                  >
+                    <Play className="h-3 w-3" />
+                    Start
+                  </button>
+                )}
+                {showDone && (
+                  <button
+                    type="button"
+                    disabled={isUpdating}
+                    onClick={() => handleStatusChange(b.id, "completed")}
+                    title="Mark service completed"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 transition-colors cursor-pointer"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Done
+                  </button>
+                )}
+                {canCollect && (
+                  <button
+                    type="button"
+                    onClick={() => setPayBookingId(b.id)}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-600/20 dark:border-blue-500/35 dark:text-blue-200 dark:hover:bg-blue-600/35 transition-colors cursor-pointer"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Pay
+                  </button>
+                )}
+                {b.status !== "cancelled" && (
+                  <button
+                    type="button"
+                    onClick={() => setAdjustBooking(b)}
+                    title="Adjust booking price"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white transition-colors cursor-pointer"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    Adjust
+                  </button>
+                )}
+              </div>
+            );
+          };
+
+          return (
+            <>
+              {/* Mobile Cards */}
+              <div className="md:hidden space-y-3">
                 {filtered.map((b) => {
                   const remaining = roundMoney(
                     Math.max(0, b.total_amount - b.amount_paid)
@@ -274,130 +348,188 @@ export function BookingsView({
                   const canCollect = b.status !== "cancelled" && remaining > 0;
 
                   return (
-                    <tr
-                      key={b.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/25 transition-colors"
-                    >
-                      <td className="px-5 py-4 whitespace-nowrap">
-                        <p className="font-medium text-slate-900 dark:text-white">
-                          {formatShortDate(b.booking_date)}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                          {formatTime12h(b.booking_time)}
-                        </p>
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {b.customer ? (
-                              <Link
-                                href={`/dashboard/customers/${b.customer.id}`}
-                                className="font-medium text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors"
-                              >
-                                {b.customer.full_name}
-                              </Link>
-                            ) : (
-                              <span className="font-medium text-slate-700 dark:text-slate-300">
-                                Customer
-                              </span>
+                    <Card key={b.id} className="overflow-hidden">
+                      <CardContent className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                              {formatShortDate(b.booking_date)} ·{" "}
+                              {formatTime12h(b.booking_time)}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {b.customer ? (
+                                <Link
+                                  href={`/dashboard/customers/${b.customer.id}`}
+                                  className="text-sm font-semibold text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors"
+                                >
+                                  {b.customer.full_name}
+                                </Link>
+                              ) : (
+                                <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                                  Customer
+                                </span>
+                              )}
+                              {b.customer?.vehicle_number && (
+                                <span className="font-mono text-[11px] text-blue-700 dark:text-blue-300">
+                                  {b.customer.vehicle_number}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                              {b.service_name}
+                            </p>
+                            {b.notes && (
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                                {b.notes}
+                              </p>
                             )}
-                            {b.customer?.vehicle_number && (
-                              <span className="font-mono text-[11px] text-blue-700 dark:text-blue-300">
-                                {b.customer.vehicle_number}
-                              </span>
+                            {b.price_adjustment !== 0 && (
+                              <p className="text-[11px] text-indigo-700 dark:text-indigo-300">
+                                Adjustment:{" "}
+                                {b.price_adjustment > 0 ? "+" : ""}
+                                {formatCurrency(b.price_adjustment, currency)} (
+                                {b.adjustment_reason})
+                              </p>
                             )}
                           </div>
-                          <p className="text-xs text-slate-700 dark:text-slate-300">{b.service_name}</p>
-                          {b.notes && (
-                            <p className="text-xs text-slate-500">{b.notes}</p>
-                          )}
-                          {b.price_adjustment !== 0 && (
-                            <p className="text-[11px] text-indigo-700 dark:text-indigo-300">
-                              Adjustment:{" "}
-                              {b.price_adjustment > 0 ? "+" : ""}
-                              {formatCurrency(b.price_adjustment, currency)} (
-                              {b.adjustment_reason})
-                            </p>
+                          <div className="shrink-0">
+                            {paymentBadge(b.payment_status)}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-xs tabular-nums dark:border-slate-800/80 dark:bg-[#0A101E]/80">
+                          <span className="font-semibold text-slate-900 dark:text-white">
+                            Total: {formatCurrency(b.total_amount, currency)}
+                          </span>
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            Paid: {formatCurrency(b.amount_paid, currency)}
+                          </span>
+                          {remaining > 0 && b.status !== "cancelled" && (
+                            <span className="text-amber-600 dark:text-amber-400">
+                              Due: {formatCurrency(remaining, currency)}
+                            </span>
                           )}
                         </div>
-                      </td>
 
-                      <td className="px-5 py-4">
-                        <select
-                          value={b.status}
-                          disabled={isUpdating}
-                          onChange={(e) =>
-                            handleStatusChange(
-                              b.id,
-                              e.target.value as BookingStatus
-                            )
-                          }
-                          aria-label={`Status for ${b.service_name}`}
-                          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700/80 dark:bg-[#0D1527] dark:text-slate-100 dark:focus:border-blue-500 cursor-pointer"
-                        >
-                          {STATUS_OPTIONS.map((opt) => (
-                            <option
-                              key={opt.value}
-                              value={opt.value}
-                              className="bg-white text-slate-900 dark:bg-[#0B1120] dark:text-slate-100"
-                            >
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-
-                      <td className="px-5 py-4 text-xs tabular-nums whitespace-nowrap space-y-0.5">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                          {formatCurrency(b.total_amount, currency)}
-                        </p>
-                        <p className="text-emerald-600 dark:text-emerald-400">
-                          Paid: {formatCurrency(b.amount_paid, currency)}
-                        </p>
-                        {remaining > 0 && b.status !== "cancelled" && (
-                          <p className="text-amber-600 dark:text-amber-400">
-                            Due: {formatCurrency(remaining, currency)}
-                          </p>
-                        )}
-                      </td>
-
-                      <td className="px-5 py-4 whitespace-nowrap">
-                        {paymentBadge(b.payment_status)}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {canCollect && (
-                            <button
-                              type="button"
-                              onClick={() => setPayBookingId(b.id)}
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-600/20 dark:border-blue-500/35 dark:text-blue-200 dark:hover:bg-blue-600/35 transition-colors cursor-pointer"
-                            >
-                              <CreditCard className="h-3.5 w-3.5" />
-                              Pay
-                            </button>
-                          )}
-                          {b.status !== "cancelled" && (
-                            <button
-                              type="button"
-                              onClick={() => setAdjustBooking(b)}
-                              title="Adjust booking price"
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white transition-colors cursor-pointer"
-                            >
-                              <SlidersHorizontal className="h-3.5 w-3.5" />
-                              Adjust
-                            </button>
-                          )}
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200/80 pt-3 dark:border-slate-800/80">
+                          {renderStatusSelect(b)}
+                          {renderBookingActions(b, canCollect)}
                         </div>
-                      </td>
-                    </tr>
+                      </CardContent>
+                    </Card>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+              </div>
+
+              {/* Desktop Table */}
+              <Card className="hidden md:block overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#0A101E]/90 dark:text-slate-400">
+                      <tr>
+                        <th className="px-4 py-3.5">Date &amp; Time</th>
+                        <th className="px-4 py-3.5">Customer &amp; Service</th>
+                        <th className="px-4 py-3.5">Status</th>
+                        <th className="px-4 py-3.5">Amounts</th>
+                        <th className="px-4 py-3.5">Payment</th>
+                        <th className="px-4 py-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
+                      {filtered.map((b) => {
+                        const remaining = roundMoney(
+                          Math.max(0, b.total_amount - b.amount_paid)
+                        );
+                        const canCollect =
+                          b.status !== "cancelled" && remaining > 0;
+
+                        return (
+                          <tr
+                            key={b.id}
+                            className="hover:bg-slate-50/80 dark:hover:bg-slate-800/25 transition-colors"
+                          >
+                            <td className="px-4 py-4 whitespace-nowrap">
+                              <p className="font-medium text-slate-900 dark:text-white">
+                                {formatShortDate(b.booking_date)}
+                              </p>
+                              <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                                {formatTime12h(b.booking_time)}
+                              </p>
+                            </td>
+
+                            <td className="px-4 py-4">
+                              <div className="space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {b.customer ? (
+                                    <Link
+                                      href={`/dashboard/customers/${b.customer.id}`}
+                                      className="font-medium text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors"
+                                    >
+                                      {b.customer.full_name}
+                                    </Link>
+                                  ) : (
+                                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                                      Customer
+                                    </span>
+                                  )}
+                                  {b.customer?.vehicle_number && (
+                                    <span className="font-mono text-[11px] text-blue-700 dark:text-blue-300">
+                                      {b.customer.vehicle_number}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-slate-700 dark:text-slate-300">
+                                  {b.service_name}
+                                </p>
+                                {b.notes && (
+                                  <p className="text-xs text-slate-500">{b.notes}</p>
+                                )}
+                                {b.price_adjustment !== 0 && (
+                                  <p className="text-[11px] text-indigo-700 dark:text-indigo-300">
+                                    Adjustment:{" "}
+                                    {b.price_adjustment > 0 ? "+" : ""}
+                                    {formatCurrency(b.price_adjustment, currency)}{" "}
+                                    ({b.adjustment_reason})
+                                  </p>
+                                )}
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-4">
+                              {renderStatusSelect(b)}
+                            </td>
+
+                            <td className="px-4 py-4 text-xs tabular-nums whitespace-nowrap space-y-0.5">
+                              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                {formatCurrency(b.total_amount, currency)}
+                              </p>
+                              <p className="text-emerald-600 dark:text-emerald-400">
+                                Paid: {formatCurrency(b.amount_paid, currency)}
+                              </p>
+                              {remaining > 0 && b.status !== "cancelled" && (
+                                <p className="text-amber-600 dark:text-amber-400">
+                                  Due: {formatCurrency(remaining, currency)}
+                                </p>
+                              )}
+                            </td>
+
+                            <td className="px-4 py-4 whitespace-nowrap">
+                              {paymentBadge(b.payment_status)}
+                            </td>
+
+                            <td className="px-4 py-4 whitespace-nowrap">
+                              {renderBookingActions(b, canCollect)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </>
+          );
+        })()
       )}
 
       <BookingFormModal

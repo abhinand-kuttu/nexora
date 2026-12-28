@@ -176,10 +176,15 @@ export function NotificationSettingsForm({
                   provider activation.
                 </CardDescription>
               </div>
-              <Badge variant="demo">
-                <Sparkles className="h-3 w-3" />
-                Phase 2 Ready
-              </Badge>
+              <Link href="/dashboard/settings/whatsapp" className="shrink-0">
+                <Badge
+                  variant="success"
+                  className="hover:opacity-90 transition-opacity"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  Weekly Reports Active
+                </Badge>
+              </Link>
             </div>
           </CardHeader>
 
@@ -304,10 +309,13 @@ export function NotificationSettingsForm({
 
           <CardFooter>
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              Status:{" "}
-              <span className="font-mono text-slate-700 dark:text-slate-300">
-                {preferences?.whatsapp_integration_status ?? "coming_soon"}
-              </span>
+              Weekly Sunday 9 PM IST schedule is managed in{" "}
+              <Link
+                href="/dashboard/settings/whatsapp"
+                className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+              >
+                Settings → WhatsApp Reports
+              </Link>
             </span>
             <Button
               type="submit"
