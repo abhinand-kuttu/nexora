@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Calendar, CreditCard, DollarSign, Hash } from "lucide-react";
+import { Calendar, CreditCard, Hash } from "lucide-react";
 import { recordPaymentAction } from "@/lib/actions/payments";
 import { roundMoney } from "@/lib/analytics";
 import {
@@ -13,6 +13,7 @@ import type { PaymentMethod } from "@/types/database";
 import type { ActionResult, BookingWithDetails } from "@/types/nexora";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CurrencyIcon } from "@/components/ui/currency-icon";
 import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
@@ -195,7 +196,7 @@ function RecordPaymentInner({
           value={amountInput}
           onChange={(e) => setAmountInput(e.target.value)}
           required
-          leftIcon={<DollarSign className="h-4 w-4" />}
+          leftIcon={<CurrencyIcon currency={currency} className="h-4 w-4" />}
           hint={`Max allowed: ${formatCurrency(remainingBalance, currency)}${
             Number.isFinite(parsedAmount) &&
             parsedAmount > 0 &&

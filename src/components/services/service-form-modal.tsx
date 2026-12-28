@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
-import { Clock, DollarSign, Save, Sparkles } from "lucide-react";
+import { Clock, Save, Sparkles } from "lucide-react";
 import { createServiceAction, updateServiceAction } from "@/lib/actions/services";
 import type { ServiceRow } from "@/types/database";
 import type { ActionResult } from "@/types/nexora";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CurrencyIcon } from "@/components/ui/currency-icon";
 import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 
@@ -73,9 +74,9 @@ function ServiceFormInner({
           step="0.01"
           min="0"
           defaultValue={service ? String(service.price) : ""}
-          placeholder="45.00"
+          placeholder="499.00"
           required
-          leftIcon={<DollarSign className="h-4 w-4" />}
+          leftIcon={<CurrencyIcon currency={currency} className="h-4 w-4" />}
           error={state?.fieldErrors?.price?.[0]}
         />
 

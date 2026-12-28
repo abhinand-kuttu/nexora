@@ -5,7 +5,6 @@ import {
   Car,
   ClockAlert,
   CreditCard,
-  DollarSign,
   Plus,
   Settings,
   ShieldCheck,
@@ -22,6 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { CurrencyIcon } from "@/components/ui/currency-icon";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Phase2MigrationNotice } from "./phase2-migration-notice";
 
@@ -158,7 +158,7 @@ export function OverviewView({
                   </p>
                 </div>
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700/70 dark:bg-[#141D34]">
-                  <DollarSign className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                  <CurrencyIcon currency={currency} className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">

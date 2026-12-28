@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
-import { DollarSign, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { adjustBookingPriceAction } from "@/lib/actions/bookings";
 import { formatCurrency } from "@/lib/format";
 import type { BookingWithDetails } from "@/types/nexora";
 import type { ActionResult } from "@/types/nexora";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CurrencyIcon } from "@/components/ui/currency-icon";
 import { Input, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 
@@ -72,7 +73,7 @@ function AdjustPriceInner({
         step="0.01"
         defaultValue={String(booking.price_adjustment)}
         required
-        leftIcon={<DollarSign className="h-4 w-4" />}
+        leftIcon={<CurrencyIcon currency={currency} className="h-4 w-4" />}
         hint="Use positive values for extra add-ons (e.g. 20) or negative for discounts (e.g. -10)."
         error={state?.fieldErrors?.priceAdjustment?.[0]}
       />
