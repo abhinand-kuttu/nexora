@@ -273,6 +273,7 @@ export interface BillingPlatformStatus {
   razorpayMode: "test" | "live";
   razorpayCheckoutAllowed: boolean;
   razorpayPlanConfigured: boolean;
+  showClientWhatsAppWallet?: boolean;
 }
 
 export interface PlatformAdminAccessStatus {

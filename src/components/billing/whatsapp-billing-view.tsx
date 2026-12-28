@@ -47,6 +47,7 @@ import type {
   BusinessMemberRole,
   BusinessSubscriptionStatus,
   RazorpayPaymentPurpose,
+  RazorpayPaymentRow,
   RazorpayPaymentStatus,
   RechargeOrderStatus,
   SubscriptionSetupFeeStatus,
@@ -244,6 +245,78 @@ interface CheckoutNotice {
   message: string;
 }
 
+function RazorpayPaymentsTable({
+  payments,
+  timezone,
+  bordered = false,
+}: {
+  payments: RazorpayPaymentRow[];
+  timezone: string;
+  bordered?: boolean;
+}) {
+  return (
+    <div
+      className={
+        bordered
+          ? "overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-transparent"
+          : "overflow-x-auto"
+      }
+    >
+      <table className="w-full min-w-[700px] text-left text-xs">
+        <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/80 dark:text-slate-400">
+          <tr>
+            <th className="px-4 py-2.5 font-medium">Purpose</th>
+            <th className="px-4 py-2.5 font-medium">
+              Order / Subscription ID
+            </th>
+            <th className="px-4 py-2.5 font-medium">Payment ID</th>
+            <th className="px-4 py-2.5 font-medium text-right">Amount</th>
+            <th className="px-4 py-2.5 font-medium">Verification</th>
+            <th className="px-4 py-2.5 font-medium">Status</th>
+            <th className="px-4 py-2.5 font-medium">Created</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
+          {payments.map((payment) => (
+            <tr
+              key={payment.id}
+              className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
+            >
+              <td className="px-4 py-2.5">
+                {razorpayPurposeBadge(payment.purpose)}
+              </td>
+              <td className="px-4 py-2.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
+                {payment.gateway_order_id ??
+                  payment.gateway_subscription_id ??
+                  "—"}
+              </td>
+              <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                {payment.gateway_payment_id ?? "—"}
+              </td>
+              <td className="px-4 py-2.5 text-right font-mono font-medium text-slate-900 dark:text-white">
+                {formatInrFromPaise(payment.amount_paise)}
+              </td>
+              <td className="px-4 py-2.5">
+                {payment.webhook_verified ? (
+                  <Badge variant="success">Webhook Verified</Badge>
+                ) : (
+                  <Badge variant="warning">Awaiting Webhook</Badge>
+                )}
+              </td>
+              <td className="px-4 py-2.5">
+                {razorpayPaymentStatusBadge(payment.status)}
+              </td>
+              <td className="px-4 py-2.5 whitespace-nowrap text-slate-500 dark:text-slate-400">
+                {formatDateTimeInTimezone(payment.created_at, timezone)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function WhatsAppBillingView({
   data,
   role,
@@ -259,6 +332,9 @@ export function WhatsAppBillingView({
 }) {
   const router = useRouter();
   const canManage = role === "owner" || role === "admin";
+  const showWalletSection = Boolean(
+    data.platformStatus.showClientWhatsAppWallet
+  );
   const wallet = data.wallet;
   const availableBalancePaise = wallet?.available_balance_paise ?? 0;
 
@@ -613,6 +689,19 @@ export function WhatsAppBillingView({
   // Bottom history tabs
   const [activeTab, setActiveTab] = useState<BillingHistoryTab>("recharges");
 
+  const subscriptionPayments = useMemo(
+    () =>
+      data.razorpayPayments.filter(
+        (payment) => payment.purpose !== "whatsapp_recharge"
+      ),
+    [data.razorpayPayments]
+  );
+
+  const hasVisibleAlerts =
+    data.migrationPending ||
+    (showWalletSection &&
+      (isLiveBillingDisabled || (isLowBalance && Boolean(wallet))));
+
   const razorpayBlockedReason = getRazorpayBlockedReason(data.platformStatus);
 
   const rechargeDisabledReason = !canManage
@@ -675,23 +764,38 @@ export function WhatsAppBillingView({
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
-              WhatsApp Billing &amp; Prepaid Wallet
+              {showWalletSection
+                ? "WhatsApp Billing & Prepaid Wallet"
+                : "Nexora Pro Plan"}
             </h1>
-            {data.platformStatus.whatsappBillingLiveEnabled &&
-            wallet?.live_billing_enabled ? (
-              <Badge variant="success">Live Billing Enabled</Badge>
-            ) : (
-              <Badge variant="warning">Live Billing Disabled</Badge>
-            )}
+            {showWalletSection &&
+              (data.platformStatus.whatsappBillingLiveEnabled &&
+              wallet?.live_billing_enabled ? (
+                <Badge variant="success">Live Billing Enabled</Badge>
+              ) : (
+                <Badge variant="warning">Live Billing Disabled</Badge>
+              ))}
             {renderRazorpayModeBadge(data.platformStatus)}
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Prepaid WhatsApp API recharge wallet, transparent per-message rate
-            card, and immutable audit ledger for{" "}
-            <span className="font-medium text-slate-900 dark:text-slate-200">
-              {businessName}
-            </span>
-            .
+            {showWalletSection ? (
+              <>
+                Prepaid WhatsApp API recharge wallet, transparent per-message
+                rate card, and immutable audit ledger for{" "}
+                <span className="font-medium text-slate-900 dark:text-slate-200">
+                  {businessName}
+                </span>
+                .
+              </>
+            ) : (
+              <>
+                Simple monthly plan, one-time setup, and payment history for{" "}
+                <span className="font-medium text-slate-900 dark:text-slate-200">
+                  {businessName}
+                </span>
+                .
+              </>
+            )}
           </p>
         </div>
 
@@ -707,52 +811,54 @@ export function WhatsAppBillingView({
       </div>
 
       {/* Explicit Status & Kill-Switch Alerts */}
-      <div className="space-y-3">
-        {data.migrationPending && (
-          <Alert
-            variant="warning"
-            title="Phase 5 Database Migration Pending"
-          >
-            Apply{" "}
-            <code className="break-all rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-mono text-amber-950 dark:bg-slate-900/80 dark:text-amber-200">
-              supabase/migrations/20261225120000_phase5_whatsapp_recharge_billing.sql
-            </code>{" "}
-            in Supabase before modifying low-balance alert settings or
-            initiating recharge orders.
-          </Alert>
-        )}
+      {hasVisibleAlerts && (
+        <div className="space-y-3">
+          {data.migrationPending && (
+            <Alert
+              variant="warning"
+              title="Phase 5 Database Migration Pending"
+            >
+              Apply{" "}
+              <code className="break-all rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-mono text-amber-950 dark:bg-slate-900/80 dark:text-amber-200">
+                supabase/migrations/20261225120000_phase5_whatsapp_recharge_billing.sql
+              </code>{" "}
+              in Supabase before modifying low-balance alert settings or
+              initiating recharge orders.
+            </Alert>
+          )}
 
-        {isLiveBillingDisabled && (
-          <Alert
-            variant="warning"
-            title="Live WhatsApp Billing &amp; Provider Deductions Disabled"
-          >
-            Live WhatsApp usage billing and automated wallet deductions are
-            currently disabled pending Meta Business Verification and an
-            approved Solution Partner / Multi-Partner Solution (MPS)
-            arrangement. Nexora does not yet hold a Meta credit line and will
-            never deduct estimated usage as actual charges.
-          </Alert>
-        )}
+          {showWalletSection && isLiveBillingDisabled && (
+            <Alert
+              variant="warning"
+              title="Live WhatsApp Billing &amp; Provider Deductions Disabled"
+            >
+              Live WhatsApp usage billing and automated wallet deductions are
+              currently disabled pending Meta Business Verification and an
+              approved Solution Partner / Multi-Partner Solution (MPS)
+              arrangement. Nexora does not yet hold a Meta credit line and will
+              never deduct estimated usage as actual charges.
+            </Alert>
+          )}
 
-        {isLowBalance && wallet && (
-          <Alert
-            variant="error"
-            title="Low Wallet Balance Alert"
-          >
-            Your available WhatsApp wallet balance (
-            <strong className="text-rose-950 dark:text-white">
-              {formatInrFromPaise(wallet.available_balance_paise)}
-            </strong>
-            ) is at or below your configured alert threshold (
-            <strong className="text-rose-950 dark:text-white">
-              {formatInrFromPaise(wallet.low_balance_threshold_paise)}
-            </strong>
-            ). Recharge once live payments are enabled to prevent campaign
-            interruptions.
-          </Alert>
-        )}
-      </div>
+          {showWalletSection && isLowBalance && wallet && (
+            <Alert
+              variant="error"
+              title="Low Wallet Balance Alert"
+            >
+              Your available WhatsApp wallet balance (
+              <strong className="text-rose-950 dark:text-white">
+                {formatInrFromPaise(wallet.available_balance_paise)}
+              </strong>
+              ) is at or below your configured alert threshold (
+              <strong className="text-rose-950 dark:text-white">
+                {formatInrFromPaise(wallet.low_balance_threshold_paise)}
+              </strong>
+              ). Recharge once live payments are enabled to prevent campaign
+              interruptions.
+            </Alert>
+          )}
+        </div>
+      )}
 
       {/* Commercial Pricing Summary Strip — Identical to Public Pricing Page */}
       <Card className="border-slate-200/90 dark:border-slate-800/80">
@@ -901,8 +1007,10 @@ export function WhatsAppBillingView({
         error={cancelError}
       />
 
-      {/* KPI Cards (5 compact cards) */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      {showWalletSection ? (
+        <>
+          {/* KPI Cards (5 compact cards) */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Card>
           <CardContent className="p-5 space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -1567,66 +1675,11 @@ export function WhatsAppBillingView({
                       Includes Installation Fee, Monthly Subscription, and WhatsApp Recharges
                     </span>
                   </div>
-                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-transparent">
-                    <table className="w-full min-w-[700px] text-left text-xs">
-                      <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] uppercase tracking-wider text-slate-500 dark:border-slate-800/80 dark:bg-[#090F1D]/80 dark:text-slate-400">
-                        <tr>
-                          <th className="px-4 py-2.5 font-medium">Purpose</th>
-                          <th className="px-4 py-2.5 font-medium">
-                            Order / Subscription ID
-                          </th>
-                          <th className="px-4 py-2.5 font-medium">Payment ID</th>
-                          <th className="px-4 py-2.5 font-medium text-right">
-                            Amount
-                          </th>
-                          <th className="px-4 py-2.5 font-medium">
-                            Verification
-                          </th>
-                          <th className="px-4 py-2.5 font-medium">Status</th>
-                          <th className="px-4 py-2.5 font-medium">Created</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/70">
-                        {data.razorpayPayments.map((payment) => (
-                          <tr
-                            key={payment.id}
-                            className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
-                          >
-                            <td className="px-4 py-2.5">
-                              {razorpayPurposeBadge(payment.purpose)}
-                            </td>
-                            <td className="px-4 py-2.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
-                              {payment.gateway_order_id ??
-                                payment.gateway_subscription_id ??
-                                "—"}
-                            </td>
-                            <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                              {payment.gateway_payment_id ?? "—"}
-                            </td>
-                            <td className="px-4 py-2.5 text-right font-mono font-medium text-slate-900 dark:text-white">
-                              {formatInrFromPaise(payment.amount_paise)}
-                            </td>
-                            <td className="px-4 py-2.5">
-                              {payment.webhook_verified ? (
-                                <Badge variant="success">Webhook Verified</Badge>
-                              ) : (
-                                <Badge variant="warning">Awaiting Webhook</Badge>
-                              )}
-                            </td>
-                            <td className="px-4 py-2.5">
-                              {razorpayPaymentStatusBadge(payment.status)}
-                            </td>
-                            <td className="px-4 py-2.5 whitespace-nowrap text-slate-500 dark:text-slate-400">
-                              {formatDateTimeInTimezone(
-                                payment.created_at,
-                                timezone
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <RazorpayPaymentsTable
+                    payments={data.razorpayPayments}
+                    timezone={timezone}
+                    bordered
+                  />
                 </div>
               )}
             </div>
@@ -1809,6 +1862,40 @@ export function WhatsAppBillingView({
             ))}
         </CardContent>
       </Card>
+        </>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <History
+                className="h-4 w-4 text-blue-600 dark:text-blue-400"
+                aria-hidden="true"
+              />
+              Subscription &amp; Setup Payment History
+            </CardTitle>
+            <CardDescription>
+              One-time setup and monthly Nexora Pro subscription payments
+              processed via Razorpay.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-0">
+            {subscriptionPayments.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  icon={<Receipt className="h-5 w-5" />}
+                  title="No Payments Yet"
+                  description="No setup or subscription payments recorded yet."
+                />
+              </div>
+            ) : (
+              <RazorpayPaymentsTable
+                payments={subscriptionPayments}
+                timezone={timezone}
+              />
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

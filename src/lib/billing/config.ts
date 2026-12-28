@@ -19,6 +19,17 @@ export function isPaymentGatewayLiveEnabled(): boolean {
 }
 
 /**
+ * Fail-closed switch for client-facing WhatsApp Wallet, Rate Card, and Ledger UI.
+ * Requires both SHOW_CLIENT_WHATSAPP_WALLET === "true" and live WhatsApp billing enabled.
+ */
+export function isClientWhatsAppWalletVisible(): boolean {
+  return (
+    process.env.SHOW_CLIENT_WHATSAPP_WALLET === "true" &&
+    isWhatsAppBillingLiveEnabled()
+  );
+}
+
+/**
  * Returns the configured Razorpay mode ("test" by default, never implicit "live").
  */
 export function getRazorpayMode(): RazorpayMode {
@@ -95,5 +106,6 @@ export function getBillingPlatformStatus(): BillingPlatformStatus {
     razorpayMode: getRazorpayMode(),
     razorpayCheckoutAllowed: isRazorpayCheckoutAllowed(),
     razorpayPlanConfigured: Boolean(getRazorpayMonthlyPlanId()),
+    showClientWhatsAppWallet: isClientWhatsAppWalletVisible(),
   };
 }

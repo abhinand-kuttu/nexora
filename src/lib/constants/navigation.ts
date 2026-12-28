@@ -51,10 +51,10 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
   },
   {
     id: "billing",
-    label: "Plan & Wallet",
+    label: "Subscription",
     href: "/dashboard/billing",
     icon: "wallet",
-    description: "Nexora Pro plan & WhatsApp recharge balance",
+    description: "Nexora Pro plan & setup payment",
     section: "growth",
   },
   {

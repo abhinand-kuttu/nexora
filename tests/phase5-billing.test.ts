@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
 import {
   calculateUsagePriceBreakdown,
   computeEstimatedPendingUsage,
@@ -37,6 +40,59 @@ function walkFiles(dir: string): string[] {
     }
   }
   return results;
+}
+
+interface BillingConfigModule {
+  isClientWhatsAppWalletVisible: () => boolean;
+  getBillingPlatformStatus: () => {
+    showClientWhatsAppWallet: boolean;
+    whatsappBillingLiveEnabled: boolean;
+  };
+}
+
+/**
+ * Loads `src/lib/billing/config.ts` for offline unit testing with `server-only` shimmed.
+ */
+function loadBillingConfigModule(): BillingConfigModule {
+  const configPath = path.join(PROJECT_ROOT, "src", "lib", "billing", "config.ts");
+  const source = fs.readFileSync(configPath, "utf8");
+  const transpiled = ts.transpileModule(source, {
+    fileName: configPath,
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  });
+
+  const moduleRecord: { exports: Record<string, unknown> } = { exports: {} };
+  const nativeRequire = createRequire(configPath);
+  const localRequire = (specifier: string): unknown => {
+    if (specifier === "server-only") {
+      return {};
+    }
+    return nativeRequire(specifier);
+  };
+
+  const fn = vm.runInThisContext(
+    `(function(exports, require, module, __filename, __dirname) {\n${transpiled.outputText}\n})`,
+    { filename: configPath }
+  ) as (
+    exports: Record<string, unknown>,
+    require: (id: string) => unknown,
+    module: { exports: Record<string, unknown> },
+    filename: string,
+    dirname: string
+  ) => void;
+
+  fn(
+    moduleRecord.exports,
+    localRequire,
+    moduleRecord,
+    configPath,
+    path.dirname(configPath)
+  );
+  return moduleRecord.exports as unknown as BillingConfigModule;
 }
 
 describe("Phase 5 Pricing & Cost Breakdown", () => {
@@ -511,5 +567,111 @@ describe("Phase 5 Database Schema, Immutability, RLS & Webhook Security Audits",
         razorpayActions.includes('setupStatus === "waived"') &&
         razorpayActions.includes("hasSettledInstallationPayment")
     );
+  });
+});
+
+describe("Phase 5 Client WhatsApp Wallet Visibility & Simplified Plan View", () => {
+  it("defaults isClientWhatsAppWalletVisible() and showClientWhatsAppWallet to false unless both env flags are 'true'", () => {
+    const billingConfig = loadBillingConfigModule();
+    const prevShowWallet = process.env.SHOW_CLIENT_WHATSAPP_WALLET;
+    const prevBillingLive = process.env.WHATSAPP_BILLING_LIVE_ENABLED;
+
+    try {
+      delete process.env.SHOW_CLIENT_WHATSAPP_WALLET;
+      delete process.env.WHATSAPP_BILLING_LIVE_ENABLED;
+      assert.equal(billingConfig.isClientWhatsAppWalletVisible(), false);
+      assert.equal(
+        billingConfig.getBillingPlatformStatus().showClientWhatsAppWallet,
+        false
+      );
+
+      process.env.SHOW_CLIENT_WHATSAPP_WALLET = "true";
+      process.env.WHATSAPP_BILLING_LIVE_ENABLED = "false";
+      assert.equal(billingConfig.isClientWhatsAppWalletVisible(), false);
+      assert.equal(
+        billingConfig.getBillingPlatformStatus().showClientWhatsAppWallet,
+        false
+      );
+
+      delete process.env.SHOW_CLIENT_WHATSAPP_WALLET;
+      process.env.WHATSAPP_BILLING_LIVE_ENABLED = "true";
+      assert.equal(billingConfig.isClientWhatsAppWalletVisible(), false);
+      assert.equal(
+        billingConfig.getBillingPlatformStatus().showClientWhatsAppWallet,
+        false
+      );
+
+      process.env.SHOW_CLIENT_WHATSAPP_WALLET = "true";
+      process.env.WHATSAPP_BILLING_LIVE_ENABLED = "true";
+      assert.equal(billingConfig.isClientWhatsAppWalletVisible(), true);
+      assert.equal(
+        billingConfig.getBillingPlatformStatus().showClientWhatsAppWallet,
+        true
+      );
+    } finally {
+      if (prevShowWallet === undefined) {
+        delete process.env.SHOW_CLIENT_WHATSAPP_WALLET;
+      } else {
+        process.env.SHOW_CLIENT_WHATSAPP_WALLET = prevShowWallet;
+      }
+      if (prevBillingLive === undefined) {
+        delete process.env.WHATSAPP_BILLING_LIVE_ENABLED;
+      } else {
+        process.env.WHATSAPP_BILLING_LIVE_ENABLED = prevBillingLive;
+      }
+    }
+  });
+
+  it("gates wallet, rate-card, and ledger UI behind showWalletSection while rendering simple Subscription & Plan mode", () => {
+    const billingView = fs.readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        "src",
+        "components",
+        "billing",
+        "whatsapp-billing-view.tsx"
+      ),
+      "utf8"
+    );
+    const billingPage = fs.readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        "src",
+        "app",
+        "(dashboard)",
+        "dashboard",
+        "billing",
+        "page.tsx"
+      ),
+      "utf8"
+    );
+    const navigation = fs.readFileSync(
+      path.join(PROJECT_ROOT, "src", "lib", "constants", "navigation.ts"),
+      "utf8"
+    );
+
+    assert.match(
+      billingView,
+      /const showWalletSection = Boolean\(\s*data\.platformStatus\.showClientWhatsAppWallet\s*\)/
+    );
+    assert.ok(billingView.includes("NEXORA_PRO_PRICING_COPY"));
+    assert.ok(billingView.includes('"Nexora Pro Plan"'));
+    assert.ok(billingView.includes("Subscription &amp; Setup Payment History"));
+
+    // Wallet KPI, rate card, and ledger sections must sit inside the showWalletSection branch
+    const branchStart = billingView.indexOf("{showWalletSection ? (");
+    const simpleModeMarker = billingView.indexOf(
+      "Subscription &amp; Setup Payment History"
+    );
+    assert.ok(branchStart > -1 && simpleModeMarker > branchStart);
+
+    const walletSectionSlice = billingView.slice(branchStart, simpleModeMarker);
+    assert.ok(walletSectionSlice.includes("Available Balance"));
+    assert.ok(walletSectionSlice.includes("Transparent Per-Message Rate Card"));
+    assert.ok(walletSectionSlice.includes("Immutable Transaction Ledger"));
+
+    // Navigation & page metadata preserve simplified Subscription & Plan labelling
+    assert.ok(billingPage.includes('title: "Subscription & Plan"'));
+    assert.ok(navigation.includes('label: "Subscription"'));
   });
 });

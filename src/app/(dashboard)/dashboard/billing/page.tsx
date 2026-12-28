@@ -8,7 +8,7 @@ import { getBusinessBillingDashboardData } from "@/lib/data/billing";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
 
 export const metadata: Metadata = {
-  title: "WhatsApp Billing",
+  title: "Subscription & Plan",
 };
 
 async function WhatsAppBillingContent() {
