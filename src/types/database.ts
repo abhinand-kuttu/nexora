@@ -37,6 +37,15 @@ export type WhatsAppConnectionStatus =
   | "error";
 export type WhatsAppConnectionMethod = "embedded_signup" | "oauth";
 
+export type CustomerNotificationChannel = "whatsapp" | "sms";
+export type CustomerNotificationDeliveryMode = "api" | "quick_link" | "skipped";
+export type CustomerNotificationLogStatus =
+  | "sent"
+  | "queued"
+  | "opened"
+  | "failed"
+  | "skipped";
+
 export type MarketingApprovalStatus = "draft" | "approved" | "paused";
 export type MarketingTargetMode = "selected" | "all_opted_in";
 export type MarketingDeliveryStatus =
@@ -323,6 +332,8 @@ export interface Database {
           whatsapp_include_bookings: boolean;
           whatsapp_include_pending_payments: boolean;
           whatsapp_integration_status: WhatsAppIntegrationStatus;
+          customer_notification_channel?: CustomerNotificationChannel;
+          post_wash_alert_enabled?: boolean;
           updated_by: string | null;
           created_at: string;
           updated_at: string;
@@ -341,6 +352,8 @@ export interface Database {
           whatsapp_include_bookings?: boolean;
           whatsapp_include_pending_payments?: boolean;
           whatsapp_integration_status?: WhatsAppIntegrationStatus;
+          customer_notification_channel?: CustomerNotificationChannel;
+          post_wash_alert_enabled?: boolean;
           updated_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -359,6 +372,8 @@ export interface Database {
           whatsapp_include_bookings?: boolean;
           whatsapp_include_pending_payments?: boolean;
           whatsapp_integration_status?: WhatsAppIntegrationStatus;
+          customer_notification_channel?: CustomerNotificationChannel;
+          post_wash_alert_enabled?: boolean;
           updated_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -1794,6 +1809,76 @@ export interface Database {
           },
         ];
       };
+      customer_notification_logs: {
+        Row: {
+          id: string;
+          business_id: string;
+          booking_id: string | null;
+          customer_id: string | null;
+          channel: CustomerNotificationChannel;
+          delivery_mode: CustomerNotificationDeliveryMode;
+          recipient_phone: string;
+          message_body: string;
+          status: CustomerNotificationLogStatus;
+          provider: string | null;
+          provider_message_id: string | null;
+          error_message: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          booking_id?: string | null;
+          customer_id?: string | null;
+          channel: CustomerNotificationChannel;
+          delivery_mode: CustomerNotificationDeliveryMode;
+          recipient_phone: string;
+          message_body: string;
+          status: CustomerNotificationLogStatus;
+          provider?: string | null;
+          provider_message_id?: string | null;
+          error_message?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          booking_id?: string | null;
+          customer_id?: string | null;
+          channel?: CustomerNotificationChannel;
+          delivery_mode?: CustomerNotificationDeliveryMode;
+          recipient_phone?: string;
+          message_body?: string;
+          status?: CustomerNotificationLogStatus;
+          provider?: string | null;
+          provider_message_id?: string | null;
+          error_message?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_notification_logs_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "customer_notification_logs_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "customer_notification_logs_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -1905,3 +1990,5 @@ export type WhatsAppProviderInvoiceRow =
   Database["public"]["Tables"]["whatsapp_provider_invoices"]["Row"];
 export type SupportRequestRow =
   Database["public"]["Tables"]["support_requests"]["Row"];
+export type CustomerNotificationLogRow =
+  Database["public"]["Tables"]["customer_notification_logs"]["Row"];

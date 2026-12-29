@@ -6,11 +6,15 @@ import { useRouter } from "next/navigation";
 import {
   CalendarClock,
   Check,
+  CheckCircle2,
   CreditCard,
+  MessageSquare,
+  MessageSquareText,
   Play,
   Plus,
   Search,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { updateBookingStatusAction } from "@/lib/actions/bookings";
 import { roundMoney } from "@/lib/analytics";
@@ -20,13 +24,21 @@ import {
   formatTime12h,
   getTodayIsoInTimezone,
 } from "@/lib/format";
+import {
+  buildPostWashAlertMessage,
+  buildPostWashQuickActionUrl,
+} from "@/lib/notifications/post-wash";
 import type {
   BookingStatus,
+  CustomerNotificationChannel,
   CustomerRow,
   PaymentStatus,
   ServiceRow,
 } from "@/types/database";
-import type { BookingWithDetails } from "@/types/nexora";
+import type {
+  BookingWithDetails,
+  PostWashNotificationPayload,
+} from "@/types/nexora";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -62,6 +74,9 @@ export function BookingsView({
   services,
   timezone,
   currency,
+  businessName = "",
+  notificationChannel = "whatsapp",
+  postWashAlertEnabled = true,
   migrationPending,
   embedded = false,
   onNewBooking,
@@ -71,6 +86,9 @@ export function BookingsView({
   services: ServiceRow[];
   timezone: string;
   currency: string;
+  businessName?: string;
+  notificationChannel?: CustomerNotificationChannel;
+  postWashAlertEnabled?: boolean;
   migrationPending: boolean;
   embedded?: boolean;
   onNewBooking?: () => void;
@@ -86,6 +104,8 @@ export function BookingsView({
   const [adjustBooking, setAdjustBooking] = useState<BookingWithDetails | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [postWashAlert, setPostWashAlert] =
+    useState<PostWashNotificationPayload | null>(null);
   const [isUpdating, startTransition] = useTransition();
 
   const filtered = useMemo(() => {
@@ -116,6 +136,14 @@ export function BookingsView({
         return;
       }
       setFeedback(res.message ?? "Booking status updated.");
+      if (nextStatus === "completed" && res.data?.postWashNotification) {
+        setPostWashAlert(res.data.postWashNotification);
+      } else if (
+        nextStatus !== "completed" &&
+        postWashAlert?.bookingId === bookingId
+      ) {
+        setPostWashAlert(null);
+      }
       router.refresh();
     });
   };
@@ -157,6 +185,121 @@ export function BookingsView({
         <Alert variant="error" title="Update failed">
           {actionError}
         </Alert>
+      )}
+
+      {postWashAlert && (
+        <div
+          role="status"
+          className={`flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+            postWashAlert.apiStatus === "sent"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-500/12 dark:text-emerald-100"
+              : postWashAlert.quickActionUrl && postWashAlert.enabled
+                ? postWashAlert.channel === "whatsapp"
+                  ? "border-emerald-200 bg-emerald-50/90 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-100"
+                  : "border-blue-200 bg-blue-50/90 text-blue-950 dark:border-sky-500/35 dark:bg-sky-500/10 dark:text-sky-100"
+                : "border-amber-200 bg-amber-50/90 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
+          }`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="mt-0.5 shrink-0">
+              {postWashAlert.apiStatus === "sent" ? (
+                <CheckCircle2
+                  className="h-4 w-4 text-emerald-700 dark:text-emerald-400"
+                  aria-hidden="true"
+                />
+              ) : postWashAlert.channel === "whatsapp" ? (
+                <MessageSquare
+                  className="h-4 w-4 text-emerald-700 dark:text-emerald-400"
+                  aria-hidden="true"
+                />
+              ) : (
+                <MessageSquareText
+                  className="h-4 w-4 text-blue-700 dark:text-sky-400"
+                  aria-hidden="true"
+                />
+              )}
+            </span>
+            <div className="space-y-0.5 min-w-0">
+              {postWashAlert.apiStatus === "sent" ? (
+                <>
+                  <p className="text-sm font-semibold">
+                    {postWashAlert.channel === "whatsapp"
+                      ? "WhatsApp Alert Sent Automatically"
+                      : "SMS Alert Sent Automatically"}{" "}
+                    for {postWashAlert.customerName}
+                  </p>
+                  <p className="text-xs opacity-90">{postWashAlert.apiDetail}</p>
+                </>
+              ) : postWashAlert.quickActionUrl && postWashAlert.enabled ? (
+                <>
+                  <p className="text-sm font-semibold">
+                    Wash marked Done — notify {postWashAlert.customerName}
+                  </p>
+                  <p className="text-xs opacity-90 line-clamp-2">
+                    {postWashAlert.message}
+                  </p>
+                </>
+              ) : !postWashAlert.recipientPhone ? (
+                <>
+                  <p className="text-sm font-semibold">
+                    Wash marked Done — add a customer phone number to send
+                    pickup alerts.
+                  </p>
+                  <p className="text-xs opacity-90">{postWashAlert.apiDetail}</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold">
+                    Wash marked Done — pickup alerts are paused
+                  </p>
+                  <p className="text-xs opacity-90">{postWashAlert.apiDetail}</p>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {postWashAlert.apiStatus !== "sent" &&
+              postWashAlert.quickActionUrl &&
+              postWashAlert.enabled && (
+                <a
+                  href={postWashAlert.quickActionUrl}
+                  target={
+                    postWashAlert.channel === "whatsapp" ? "_blank" : undefined
+                  }
+                  rel="noopener noreferrer"
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white shadow-sm transition-colors ${
+                    postWashAlert.channel === "whatsapp"
+                      ? "bg-emerald-600 hover:bg-emerald-500"
+                      : "bg-blue-600 hover:bg-blue-500"
+                  }`}
+                >
+                  {postWashAlert.channel === "whatsapp" ? (
+                    <>
+                      <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                      Send WhatsApp Alert
+                    </>
+                  ) : (
+                    <>
+                      <MessageSquareText
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
+                      Send SMS Alert
+                    </>
+                  )}
+                </a>
+              )}
+            <button
+              type="button"
+              onClick={() => setPostWashAlert(null)}
+              aria-label="Dismiss pickup alert notice"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-current/15 hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Search & Date/Status Filters */}
@@ -285,6 +428,29 @@ export function BookingsView({
             const showStart =
               b.status === "pending" || b.status === "confirmed";
             const showDone = b.status === "in_progress";
+            const showPostWashPill =
+              b.status === "completed" && postWashAlertEnabled;
+
+            let postWashQuickUrl: string | null = null;
+            if (showPostWashPill) {
+              const remaining = roundMoney(
+                Math.max(0, b.total_amount - b.amount_paid)
+              );
+              const alertMessage = buildPostWashAlertMessage({
+                businessName: businessName || "Nexora",
+                customerName: b.customer?.full_name,
+                serviceName: b.service_name,
+                vehicleNumber: b.customer?.vehicle_number,
+                vehicleModel: b.customer?.vehicle_model,
+                balanceDue: remaining,
+                currency,
+              });
+              postWashQuickUrl = buildPostWashQuickActionUrl(
+                notificationChannel,
+                b.customer?.phone ?? "",
+                alertMessage
+              );
+            }
 
             return (
               <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -312,6 +478,59 @@ export function BookingsView({
                     Done
                   </button>
                 )}
+                {showPostWashPill &&
+                  (postWashQuickUrl ? (
+                    notificationChannel === "whatsapp" ? (
+                      <a
+                        href={postWashQuickUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Send 1-tap WhatsApp pickup alert"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25 transition-colors"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                        WhatsApp
+                      </a>
+                    ) : (
+                      <a
+                        href={postWashQuickUrl}
+                        rel="noopener noreferrer"
+                        title="Send 1-tap SMS pickup alert"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 text-xs font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-200 dark:hover:bg-sky-500/25 transition-colors"
+                      >
+                        <MessageSquareText
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
+                        SMS
+                      </a>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      title="Add customer phone number to send alert"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-2.5 text-xs font-medium text-slate-400 cursor-not-allowed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500"
+                    >
+                      {notificationChannel === "whatsapp" ? (
+                        <>
+                          <MessageSquare
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                          WhatsApp
+                        </>
+                      ) : (
+                        <>
+                          <MessageSquareText
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                          SMS
+                        </>
+                      )}
+                    </button>
+                  ))}
                 {canCollect && (
                   <button
                     type="button"

@@ -542,14 +542,15 @@ export function WhatsAppConnectionCard({
             <MessageSquare className="h-5 w-5" />
           </span>
           <div>
-            <CardTitle>WhatsApp Business Connection</CardTitle>
+            <CardTitle>Automatic WhatsApp Sending</CardTitle>
             <CardDescription>
               Connect{" "}
               <strong className="text-slate-900 dark:text-slate-200">
                 {businessName}
               </strong>
               &apos;s own Meta Business Portfolio, WhatsApp Business Account
-              (WABA), and phone number for isolated tenant reporting.
+              (WABA), and phone number for automatic customer pickup alerts &amp;
+              promos.
             </CardDescription>
           </div>
         </div>
@@ -607,9 +608,9 @@ export function WhatsAppConnectionCard({
 
         {activeConnection.integrationPaused && (
           <Alert variant="warning" title="WhatsApp integration is paused">
-            Live Meta OAuth connections, Embedded Signup, and automated WhatsApp
-            deliveries are currently paused. Existing connection state, weekly
-            schedule settings, and report history remain safely preserved.
+            Live Meta OAuth connections, Embedded Signup, and automatic WhatsApp
+            deliveries are currently paused. Existing connection state and
+            customer alert channel preferences remain safely preserved.
           </Alert>
         )}
 
@@ -756,7 +757,7 @@ export function WhatsAppConnectionCard({
                   <strong className="text-slate-900 dark:text-slate-200">
                     {businessName}
                   </strong>{" "}
-                  should use for weekly reports.
+                  should use for customer pickup alerts &amp; promos.
                 </p>
               </div>
               {isConnected && (
@@ -816,9 +817,9 @@ export function WhatsAppConnectionCard({
                   value={templateName}
                   onChange={(e) => setTemplateName(e.target.value)}
                   disabled={!canEdit || isSelectingAccount}
-                  placeholder="nexora_daily_business_report"
+                  placeholder="nexora_wash_ready_alert"
                   leftIcon={<Building2 className="h-4 w-4" />}
-                  hint="Defaults to the workspace's approved weekly report template."
+                  hint="Defaults to the workspace's approved customer alert template."
                 />
                 <Input
                   label="Template Language Code (optional)"
@@ -936,7 +937,7 @@ export function WhatsAppConnectionCard({
             href="/dashboard/settings/whatsapp"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
           >
-            <span>Weekly Schedule &amp; Diagnostics</span>
+            <span>Channel Settings &amp; Diagnostics</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         )}
@@ -949,7 +950,7 @@ export function WhatsAppConnectionCard({
         }}
         onConfirm={handleDisconnectConfirm}
         title="Disconnect WhatsApp Business?"
-        description={`Disconnecting removes ${businessName}'s encrypted Meta WhatsApp token and pauses automated delivery. Your weekly schedule preferences and report history are preserved.`}
+        description={`Disconnecting removes ${businessName}'s encrypted Meta WhatsApp token and pauses automatic WhatsApp alerts & promos. Free ₹0 1-tap pickup alerts remain available.`}
         confirmLabel="Disconnect WhatsApp"
         variant="danger"
         isLoading={isDisconnecting}

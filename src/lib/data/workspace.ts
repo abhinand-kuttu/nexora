@@ -234,6 +234,16 @@ export const getWorkspaceContextOrRedirect = cache(async (): Promise<WorkspaceCo
     .eq("business_id", activeMembership.business_id)
     .maybeSingle();
 
+  const rawPrefs = prefs as NotificationPreferencesRow | null;
+  const normalizedPrefs: NotificationPreferencesRow | null = rawPrefs
+    ? {
+        ...rawPrefs,
+        customer_notification_channel:
+          rawPrefs.customer_notification_channel === "sms" ? "sms" : "whatsapp",
+        post_wash_alert_enabled: rawPrefs.post_wash_alert_enabled ?? true,
+      }
+    : null;
+
   return {
     user: authInfo.user,
     profile: authInfo.profile,
@@ -241,7 +251,7 @@ export const getWorkspaceContextOrRedirect = cache(async (): Promise<WorkspaceCo
     activeMembership,
     activeBusiness: activeMembership.business,
     activeRole: activeMembership.role as BusinessMemberRole,
-    notificationPreferences: (prefs as NotificationPreferencesRow | null) ?? null,
+    notificationPreferences: normalizedPrefs,
   };
 });
 

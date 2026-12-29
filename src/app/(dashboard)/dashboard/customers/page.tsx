@@ -30,6 +30,12 @@ async function CustomersContent({
   ]);
 
   const initialTab = params?.tab === "bookings" ? "bookings" : "customers";
+  const notificationChannel =
+    workspace.notificationPreferences?.customer_notification_channel === "sms"
+      ? "sms"
+      : "whatsapp";
+  const postWashAlertEnabled =
+    workspace.notificationPreferences?.post_wash_alert_enabled ?? true;
 
   return (
     <CustomersView
@@ -39,6 +45,9 @@ async function CustomersContent({
       services={bookingsResult.services}
       timezone={workspace.activeBusiness.timezone}
       currency={workspace.activeBusiness.currency}
+      businessName={workspace.activeBusiness.name}
+      notificationChannel={notificationChannel}
+      postWashAlertEnabled={postWashAlertEnabled}
       role={workspace.activeRole}
       migrationPending={
         customersResult.migrationPending || bookingsResult.migrationPending

@@ -4,14 +4,11 @@ import type { Metadata } from "next";
 import { WhatsAppSettingsForm } from "@/components/settings/whatsapp-settings-form";
 import { CardSkeleton } from "@/components/ui/skeleton";
 import { getWorkspaceContextOrRedirect } from "@/lib/data/workspace";
-import {
-  generateWeeklyWhatsAppReportForBusiness,
-  getWhatsAppConnectionSummaryForBusiness,
-  getWhatsAppSettingsForBusiness,
-} from "@/lib/whatsapp/report-service";
+import { getSmsProviderStatus } from "@/lib/notifications/sms";
+import { getWhatsAppConnectionSummaryForBusiness } from "@/lib/whatsapp/report-service";
 
 export const metadata: Metadata = {
-  title: "WhatsApp Reports Settings",
+  title: "WhatsApp & SMS",
 };
 
 function firstQueryParam(
@@ -31,23 +28,10 @@ async function WhatsAppSettingsContent({
     searchParams,
   ]);
 
-  const [
-    { settings, migrationPending: settingsMigrationPending },
-    { connection, migrationPending: connectionMigrationPending },
-  ] = await Promise.all([
-    getWhatsAppSettingsForBusiness(workspace.activeBusiness.id),
+  const [{ connection, migrationPending }, smsStatus] = await Promise.all([
     getWhatsAppConnectionSummaryForBusiness(workspace.activeBusiness.id),
+    Promise.resolve(getSmsProviderStatus()),
   ]);
-
-  const migrationPending =
-    settingsMigrationPending || connectionMigrationPending;
-  const effectiveTimezone = settings?.timezone ?? "Asia/Kolkata";
-  const previewReport = await generateWeeklyWhatsAppReportForBusiness({
-    businessId: workspace.activeBusiness.id,
-    businessName: workspace.activeBusiness.name,
-    currency: workspace.activeBusiness.currency,
-    timezone: effectiveTimezone,
-  });
 
   const queryFeedback = {
     waConnected: firstQueryParam(resolvedSearchParams.wa_connected) === "1",
@@ -58,9 +42,9 @@ async function WhatsAppSettingsContent({
   return (
     <WhatsAppSettingsForm
       business={workspace.activeBusiness}
-      settings={settings}
       connection={connection}
-      previewReport={previewReport}
+      notificationPreferences={workspace.notificationPreferences}
+      smsStatus={smsStatus}
       role={workspace.activeRole}
       migrationPending={migrationPending}
       queryFeedback={queryFeedback}

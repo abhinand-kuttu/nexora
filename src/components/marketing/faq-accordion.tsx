@@ -15,7 +15,7 @@ const DEFAULT_FAQ_ITEMS: FaqItem[] = [
     id: "nexora-pro-pricing",
     question: `What does the ${NEXORA_PRO_PRICING_COPY.monthlyPriceLabel} ${NEXORA_PRO_PRICING_COPY.planName} subscription include?`,
     answer:
-      `${NEXORA_PRO_PRICING_COPY.monthlyDescription} It covers customer and vehicle history, service catalog management, daily booking workflows, full and partial payment tracking (Cash, UPI, Card), real-time revenue analytics, weekly Sunday 9 PM owner reports, 14-day opt-in marketing automation, and multi-tenant PostgreSQL Row Level Security.`,
+      `${NEXORA_PRO_PRICING_COPY.monthlyDescription} It covers customer and vehicle history, service catalog management, daily booking workflows, full and partial payment tracking (Cash, UPI, Card), downloadable CSV sales reports, post-wash customer alerts (WhatsApp or SMS), 14-day opt-in marketing automation, and multi-tenant PostgreSQL Row Level Security.`,
   },
   {
     id: "installation-fee",
@@ -32,10 +32,11 @@ const DEFAULT_FAQ_ITEMS: FaqItem[] = [
       `${NEXORA_PRO_PRICING_COPY.whatsappTitle} ${NEXORA_PRO_PRICING_COPY.whatsappDescription}`,
   },
   {
-    id: "weekly-owner-reports",
-    question: "How do the weekly Sunday 9 PM owner WhatsApp reports work?",
+    id: "post-wash-customer-alerts",
+    question:
+      "How do Post-Wash Customer Alerts (WhatsApp or SMS) and Sales Reports work?",
     answer:
-      "By default, Nexora compiles a weekly summary of your bookings, completed jobs, collected revenue, outstanding balances, and payment method split every Sunday at 9:00 PM in your business timezone. Owners can review report history inside the dashboard and adjust their preferred schedule and delivery settings anytime.",
+      "Each workspace chooses a single customer pickup alert channel—WhatsApp or SMS—in onboarding or Settings → WhatsApp & SMS. Free ₹0 1-tap pickup alerts work immediately when a wash is marked Done, and automatic background delivery activates once your Meta WhatsApp Business Account or DLT SMS gateway is connected. You can also download CSV sales reports anytime from Sales Reports.",
   },
   {
     id: "retention-automation",

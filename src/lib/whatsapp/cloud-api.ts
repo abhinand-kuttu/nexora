@@ -1,5 +1,6 @@
 import "server-only";
 
+import { normalizeCustomerAlertPhone } from "@/lib/notifications/post-wash";
 import { normalizeWhatsAppPhone } from "@/lib/validation";
 import {
   getMetaOAuthAppConfig,
@@ -473,5 +474,50 @@ export async function sendWhatsAppMarketingTemplate({
     templateLanguage: effectiveTemplateLanguage,
     bodyParameters,
     maxRetries,
+  });
+}
+
+export async function sendWhatsAppPostWashNotification({
+  credentials,
+  recipientNumber,
+  customerName,
+  businessName,
+  serviceName,
+  vehicleLabel,
+  templateNameOverride,
+}: {
+  credentials: WhatsAppConnectionCredentials | null;
+  recipientNumber: string;
+  customerName?: string | null;
+  businessName: string;
+  serviceName?: string | null;
+  vehicleLabel?: string | null;
+  templateNameOverride?: string;
+}): Promise<WhatsAppSendResult> {
+  const defaults = getWhatsAppProviderConfig();
+  const templateName =
+    (templateNameOverride ?? "").trim() ||
+    (process.env.WHATSAPP_POST_WASH_TEMPLATE_NAME ?? "").trim() ||
+    "nexora_wash_completed_utility";
+  const templateLanguage =
+    credentials?.templateLanguage || defaults.templateLanguage || "en_US";
+
+  const normalizedRecipient =
+    normalizeCustomerAlertPhone(recipientNumber) ?? recipientNumber;
+
+  const bodyParameters = [
+    customerName?.trim() || "Customer",
+    vehicleLabel?.trim() || "your vehicle",
+    serviceName?.trim() || "wash service",
+    businessName.trim() || "Nexora",
+  ];
+
+  return dispatchMetaTemplate({
+    credentials,
+    recipientNumber: normalizedRecipient,
+    templateName,
+    templateLanguage,
+    bodyParameters,
+    maxRetries: 1,
   });
 }

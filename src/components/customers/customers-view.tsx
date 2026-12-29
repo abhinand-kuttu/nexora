@@ -22,6 +22,7 @@ import {
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import type {
   BusinessMemberRole,
+  CustomerNotificationChannel,
   CustomerRow,
   ServiceRow,
 } from "@/types/database";
@@ -54,6 +55,9 @@ export function CustomersView({
   services = [],
   timezone = "Asia/Kolkata",
   currency,
+  businessName = "",
+  notificationChannel = "whatsapp",
+  postWashAlertEnabled = true,
   role,
   migrationPending,
   initialTab = "customers",
@@ -63,6 +67,9 @@ export function CustomersView({
   services?: ServiceRow[];
   timezone?: string;
   currency: string;
+  businessName?: string;
+  notificationChannel?: CustomerNotificationChannel;
+  postWashAlertEnabled?: boolean;
   role: BusinessMemberRole;
   migrationPending: boolean;
   initialTab?: UnifiedTab;
@@ -560,6 +567,9 @@ export function CustomersView({
           services={services}
           timezone={timezone}
           currency={currency}
+          businessName={businessName}
+          notificationChannel={notificationChannel}
+          postWashAlertEnabled={postWashAlertEnabled}
           migrationPending={migrationPending}
           onNewBooking={() => handleOpenNewBooking()}
         />

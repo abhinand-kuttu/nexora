@@ -170,6 +170,7 @@ export function MarketingView({
 }) {
   const router = useRouter();
   const canManage = role === "owner" || role === "admin";
+  const isSmsMode = data.notificationChannel === "sms";
   const isWabaConnected = data.connection.status === "connected";
   const connectedSenderLabel =
     data.connection.displayPhoneNumber ||
@@ -560,7 +561,21 @@ export function MarketingView({
         </Alert>
       )}
 
-      {!isWabaConnected && !data.migrationPending && (
+      {isSmsMode && (
+        <Alert variant="info" title="Workspace Channel Set to SMS">
+          14-day WhatsApp promotions are available when the workspace channel is
+          switched to WhatsApp in{" "}
+          <Link
+            href="/dashboard/settings/whatsapp"
+            className="font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-200"
+          >
+            Settings → WhatsApp &amp; SMS
+          </Link>
+          .
+        </Alert>
+      )}
+
+      {!isWabaConnected && !data.migrationPending && !isSmsMode && (
         <Alert variant="info" title="Connect WhatsApp Business Account first">
           Automated customer marketing sends directly from your business&apos;s
           own connected WABA using an approved Meta MARKETING template (
@@ -1146,6 +1161,7 @@ export function MarketingView({
                 const canSendNow =
                   canManage &&
                   isApproved &&
+                  !isSmsMode &&
                   isWabaConnected &&
                   !data.integrationPaused &&
                   !data.migrationPending;
@@ -1323,13 +1339,15 @@ export function MarketingView({
                         }}
                         disabled={!canSendNow || isThisPending}
                         title={
-                          !isApproved
-                            ? "Approve campaign first"
-                            : !isWabaConnected
-                              ? "Connect WhatsApp Business Account first"
-                              : data.integrationPaused
-                                ? "WhatsApp integration is paused"
-                                : undefined
+                          isSmsMode
+                            ? "Switch workspace channel to WhatsApp in Settings → WhatsApp & SMS to send campaigns"
+                            : !isApproved
+                              ? "Approve campaign first"
+                              : !isWabaConnected
+                                ? "Connect WhatsApp Business Account first"
+                                : data.integrationPaused
+                                  ? "WhatsApp integration is paused"
+                                  : undefined
                         }
                         leftIcon={<Send className="h-3.5 w-3.5" />}
                       >

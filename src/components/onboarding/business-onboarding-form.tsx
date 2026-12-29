@@ -17,7 +17,11 @@ import {
 } from "lucide-react";
 import { registerBusinessAction } from "@/lib/actions/business";
 import { CURRENCY_OPTIONS, TIMEZONE_OPTIONS } from "@/lib/constants/options";
-import type { BusinessCategoryRow } from "@/types/database";
+import type {
+  BusinessCategoryRow,
+  CustomerNotificationChannel,
+} from "@/types/database";
+import { CustomerChannelSelector } from "@/components/settings/customer-channel-selector";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,6 +69,10 @@ export function BusinessOnboardingForm({
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(
     activeCategory?.id ?? ""
   );
+  const [businessName, setBusinessName] = useState("");
+  const [notificationChannel, setNotificationChannel] =
+    useState<CustomerNotificationChannel>("whatsapp");
+  const [autoAlertEnabled, setAutoAlertEnabled] = useState(true);
 
   if (categories.length === 0) {
     return (
@@ -189,6 +197,8 @@ export function BusinessOnboardingForm({
               label="Business Name"
               name="name"
               type="text"
+              value={businessName}
+              onChange={(e) => setBusinessName(e.target.value)}
               placeholder="Sparkle Auto Spa & Wash"
               required
               leftIcon={<Building2 className="h-4 w-4" />}
@@ -261,6 +271,23 @@ export function BusinessOnboardingForm({
                 label: c.label,
               }))}
             />
+          </div>
+
+          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800/80 dark:bg-[#0A101F]/70">
+            <CustomerChannelSelector
+              compact
+              showAutoAlertToggle={false}
+              value={notificationChannel}
+              onChange={setNotificationChannel}
+              autoAlertEnabled={autoAlertEnabled}
+              onAutoAlertChange={setAutoAlertEnabled}
+              businessName={businessName}
+            />
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Free ₹0 1-tap alerts work immediately after setup. You can switch
+              channels or connect automatic API sending anytime in Settings →
+              WhatsApp &amp; SMS.
+            </p>
           </div>
 
           <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/90 dark:border-slate-800/80 dark:bg-[#0A101F]/80 px-4 py-3 text-xs text-slate-600 dark:text-slate-400">

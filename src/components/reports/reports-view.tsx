@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { BarChart3, Download, History, MessageSquare, Sparkles } from "lucide-react";
+import { BarChart3, Download, Sparkles } from "lucide-react";
 import { formatCurrency, getTodayIsoInTimezone } from "@/lib/format";
 import {
   buildSalesReportCsv,
@@ -103,20 +102,6 @@ export function ReportsView({
           >
             Download Sales Report
           </Button>
-          <Link
-            href="/dashboard/reports/history"
-            className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white transition-colors"
-          >
-            <History className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-            WhatsApp History
-          </Link>
-          <Link
-            href="/dashboard/settings/whatsapp"
-            className="inline-flex h-9 w-fit items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700/80 dark:bg-[#121A2D] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:text-white transition-colors"
-          >
-            <MessageSquare className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            WhatsApp Settings
-          </Link>
         </div>
       </div>
 

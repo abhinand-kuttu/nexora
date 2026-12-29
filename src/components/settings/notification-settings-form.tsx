@@ -2,22 +2,15 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import {
-  Bell,
-  Clock,
-  Mail,
-  MessageSquare,
-  Phone,
-  Save,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, Mail, MessageSquare, Save } from "lucide-react";
 import { updateNotificationPreferencesAction } from "@/lib/actions/settings";
-import { TIMEZONE_OPTIONS } from "@/lib/constants/options";
 import type {
   BusinessMemberRole,
+  CustomerNotificationChannel,
   NotificationPreferencesRow,
 } from "@/types/database";
 import type { BusinessWithCategory } from "@/types/nexora";
+import { CustomerChannelSelector } from "@/components/settings/customer-channel-selector";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,8 +22,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 
 function CheckboxToggle({
   name,
@@ -90,11 +81,11 @@ export function NotificationSettingsForm({
   );
 
   const canEdit = role === "owner" || role === "admin";
-  const [whatsappEnabled, setWhatsappEnabled] = useState(
-    preferences?.whatsapp_daily_report_enabled ?? false
+  const [channel, setChannel] = useState<CustomerNotificationChannel>(
+    preferences?.customer_notification_channel === "sms" ? "sms" : "whatsapp"
   );
-  const [reportTime, setReportTime] = useState(
-    preferences?.whatsapp_report_time ?? "20:00"
+  const [autoAlertEnabled, setAutoAlertEnabled] = useState<boolean>(
+    preferences?.post_wash_alert_enabled ?? true
   );
 
   return (
@@ -162,168 +153,63 @@ export function NotificationSettingsForm({
           </CardContent>
         </Card>
 
-        {/* Future WhatsApp Daily Reports Structure */}
+        {/* Customer Wash-Ready Alerts */}
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <MessageSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  WhatsApp Daily Reports
+                  Customer Wash-Ready Alerts
                 </CardTitle>
                 <CardDescription>
-                  Pre-configure automated evening owner reports for Phase 2
-                  provider activation.
+                  Choose WhatsApp or SMS for customer pickup alerts when a wash
+                  is completed.
                 </CardDescription>
               </div>
-              <Link href="/dashboard/settings/whatsapp" className="shrink-0">
-                <Badge
-                  variant="success"
-                  className="hover:opacity-90 transition-opacity"
-                >
-                  <Sparkles className="h-3 w-3" />
-                  Weekly Reports Active
-                </Badge>
-              </Link>
+              <Badge variant={autoAlertEnabled ? "success" : "default"}>
+                {autoAlertEnabled
+                  ? channel === "whatsapp"
+                    ? "WhatsApp Active"
+                    : "SMS Active"
+                  : "Paused"}
+              </Badge>
             </div>
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <Alert variant="info" title="Live WhatsApp Automation Available">
-              Automated Meta WhatsApp Cloud API delivery, owner consent, delivery
-              time, timezone scheduling, and test sends are now managed in{" "}
-              <Link
-                href="/dashboard/settings/whatsapp"
-                className="font-semibold text-blue-700 underline underline-offset-2 hover:text-blue-900 dark:text-blue-200 dark:hover:text-white"
-              >
-                Settings → WhatsApp Reports
-              </Link>
-              .
-            </Alert>
-
-            <CheckboxToggle
-              name="whatsappDailyReportEnabled"
-              label="Queue Daily WhatsApp Summary"
-              description="Prepare daily end-of-shift executive digests once WhatsApp integration is activated."
-              defaultChecked={preferences?.whatsapp_daily_report_enabled ?? false}
+            <CustomerChannelSelector
+              compact
+              value={channel}
+              onChange={setChannel}
+              autoAlertEnabled={autoAlertEnabled}
+              onAutoAlertChange={setAutoAlertEnabled}
+              businessName={business.name}
               disabled={!canEdit}
-              onChangeChecked={setWhatsappEnabled}
             />
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input
-                label="Recipient WhatsApp Number"
-                name="whatsappRecipientNumber"
-                type="tel"
-                defaultValue={
-                  preferences?.whatsapp_recipient_number || business.phone
-                }
-                disabled={!canEdit}
-                placeholder="+91 98765 43210"
-                leftIcon={<Phone className="h-4 w-4" />}
-                hint="Include country code."
-                error={state?.fieldErrors?.whatsappRecipientNumber?.[0]}
-              />
-
-              <Input
-                label="Daily Dispatch Time (24h)"
-                name="whatsappReportTime"
-                type="time"
-                value={reportTime}
-                onChange={(e) => setReportTime(e.target.value)}
-                disabled={!canEdit}
-                leftIcon={<Clock className="h-4 w-4" />}
-                error={state?.fieldErrors?.whatsappReportTime?.[0]}
-              />
-            </div>
-
-            <Select
-              label="Report Schedule Timezone"
-              name="whatsappReportTimezone"
-              defaultValue={
-                preferences?.whatsapp_report_timezone ?? business.timezone
-              }
-              disabled={!canEdit}
-              options={TIMEZONE_OPTIONS.map((tz) => ({
-                value: tz.value,
-                label: tz.label,
-              }))}
-            />
-
-            <div className="space-y-2 pt-1">
-              <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                Metrics Included in Future Daily Digest
+            {state?.fieldErrors?.customerNotificationChannel?.[0] && (
+              <p className="text-xs text-rose-600 dark:text-rose-400" role="alert">
+                {state.fieldErrors.customerNotificationChannel[0]}
               </p>
-              <div className="grid gap-2 sm:grid-cols-3">
-                <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs text-slate-700 cursor-pointer dark:border-slate-800 dark:bg-[#0B1222] dark:text-slate-300">
-                  <input
-                    type="checkbox"
-                    name="whatsappIncludeRevenue"
-                    defaultChecked={preferences?.whatsapp_include_revenue ?? true}
-                    disabled={!canEdit}
-                    className="rounded border-slate-300 bg-white text-blue-600 dark:border-slate-600 dark:bg-slate-900 dark:text-blue-500"
-                  />
-                  Revenue
-                </label>
-                <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs text-slate-700 cursor-pointer dark:border-slate-800 dark:bg-[#0B1222] dark:text-slate-300">
-                  <input
-                    type="checkbox"
-                    name="whatsappIncludeBookings"
-                    defaultChecked={preferences?.whatsapp_include_bookings ?? true}
-                    disabled={!canEdit}
-                    className="rounded border-slate-300 bg-white text-blue-600 dark:border-slate-600 dark:bg-slate-900 dark:text-blue-500"
-                  />
-                  Bookings
-                </label>
-                <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs text-slate-700 cursor-pointer dark:border-slate-800 dark:bg-[#0B1222] dark:text-slate-300">
-                  <input
-                    type="checkbox"
-                    name="whatsappIncludePendingPayments"
-                    defaultChecked={
-                      preferences?.whatsapp_include_pending_payments ?? true
-                    }
-                    disabled={!canEdit}
-                    className="rounded border-slate-300 bg-white text-blue-600 dark:border-slate-600 dark:bg-slate-900 dark:text-blue-500"
-                  />
-                  Pending Tabs
-                </label>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 text-xs space-y-1.5 dark:border-slate-800 dark:bg-[#090F1D]">
-              <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-                <span className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-300">
-                  <Bell className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                  Planned Digest Preview
-                </span>
-                <span className="font-mono text-[11px]">
-                  {whatsappEnabled ? `Scheduled ${reportTime}` : "Disabled"}
-                </span>
-              </div>
-              <p className="font-mono text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
-                [Nexora Daily Summary · {business.name}] Revenue, booking count,
-                and unsettled balances formatted automatically at {reportTime}.
-              </p>
-            </div>
+            )}
           </CardContent>
 
-          <CardFooter>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              Weekly Sunday 9 PM IST schedule is managed in{" "}
-              <Link
-                href="/dashboard/settings/whatsapp"
-                className="font-medium text-blue-600 hover:underline dark:text-blue-400"
-              >
-                Settings → WhatsApp Reports
-              </Link>
-            </span>
+          <CardFooter className="flex-wrap gap-3">
+            <Link
+              href="/dashboard/settings/whatsapp"
+              className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+            >
+              Configure WhatsApp / SMS connection
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
             <Button
               type="submit"
               disabled={!canEdit}
               isLoading={isPending}
               loadingText="Saving..."
             >
-              <Save className="h-4 w-4" />
+              <Save className="h-4 w-4" aria-hidden="true" />
               Save preferences
             </Button>
           </CardFooter>

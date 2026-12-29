@@ -6,6 +6,7 @@ import { isWhatsAppIntegrationPaused } from "@/lib/whatsapp/oauth";
 import { getWhatsAppConnectionSummaryForBusiness } from "@/lib/whatsapp/report-service";
 import { isCustomerEligibleForMarketing } from "@/lib/whatsapp/marketing";
 import type {
+  CustomerNotificationChannel,
   MarketingCampaignRow,
   MarketingMessageLogRow,
 } from "@/types/database";
@@ -35,7 +36,7 @@ export async function getMarketingDashboardData(
   const supabase = await createServerSupabaseClient();
   const integrationPaused = isWhatsAppIntegrationPaused();
 
-  const [connectionResult, campaignsRes, logsRes, customersRes] =
+  const [connectionResult, campaignsRes, logsRes, customersRes, prefsRes] =
     await Promise.all([
       getWhatsAppConnectionSummaryForBusiness(businessId),
       supabase
@@ -56,7 +57,15 @@ export async function getMarketingDashboardData(
         )
         .eq("business_id", businessId)
         .order("full_name", { ascending: true }),
+      supabase
+        .from("notification_preferences")
+        .select("*")
+        .eq("business_id", businessId)
+        .maybeSingle(),
     ]);
+
+  const notificationChannel: CustomerNotificationChannel =
+    prefsRes.data?.customer_notification_channel === "sms" ? "sms" : "whatsapp";
 
   if (
     isMissingPhase4MarketingError(campaignsRes.error) ||
@@ -75,6 +84,7 @@ export async function getMarketingDashboardData(
         deliveredCount: 0,
         failedCount: 0,
       },
+      notificationChannel,
       migrationPending: true,
       integrationPaused,
     };
@@ -155,6 +165,7 @@ export async function getMarketingDashboardData(
       deliveredCount,
       failedCount,
     },
+    notificationChannel,
     migrationPending: connectionResult.migrationPending,
     integrationPaused,
   };

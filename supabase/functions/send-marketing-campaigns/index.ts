@@ -388,6 +388,7 @@ Deno.serve(async (req: Request) => {
     sent: 0,
     skipped: 0,
     skippedNotConnected: 0,
+    skippedChannelSms: 0,
     failed: 0,
   };
 
@@ -413,6 +414,27 @@ Deno.serve(async (req: Request) => {
       ? campaign.businesses[0]
       : campaign.businesses;
     if (!biz || biz.status !== "active") continue;
+
+    const { data: prefsRow, error: prefsErr } = await supabase
+      .from("notification_preferences")
+      .select("*")
+      .eq("business_id", biz.id)
+      .maybeSingle();
+
+    if (
+      prefsErr &&
+      prefsErr.code !== "PGRST204" &&
+      prefsErr.code !== "42703" &&
+      !prefsErr.message?.includes("schema cache")
+    ) {
+      summary.skipped += 1;
+      continue;
+    }
+
+    if (prefsRow?.customer_notification_channel === "sms") {
+      summary.skippedChannelSms += 1;
+      continue;
+    }
 
     const tenantCreds = await loadTenantCredentials(
       supabase,

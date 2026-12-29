@@ -546,6 +546,21 @@ async function sendMetaTemplateReport(
 }
 
 Deno.serve(async (req: Request) => {
+  if (Deno.env.get("ENABLE_WEEKLY_OWNER_REPORTS") !== "true") {
+    return new Response(
+      JSON.stringify({
+        skipped: true,
+        retired: true,
+        reason:
+          "Weekly owner WhatsApp reports have been replaced by downloadable Sales CSV reports and post-wash customer alerts.",
+      }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  }
+
   if (req.method !== "POST" && req.method !== "GET") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,

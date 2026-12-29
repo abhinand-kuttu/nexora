@@ -34,11 +34,11 @@ export const metadata: Metadata = {
     template: "%s | Nexora",
   },
   description:
-    "Modern multi-tenant SaaS platform for service businesses — featuring tenant-isolated operations, weekly owner WhatsApp reports, 14-day retention campaigns, and transparent billing.",
+    "Modern multi-tenant SaaS platform for service businesses — featuring tenant-isolated operations, post-wash customer alerts (WhatsApp or SMS), downloadable CSV sales reports, 14-day retention campaigns, and transparent billing.",
   openGraph: {
     title: "Nexora — Multi-Tenant Business Operations Platform",
     description:
-      "Manage bookings, customers, payments, weekly WhatsApp owner reports, and 14-day retention in one tenant-isolated SaaS command center.",
+      "Manage bookings, customers, payments, post-wash customer alerts (WhatsApp or SMS), downloadable CSV sales reports, and 14-day retention in one tenant-isolated SaaS command center.",
     type: "website",
     siteName: "Nexora",
   },

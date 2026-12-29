@@ -62,7 +62,7 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     label: "Settings",
     href: "/dashboard/settings",
     icon: "settings",
-    description: "Shop details, account & weekly WhatsApp report",
+    description: "Shop details, account & customer pickup alerts",
     section: "growth",
   },
 ];
@@ -88,8 +88,8 @@ export const SETTINGS_TABS = [
   },
   {
     id: "whatsapp",
-    label: "WhatsApp Reports",
+    label: "WhatsApp & SMS",
     href: "/dashboard/settings/whatsapp",
-    description: "Automated weekly WhatsApp owner report schedule & delivery",
+    description: "Choose WhatsApp or SMS for customer wash-ready alerts",
   },
 ] as const;

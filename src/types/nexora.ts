@@ -7,6 +7,7 @@ import type {
   BusinessRow,
   BusinessSubscriptionRow,
   BusinessSubscriptionStatus,
+  CustomerNotificationChannel,
   CustomerRow,
   MarketingCampaignRow,
   MarketingMessageLogRow,
@@ -240,8 +241,21 @@ export interface MarketingDashboardData {
   customers: MarketingCustomerSummary[];
   connection: WhatsAppConnectionSummary;
   summary: MarketingMetricsSummary;
+  notificationChannel: CustomerNotificationChannel;
   migrationPending: boolean;
   integrationPaused: boolean;
+}
+
+export interface PostWashNotificationPayload {
+  bookingId: string;
+  channel: CustomerNotificationChannel;
+  enabled: boolean;
+  customerName: string;
+  recipientPhone: string | null;
+  message: string;
+  quickActionUrl: string | null;
+  apiStatus: "sent" | "skipped" | "failed" | "disabled";
+  apiDetail: string;
 }
 
 export interface DemoMetricCard {

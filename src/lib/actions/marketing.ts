@@ -465,6 +465,20 @@ export async function toggleMarketingAutomationAction(
   }
 
   if (enabled) {
+    const { data: prefs } = await supabase
+      .from("notification_preferences")
+      .select("*")
+      .eq("business_id", businessId)
+      .maybeSingle();
+
+    if (prefs?.customer_notification_channel === "sms") {
+      return {
+        success: false,
+        error:
+          "Your workspace notification channel is set to SMS. Switch to WhatsApp in Settings to enable 14-day WhatsApp promotions.",
+      };
+    }
+
     if (campaign.approval_status !== "approved") {
       return {
         success: false,
@@ -609,6 +623,23 @@ export async function sendApprovedMarketingCampaignNowAction(
     return { success: false, error: "Invalid marketing campaign identifier." };
   }
 
+  const businessId = workspace.activeBusiness.id;
+  const supabase = await createServerSupabaseClient();
+
+  const { data: prefsRow } = await supabase
+    .from("notification_preferences")
+    .select("*")
+    .eq("business_id", businessId)
+    .maybeSingle();
+
+  if (prefsRow?.customer_notification_channel === "sms") {
+    return {
+      success: false,
+      error:
+        "WhatsApp marketing campaigns are unavailable while this business's customer notification channel is set to SMS. Switch your notification channel to WhatsApp in Settings to send Meta WhatsApp campaigns.",
+    };
+  }
+
   if (isWhatsAppIntegrationPaused()) {
     return {
       success: false,
@@ -616,7 +647,6 @@ export async function sendApprovedMarketingCampaignNowAction(
     };
   }
 
-  const businessId = workspace.activeBusiness.id;
   const { credentials, reason, migrationPending } =
     await getDecryptedWhatsAppCredentialsForBusiness(businessId);
 
@@ -637,7 +667,6 @@ export async function sendApprovedMarketingCampaignNowAction(
     };
   }
 
-  const supabase = await createServerSupabaseClient();
   const { data: campaign, error: campaignError } = await supabase
     .from("marketing_campaigns")
     .select("*")

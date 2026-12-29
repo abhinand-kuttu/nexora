@@ -25,7 +25,7 @@ import { NEXORA_PRO_PRICING_COPY } from "@/lib/billing/pricing";
 export const metadata: Metadata = {
   title: "Nexora — Multi-Tenant Operations Platform for Service Businesses",
   description:
-    "Manage customers, vehicle profiles, bookings, partial/full payments, weekly Sunday 9 PM owner WhatsApp reports, and 14-day opt-in retention automation with PostgreSQL RLS isolation.",
+    "Manage customers, vehicle profiles, bookings, partial/full payments, post-wash customer alerts (WhatsApp or SMS), downloadable CSV sales reports, and 14-day opt-in retention automation with PostgreSQL RLS isolation.",
 };
 
 const SAAS_FEATURES = [
@@ -49,9 +49,9 @@ const SAAS_FEATURES = [
   },
   {
     icon: MessageSquareText,
-    title: "Weekly Sunday 9 PM Owner Reports",
+    title: "Post-Wash Customer Alerts (WhatsApp or SMS)",
     description:
-      "Receive automated Sunday 9:00 PM executive summaries of bookings, revenue collected, and outstanding dues—with a customizable schedule.",
+      "Notify customers the moment a wash finishes via WhatsApp or SMS—using free ₹0 1-tap alerts or automatic API delivery—plus downloadable CSV sales reports anytime.",
   },
   {
     icon: Megaphone,
@@ -82,9 +82,9 @@ const HOW_IT_WORKS_STEPS = [
   },
   {
     step: "03",
-    title: "Connect Customer-Owned Meta WhatsApp & Weekly Schedule",
+    title: "Choose WhatsApp or SMS Pickup Alerts",
     description:
-      "Link your business's Meta WhatsApp Business Account when ready and customize your Sunday 9 PM owner report cadence.",
+      "Select WhatsApp or SMS for instant post-wash customer alerts, and link your business's Meta WhatsApp Business Account when ready for automatic sending.",
   },
   {
     step: "04",
@@ -132,8 +132,9 @@ export default function HomePage() {
             <p className="text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-400 max-w-2xl">
               Built for Car Wash &amp; Detailing teams and expanding service
               verticals. Manage customer vehicles, bookings, partial or full
-              payments, weekly Sunday 9 PM owner reports, and consent-gated
-              retention—isolated per tenant with PostgreSQL Row Level Security.
+              payments, post-wash customer alerts (WhatsApp or SMS),
+              downloadable CSV sales reports, and consent-gated retention—isolated
+              per tenant with PostgreSQL Row Level Security.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -234,7 +235,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Weekly Report + Prepaid Wallet Split */}
+              {/* Post-Wash Alerts + Prepaid Wallet Split */}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200/90 bg-slate-50/90 dark:border-slate-800/80 dark:bg-[#0B1222]/85 p-3.5 space-y-1.5">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
@@ -242,12 +243,11 @@ export default function HomePage() {
                       className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400"
                       aria-hidden="true"
                     />
-                    Weekly Sunday 9 PM
+                    Post-Wash Customer Alerts
                   </div>
                   <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
-                    Owner WhatsApp digest of weekly bookings, collected
-                    totals, and outstanding dues. Schedule customizable in
-                    settings.
+                    Notify customers via WhatsApp or SMS when their wash is
+                    ready, plus downloadable CSV sales reports in one click.
                   </p>
                 </div>
 
@@ -442,7 +442,7 @@ export default function HomePage() {
             </h2>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
               Details on NEXORA PRO pricing, the ₹10,000 one-time onboarding
-              fee, prepaid WhatsApp billing, weekly owner reports, and data
+              fee, prepaid WhatsApp billing, post-wash customer alerts, and data
               isolation.
             </p>
           </div>

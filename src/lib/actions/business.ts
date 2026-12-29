@@ -7,6 +7,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { isValidUuid, validateBusinessInput } from "@/lib/validation";
 import { ACTIVE_BUSINESS_COOKIE } from "@/lib/data/workspace";
+import type { CustomerNotificationChannel } from "@/types/database";
 import type { ActionResult } from "@/types/nexora";
 
 export async function registerBusinessAction(
@@ -31,6 +32,12 @@ export async function registerBusinessAction(
       String(formData.get("timezone") ?? "Asia/Kolkata").trim() || "Asia/Kolkata",
     currency: String(formData.get("currency") ?? "INR").trim() || "INR",
   };
+
+  const rawChannel = String(formData.get("customerNotificationChannel") ?? "whatsapp")
+    .trim()
+    .toLowerCase();
+  const customerNotificationChannel: CustomerNotificationChannel =
+    rawChannel === "sms" ? "sms" : "whatsapp";
 
   const fieldErrors = validateBusinessInput(input);
   if (fieldErrors) {
@@ -75,6 +82,32 @@ export async function registerBusinessAction(
         error?.message ??
         "Unable to register business. Ensure the Supabase migration has been applied.",
     };
+  }
+
+  const { error: prefsError } = await supabase
+    .from("notification_preferences")
+    .upsert(
+      {
+        business_id: business.id,
+        customer_notification_channel: customerNotificationChannel,
+        post_wash_alert_enabled: true,
+        whatsapp_recipient_number: input.phone,
+        whatsapp_report_timezone: input.timezone,
+        updated_by: user.id,
+      },
+      { onConflict: "business_id" }
+    );
+
+  if (
+    prefsError &&
+    prefsError.code !== "PGRST204" &&
+    prefsError.code !== "42703" &&
+    !prefsError.message?.includes("schema cache")
+  ) {
+    console.error(
+      "Non-fatal notification_preferences upsert error during business registration:",
+      prefsError.message
+    );
   }
 
   const cookieStore = await cookies();
