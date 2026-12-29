@@ -545,4 +545,53 @@ describe("Phase 7 Static, Migration & Pricing Integrity Assertions", () => {
     );
     assert.ok(pricingPageSrc.includes("₹10,000"));
   });
+
+  it("replaces Promotions (/dashboard/marketing) with WhatsApp & SMS (/dashboard/settings/whatsapp) in sidebar navigation and excludes it from Settings active state", () => {
+    const navMod = loadServerTsModule<{
+      DASHBOARD_NAV_ITEMS: Array<{
+        id: string;
+        label: string;
+        href: string;
+        icon: string;
+        section: string;
+      }>;
+    }>("src/lib/constants/navigation.ts");
+
+    const whatsappNavItem = navMod.DASHBOARD_NAV_ITEMS.find(
+      (item) => item.label === "WhatsApp & SMS"
+    );
+    assert.ok(whatsappNavItem);
+    assert.equal(whatsappNavItem.href, "/dashboard/settings/whatsapp");
+    assert.equal(whatsappNavItem.icon, "message-square");
+
+    assert.equal(
+      navMod.DASHBOARD_NAV_ITEMS.some((item) => item.label === "Promotions"),
+      false
+    );
+    assert.equal(
+      navMod.DASHBOARD_NAV_ITEMS.some(
+        (item) => item.href === "/dashboard/marketing"
+      ),
+      false
+    );
+
+    const dashboardShellSrc = fs.readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        "src",
+        "components",
+        "dashboard",
+        "dashboard-shell.tsx"
+      ),
+      "utf8"
+    );
+    assert.match(
+      dashboardShellSrc,
+      /function isWhatsAppSettingsRoute\(pathname: string\): boolean[\s\S]*?pathname === "\/dashboard\/settings\/whatsapp"[\s\S]*?pathname\.startsWith\("\/dashboard\/settings\/whatsapp\/"\)/
+    );
+    assert.match(
+      dashboardShellSrc,
+      /if \(href === "\/dashboard\/settings" && isWhatsAppSettingsRoute\(pathname\)\) \{\s*return false;\s*\}/
+    );
+  });
 });

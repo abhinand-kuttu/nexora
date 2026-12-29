@@ -42,11 +42,11 @@ export const DASHBOARD_NAV_ITEMS: NavItem[] = [
     section: "daily",
   },
   {
-    id: "marketing",
-    label: "Promotions",
-    href: "/dashboard/marketing",
-    icon: "megaphone",
-    description: "14-day WhatsApp offers for opted-in customers",
+    id: "whatsapp",
+    label: "WhatsApp & SMS",
+    href: "/dashboard/settings/whatsapp",
+    icon: "message-square",
+    description: "Choose WhatsApp or SMS for customer pickup alerts",
     section: "growth",
   },
   {

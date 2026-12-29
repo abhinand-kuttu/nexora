@@ -64,9 +64,19 @@ function getInitials(name: string, email: string): string {
   return source.slice(0, 2).toUpperCase();
 }
 
+function isWhatsAppSettingsRoute(pathname: string): boolean {
+  return (
+    pathname === "/dashboard/settings/whatsapp" ||
+    pathname.startsWith("/dashboard/settings/whatsapp/")
+  );
+}
+
 function isRouteActive(pathname: string, href: string): boolean {
   if (href === "/dashboard") {
     return pathname === "/dashboard";
+  }
+  if (href === "/dashboard/settings" && isWhatsAppSettingsRoute(pathname)) {
+    return false;
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }

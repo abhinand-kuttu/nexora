@@ -4,6 +4,7 @@ import {
   CreditCard,
   LayoutDashboard,
   Megaphone,
+  MessageSquare,
   Settings,
   Sparkles,
   Users,
@@ -33,6 +34,8 @@ export function NavIcon({
       return <BarChart3 className={className} />;
     case "megaphone":
       return <Megaphone className={className} />;
+    case "message-square":
+      return <MessageSquare className={className} />;
     case "wallet":
       return <Wallet className={className} />;
     case "settings":

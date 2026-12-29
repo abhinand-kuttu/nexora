@@ -67,6 +67,7 @@ export type SidebarIconName =
   | "credit-card"
   | "bar-chart-3"
   | "megaphone"
+  | "message-square"
   | "wallet"
   | "settings";
 

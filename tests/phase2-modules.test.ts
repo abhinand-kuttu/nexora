@@ -1157,7 +1157,7 @@ describe("Phase 2 Shop-Owner UX Simplification & Instant Payment Helper Regressi
     assert.deepEqual(
       Array.from(growthItems, (item) => item.href),
       [
-        "/dashboard/marketing",
+        "/dashboard/settings/whatsapp",
         "/dashboard/billing",
         "/dashboard/settings",
       ]
